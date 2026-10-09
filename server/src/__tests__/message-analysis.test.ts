@@ -19,7 +19,7 @@ describe('message normalization', () => {
     expect(result.action_items.length).toBeGreaterThan(0);
     expect(result.deadlines.length).toBeGreaterThan(0);
     expect(result.priority).toBe('high');
-    expect(result.conversationId).toBe('demo:Teammate');
+    expect(result.conversationId).toBe('generic:Teammate');
   });
 
   it('deduplicates repeated messages', () => {
