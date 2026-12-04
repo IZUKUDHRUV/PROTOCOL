@@ -4,3 +4,5 @@ client/dist
 server/dist
 coverage
 npm-debug.log*
+.env*
+!.env.example
