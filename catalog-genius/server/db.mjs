@@ -78,6 +78,61 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
       status TEXT NOT NULL DEFAULT 'Confirmed',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS studio_sessions (
+      id TEXT PRIMARY KEY,
+      product_id TEXT REFERENCES products(id) ON DELETE SET NULL,
+      admin_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_info_json TEXT NOT NULL,
+      model_used TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'idle',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS studio_references (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES studio_sessions(id) ON DELETE CASCADE,
+      product_id TEXT,
+      original_filename TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      byte_size INTEGER NOT NULL,
+      storage_path TEXT NOT NULL,
+      public_url TEXT NOT NULL,
+      is_primary INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS studio_images (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES studio_sessions(id) ON DELETE CASCADE,
+      product_id TEXT,
+      reference_paths_json TEXT NOT NULL,
+      generated_path TEXT NOT NULL,
+      public_url TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      byte_size INTEGER NOT NULL,
+      prompt TEXT NOT NULL,
+      model_used TEXT NOT NULL,
+      view_type TEXT NOT NULL,
+      fidelity_review_json TEXT,
+      approval_status TEXT NOT NULL DEFAULT 'pending',
+      generation_status TEXT NOT NULL DEFAULT 'completed',
+      parent_image_id TEXT,
+      saved_to_product INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS studio_messages (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES studio_sessions(id) ON DELETE CASCADE,
+      role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+      text TEXT NOT NULL,
+      view_type TEXT,
+      target_image_id TEXT,
+      generated_image_ids_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   if (seedProducts) {

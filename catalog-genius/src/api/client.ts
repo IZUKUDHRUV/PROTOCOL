@@ -1,4 +1,19 @@
-import { AdminUserRecord, AuthUser, Order, OrderStatus, ProductListing } from '../types/catalog';
+import {
+  AdminUserRecord,
+  AuthUser,
+  Order,
+  OrderStatus,
+  ProductListing,
+  StudioApprovalStatus,
+  StudioConfig,
+  StudioGeneratedImage,
+  StudioHydratedSession,
+  StudioMessage,
+  StudioProductInfo,
+  StudioReferenceImage,
+  StudioSession,
+  StudioViewType,
+} from '../types/catalog';
 
 const TOKEN_STORAGE_KEY = 'catalog_genius_token';
 
@@ -199,6 +214,130 @@ export const api = {
     return request('/api/admin/export-shopify', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  // ---- AI PRODUCT STUDIO (Gemini API) ----
+  async studioConfig(): Promise<StudioConfig> {
+    return request('/api/studio/config');
+  },
+
+  async listStudioSessions(params?: {
+    productId?: string;
+    sessionId?: string;
+  }): Promise<{ sessions: StudioSession[]; active: StudioHydratedSession | null }> {
+    const query = new URLSearchParams();
+    if (params?.productId) query.set('productId', params.productId);
+    if (params?.sessionId) query.set('sessionId', params.sessionId);
+    const qs = query.toString();
+    return request(`/api/studio/sessions${qs ? `?${qs}` : ''}`);
+  },
+
+  async createStudioSession(payload: {
+    productId?: string | null;
+    productInfo?: Partial<StudioProductInfo>;
+  }): Promise<StudioHydratedSession> {
+    return request('/api/studio/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateStudioSession(
+    sessionId: string,
+    payload: { productId?: string | null; productInfo?: Partial<StudioProductInfo> }
+  ): Promise<StudioHydratedSession> {
+    return request(`/api/studio/sessions/${encodeURIComponent(sessionId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async uploadStudioReferences(
+    sessionId: string,
+    files: Array<{ dataUrl: string; mimeType: string; fileName: string; isPrimary?: boolean }>
+  ): Promise<{ added: StudioReferenceImage[]; references: StudioReferenceImage[] }> {
+    return request(`/api/studio/sessions/${encodeURIComponent(sessionId)}/references`, {
+      method: 'POST',
+      body: JSON.stringify({ files }),
+    });
+  },
+
+  async setStudioPrimaryReference(
+    sessionId: string,
+    refId: string
+  ): Promise<{ references: StudioReferenceImage[] }> {
+    return request(
+      `/api/studio/sessions/${encodeURIComponent(sessionId)}/references/${encodeURIComponent(refId)}/primary`,
+      { method: 'PATCH' }
+    );
+  },
+
+  async deleteStudioReference(
+    sessionId: string,
+    refId: string
+  ): Promise<{ references: StudioReferenceImage[] }> {
+    return request(
+      `/api/studio/sessions/${encodeURIComponent(sessionId)}/references/${encodeURIComponent(refId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  async generateStudioImages(
+    sessionId: string,
+    payload: {
+      prompt: string;
+      viewTypes: StudioViewType[];
+      outputCount: number;
+      aspectRatio: string;
+      productInfo?: StudioProductInfo;
+      targetImageId?: string | null;
+      requestId: string;
+    },
+    signal?: AbortSignal
+  ): Promise<{
+    session: StudioSession;
+    generatedImages: StudioGeneratedImage[];
+    userMessage: StudioMessage;
+    assistantMessage: StudioMessage;
+  }> {
+    return request(`/api/studio/sessions/${encodeURIComponent(sessionId)}/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal,
+    });
+  },
+
+  async cancelStudioGeneration(requestId: string): Promise<{ ok: boolean; canceled: boolean }> {
+    return request('/api/studio/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ requestId }),
+    });
+  },
+
+  async updateStudioImageApproval(
+    imageId: string,
+    approvalStatus: StudioApprovalStatus
+  ): Promise<{ image: StudioGeneratedImage }> {
+    return request(`/api/studio/images/${encodeURIComponent(imageId)}/approval`, {
+      method: 'PATCH',
+      body: JSON.stringify({ approvalStatus }),
+    });
+  },
+
+  async rerunStudioFidelityReview(imageId: string): Promise<{ image: StudioGeneratedImage }> {
+    return request(`/api/studio/images/${encodeURIComponent(imageId)}/review`, {
+      method: 'POST',
+    });
+  },
+
+  async saveStudioImageToProduct(
+    imageId: string,
+    productId: string
+  ): Promise<{ product: ProductListing; image: StudioGeneratedImage }> {
+    return request(`/api/studio/images/${encodeURIComponent(imageId)}/save-to-product`, {
+      method: 'POST',
+      body: JSON.stringify({ productId }),
     });
   },
 };

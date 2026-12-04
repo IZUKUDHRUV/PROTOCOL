@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
+  Camera,
   DollarSign,
   Eye,
   EyeOff,
@@ -29,11 +30,18 @@ import {
   ProductListing,
 } from '../types/catalog';
 import { AdminImageAgentPanel } from './AdminImageAgentPanel';
+import { AdminProductStudio } from './AdminProductStudio';
 import { ShopifyExportModal } from './ShopifyExportModal';
 import { AdminListingBuilder } from './AdminListingBuilder';
 import { UserStorefrontView } from './UserStorefrontView';
 
-export type AdminTab = 'overview' | 'builder' | 'image-agent' | 'orders' | 'storefront';
+export type AdminTab =
+  | 'overview'
+  | 'builder'
+  | 'product-studio'
+  | 'image-agent'
+  | 'orders'
+  | 'storefront';
 
 interface AdminWorkspaceProps {
   currentUser: AuthUser;
@@ -58,6 +66,7 @@ interface AdminWorkspaceProps {
   onDeleteUser: (userId: number) => void;
   onAttachImageToProduct: (productId: string, image: ProductImage) => void;
   onCreateProductWithImage: (promptText: string, image: ProductImage) => void;
+  onProductUpdated: (product: ProductListing) => void;
   onOrderPlaced: (order: Order) => void;
   onToast: (msg: string) => void;
   isGenerating: boolean;
@@ -90,6 +99,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onDeleteUser,
   onAttachImageToProduct,
   onCreateProductWithImage,
+  onProductUpdated,
   onOrderPlaced,
   onToast,
   isGenerating,
@@ -143,6 +153,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           {[
             { id: 'overview', label: 'Admin Panel', Icon: LayoutGrid },
             { id: 'builder', label: 'Listing Builder', Icon: FileEdit },
+            { id: 'product-studio', label: 'AI Product Studio', Icon: Camera },
             { id: 'image-agent', label: 'Image Agent', Icon: ImagePlus },
             { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
             { id: 'storefront', label: 'Storefront View', Icon: Store },
@@ -558,6 +569,16 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             </div>
           )}
         </>
+      )}
+
+      {/* AI PRODUCT STUDIO */}
+      {activeTab === 'product-studio' && (
+        <AdminProductStudio
+          products={products}
+          activeProductId={activeProductId}
+          onProductUpdated={onProductUpdated}
+          onToast={onToast}
+        />
       )}
 
       {/* IMAGE GENERATION AGENT */}

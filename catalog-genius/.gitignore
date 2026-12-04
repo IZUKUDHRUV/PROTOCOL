@@ -3,7 +3,9 @@ dist/
 *.tsbuildinfo
 server/*.db
 server/*.db-*
+server/uploads/
 .env
 .env.*
+!.env.example
 *.local
 npm-debug.log*

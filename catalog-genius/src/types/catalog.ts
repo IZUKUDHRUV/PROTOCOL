@@ -116,3 +116,124 @@ export interface Order {
   status: OrderStatus;
   createdAt: string;
 }
+
+export type StudioViewType =
+  | 'white-background'
+  | 'lifestyle'
+  | 'front'
+  | 'side'
+  | 'rear'
+  | 'three-quarter'
+  | 'custom';
+
+export type StudioApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+export interface StudioProductInfo {
+  name: string;
+  category: string;
+  brand: string;
+  description: string;
+  colour: string;
+  material: string;
+  dimensions: string;
+  specifications: string;
+}
+
+export interface StudioReferenceImage {
+  id: string;
+  sessionId: string;
+  productId: string | null;
+  originalFilename: string;
+  mimeType: string;
+  byteSize: number;
+  storagePath: string;
+  publicUrl: string;
+  isPrimary: boolean;
+  createdAt: string;
+}
+
+export interface StudioFidelityReview {
+  shapeConsistency: number;
+  colorConsistency: number;
+  brandingConsistency: number;
+  textConsistency: number;
+  materialConsistency: number;
+  detectedDifferences: string[];
+  requiresManualReview: boolean;
+  explanation: string;
+  reviewModel?: string;
+  reviewedAt?: string;
+}
+
+export interface StudioGeneratedImage {
+  id: string;
+  sessionId: string;
+  productId: string | null;
+  referencePaths: string[];
+  generatedPath: string;
+  publicUrl: string;
+  mimeType: string;
+  byteSize: number;
+  prompt: string;
+  modelUsed: string;
+  viewType: StudioViewType | string;
+  fidelityReview: StudioFidelityReview | null;
+  approvalStatus: StudioApprovalStatus;
+  generationStatus: string;
+  parentImageId: string | null;
+  savedToProduct: boolean;
+  createdAt: string;
+}
+
+export interface StudioMessage {
+  id: string;
+  sessionId: string;
+  role: 'user' | 'assistant';
+  text: string;
+  viewType: string | null;
+  targetImageId: string | null;
+  generatedImageIds: string[];
+  createdAt: string;
+}
+
+export interface StudioSession {
+  id: string;
+  productId: string | null;
+  adminUserId: number;
+  productInfo: StudioProductInfo;
+  modelUsed: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudioHydratedSession {
+  session: StudioSession;
+  references: StudioReferenceImage[];
+  images: StudioGeneratedImage[];
+  messages: StudioMessage[];
+}
+
+export interface StudioConfig {
+  configured: boolean;
+  imageModel: string;
+  reviewModel: string;
+  capabilities: {
+    id: string;
+    label: string;
+    maxReferenceImages: number;
+    supportsImageSize: boolean;
+    supportedAspectRatios: string[];
+  };
+  storage: {
+    mode: string;
+    persistent: boolean;
+    label: string;
+  };
+  viewTypes: Record<string, string>;
+  limits: {
+    maxReferenceBytes: number;
+    maxOutputsPerRequest: number;
+    allowedMimeTypes: string[];
+  };
+}

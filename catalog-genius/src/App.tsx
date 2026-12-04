@@ -594,6 +594,9 @@ export function App() {
             onDeleteUser={handleDeleteUser}
             onAttachImageToProduct={handleAttachImageToProduct}
             onCreateProductWithImage={handleCreateProductWithImage}
+            onProductUpdated={(updated) =>
+              setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+            }
             onOrderPlaced={(newOrder) => {
               setOrders((prev) => [newOrder, ...prev]);
               loadStorefrontRefresh();

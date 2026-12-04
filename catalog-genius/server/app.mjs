@@ -9,6 +9,10 @@ import {
 import { runImageGenerationAgent } from './imageAgent.mjs';
 import { classifyImageOrigin } from './imageClassifier.mjs';
 import { exportProductsToShopify } from './shopifyExport.mjs';
+import { createStudioGeminiService } from './studioGemini.mjs';
+import { createStudioMediaStorage } from './studioMedia.mjs';
+import { handleStudioRoute } from './studioRoutes.mjs';
+import { createSqliteStudioStore } from './studioStore.mjs';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const COOKIE_NAME = 'cg_session';
@@ -81,7 +85,10 @@ function createSessionCookie(token, clear = false) {
   return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
 }
 
-export function createRequestHandler(db) {
+export function createRequestHandler(db, options = {}) {
+  const studioStore = createSqliteStudioStore(db);
+  const studioMediaStorage = options.studioMediaStorage || createStudioMediaStorage();
+  const studioGeminiService = options.studioGeminiService || createStudioGeminiService();
   function getAuthenticatedUser(req) {
     const token = getSessionToken(req);
     if (!token) return null;
@@ -238,12 +245,32 @@ export function createRequestHandler(db) {
         return sendJson(res, 200, { user: auth.user });
       }
 
-      // Require auth for all product & order routes
+      // Require auth for all product, studio & order routes
       const auth = getAuthenticatedUser(req);
       if (!auth) {
+        if (path.startsWith('/api/studio/')) {
+          return sendJson(res, 401, { error: 'Authentication required.' });
+        }
         return sendJson(res, 401, { error: 'Authentication required.' });
       }
       const { user } = auth;
+
+      // ---- AI PRODUCT STUDIO (Gemini SDK) ----
+      if (path.startsWith('/api/studio/')) {
+        const handled = await handleStudioRoute({
+          method,
+          pathName: path,
+          url,
+          req,
+          res,
+          user,
+          readBody: readJsonBody,
+          store: studioStore,
+          mediaStorage: studioMediaStorage,
+          geminiService: studioGeminiService,
+        });
+        if (handled) return;
+      }
 
       // ---- PRODUCTS ----
       if (method === 'GET' && path === '/api/products') {

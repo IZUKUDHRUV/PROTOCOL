@@ -1,0 +1,503 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { createRequestHandler } from './app.mjs';
+import { createDatabase, hashPassword } from './db.mjs';
+import { createStudioGeminiService } from './studioGemini.mjs';
+import { createStudioMediaStorage } from './studioMedia.mjs';
+import { resetStudioRateLimitsForTest } from './studioSecurity.mjs';
+
+const VALID_PNG_BYTES = Buffer.from(
+  '89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63606060000000040001f61738550000000049454e44ae426082',
+  'hex'
+);
+const VALID_JPEG_BYTES = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');
+
+function toDataUrl(buf, mimeType) {
+  return `data:${mimeType};base64,${buf.toString('base64')}`;
+}
+
+describe('AI Product Studio End-to-End Backend Workflows', () => {
+  let server;
+  let unconfiguredServer;
+  let baseUrl;
+  let unconfiguredUrl;
+  let tmpDir;
+  let adminToken;
+  let shopperToken;
+  let unconfiguredAdminToken;
+  let generatedCalls = [];
+  let simulatedMode = 'ok';
+  let db;
+
+  before(async () => {
+    resetStudioRateLimitsForTest();
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cg-studio-test-'));
+
+    db = createDatabase(':memory:', { seedProducts: false });
+    const adminRes = db
+      .prepare(
+        'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run('studio_admin', hashPassword('password123'), 'Studio Admin', 'admin', new Date().toISOString());
+    assert.ok(adminRes.lastInsertRowid);
+
+    const mediaStorage = createStudioMediaStorage({ localRoot: tmpDir });
+    const mockGeminiService = createStudioGeminiService({
+      clientFactory: () => ({
+        models: {
+          async generateContent(req) {
+            generatedCalls.push(req);
+            if (simulatedMode === 'rate_limit') {
+              throw Object.assign(new Error('RESOURCE_EXHAUSTED rate limit exceeded'), { status: 429 });
+            }
+            if (simulatedMode === 'network_fail') {
+              throw new Error('fetch failed ETIMEDOUT');
+            }
+            if (simulatedMode === 'invalid_mime') {
+              return {
+                candidates: [
+                  {
+                    content: {
+                      parts: [
+                        {
+                          inlineData: {
+                            mimeType: 'text/plain',
+                            data: Buffer.from('not-an-image-at-all').toString('base64'),
+                          },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              };
+            }
+
+            // Fidelity review JSON call
+            if (req.config?.responseMimeType === 'application/json') {
+              return {
+                text: JSON.stringify({
+                  shapeConsistency: 94,
+                  colorConsistency: 91,
+                  brandingConsistency: 72,
+                  textConsistency: 88,
+                  materialConsistency: 93,
+                  detectedDifferences: ['Subtle embossed logo shift near lower right corner'],
+                  requiresManualReview: true,
+                  explanation: 'Overall geometry matches reference well; logo placement warrants human inspection.',
+                }),
+              };
+            }
+
+            // Image generation call
+            return {
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      { text: 'Generated high-craft product visual preserving reference materials.' },
+                      {
+                        inlineData: {
+                          mimeType: 'image/png',
+                          data: VALID_PNG_BYTES.toString('base64'),
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            };
+          },
+        },
+      }),
+    });
+
+    server = http.createServer(
+      createRequestHandler(db, {
+        studioMediaStorage: mediaStorage,
+        studioGeminiService: mockGeminiService,
+      })
+    );
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+    // Real service instance without GEMINI_API_KEY to verify missing-key error behavior
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    const unconfDb = createDatabase(':memory:', { seedProducts: false });
+    unconfDb
+      .prepare(
+        'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run('unconf_admin', hashPassword('password123'), 'Admin', 'admin', new Date().toISOString());
+    unconfiguredServer = http.createServer(createRequestHandler(unconfDb));
+    await new Promise((resolve) => unconfiguredServer.listen(0, '127.0.0.1', resolve));
+    unconfiguredUrl = `http://127.0.0.1:${unconfiguredServer.address().port}`;
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+
+    // Sign in users
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'studio_admin', password: 'password123' }),
+    });
+    adminToken = (await loginRes.json()).token;
+
+    const regShopper = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'studio_shopper',
+        password: 'password123',
+        displayName: 'Shopper',
+      }),
+    });
+    shopperToken = (await regShopper.json()).token;
+
+    const unconfLogin = await fetch(`${unconfiguredUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'unconf_admin', password: 'password123' }),
+    });
+    unconfiguredAdminToken = (await unconfLogin.json()).token;
+  });
+
+  after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await new Promise((resolve) => unconfiguredServer.close(resolve));
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  });
+
+  async function reqJson(urlBase, route, token, options = {}) {
+    const res = await fetch(`${urlBase}${route}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    const data = await res.json();
+    return { status: res.status, data };
+  }
+
+  it('blocks unauthorized users and returns clear error when GEMINI_API_KEY is missing', async () => {
+    const unauth = await reqJson(baseUrl, '/api/studio/config', null);
+    assert.equal(unauth.status, 401);
+
+    const forbidden = await reqJson(baseUrl, '/api/studio/config', shopperToken);
+    assert.equal(forbidden.status, 403);
+
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const cfg = await reqJson(unconfiguredUrl, '/api/studio/config', unconfiguredAdminToken);
+      assert.equal(cfg.status, 200);
+      assert.equal(cfg.data.configured, false);
+
+      const sess = await reqJson(unconfiguredUrl, '/api/studio/sessions', unconfiguredAdminToken, {
+        method: 'POST',
+        body: JSON.stringify({ productInfo: { name: 'Black Wallet' } }),
+      });
+      assert.equal(sess.status, 201);
+
+      const gen = await reqJson(
+        unconfiguredUrl,
+        `/api/studio/sessions/${sess.data.session.id}/generate`,
+        unconfiguredAdminToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({ prompt: 'Studio shot', viewTypes: ['white-background'] }),
+        }
+      );
+      assert.equal(gen.status, 503);
+      assert.match(gen.data.error, /GEMINI_API_KEY/i);
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
+
+  it('validates file MIME magic signatures and size limits cleanly', async () => {
+    const sess = await reqJson(baseUrl, '/api/studio/sessions', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({ productInfo: { name: 'Leather Wallet' } }),
+    });
+    assert.equal(sess.status, 201);
+    const sid = sess.data.session.id;
+
+    // Spoofed text bytes claiming PNG
+    const spoofed = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: 'evil.png',
+        mimeType: 'image/png',
+        dataUrl: toDataUrl(Buffer.from('not really a png file bytes'), 'image/png'),
+      }),
+    });
+    assert.equal(spoofed.status, 400);
+
+    // Unsupported GIF MIME
+    const badMime = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: 'anim.gif',
+        mimeType: 'image/gif',
+        dataUrl: toDataUrl(Buffer.from('GIF89a0000000000'), 'image/gif'),
+      }),
+    });
+    assert.equal(badMime.status, 400);
+
+    // Oversized file > 7MB
+    const bigBuf = Buffer.concat([VALID_PNG_BYTES, Buffer.alloc(7 * 1024 * 1024 + 64)]);
+    const tooBig = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: 'huge.png',
+        mimeType: 'image/png',
+        dataUrl: toDataUrl(bigBuf, 'image/png'),
+      }),
+    });
+    assert.equal(tooBig.status, 413);
+  });
+
+  it('supports text-to-image, multiple reference uploads, multi-view generation, fidelity review, conversational editing, media security & gallery save', async () => {
+    // 1. Create catalog product (unpublished first)
+    const prodRes = await reqJson(baseUrl, '/api/products', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        id: 'wallet-01',
+        productNameInput: 'Bifold Leather Wallet',
+        askingPrice: '$85.00',
+        generatedTitle: 'Obsidian Bifold Leather Wallet',
+        isPublished: false,
+        draftStatus: 'draft',
+      }),
+    });
+    assert.equal(prodRes.status, 201);
+
+    // 2. Create studio session
+    const sess = await reqJson(baseUrl, '/api/studio/sessions', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        productId: 'wallet-01',
+        productInfo: {
+          name: 'Obsidian Bifold Leather Wallet',
+          brand: 'Bell Atelier',
+          colour: 'Matte Black',
+          material: 'Full-grain leather',
+        },
+      }),
+    });
+    assert.equal(sess.status, 201);
+    const sid = sess.data.session.id;
+
+    // 3. Text-to-image (no references yet -> fidelityReview should be null)
+    generatedCalls = [];
+    const txtGen = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: 'Clean white-background studio packshot of a black leather bifold wallet',
+        viewTypes: ['white-background'],
+        outputCount: 1,
+      }),
+    });
+    assert.equal(txtGen.status, 200);
+    assert.equal(txtGen.data.generatedImages.length, 1);
+    assert.equal(txtGen.data.generatedImages[0].fidelityReview, null);
+    assert.equal(txtGen.data.generatedImages[0].approvalStatus, 'pending');
+
+    // 4. Upload multiple reference images (PNG + JPEG)
+    const uploadRes = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        files: [
+          {
+            fileName: 'wallet-front.png',
+            mimeType: 'image/png',
+            dataUrl: toDataUrl(VALID_PNG_BYTES, 'image/png'),
+          },
+          {
+            fileName: 'wallet-inside.jpg',
+            mimeType: 'image/jpeg',
+            dataUrl: toDataUrl(VALID_JPEG_BYTES, 'image/jpeg'),
+          },
+        ],
+      }),
+    });
+    assert.equal(uploadRes.status, 201);
+    assert.equal(uploadRes.data.references.length, 2);
+    assert.equal(uploadRes.data.references[0].isPrimary, true);
+
+    // Switch primary to second image
+    const primRes = await reqJson(
+      baseUrl,
+      `/api/studio/sessions/${sid}/references/${uploadRes.data.references[1].id}/primary`,
+      adminToken,
+      { method: 'PATCH' }
+    );
+    assert.equal(primRes.status, 200);
+    assert.equal(primRes.data.references[1].isPrimary, true);
+
+    // 5. Generate multiple consistent views with reference images attached -> triggers Gemini fidelity review
+    generatedCalls = [];
+    const multiGen = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: 'Preserve the exact black leather texture, stitching, and card slot shape.',
+        viewTypes: ['white-background', 'lifestyle', 'three-quarter'],
+        outputCount: 3,
+        aspectRatio: '1:1',
+      }),
+    });
+    assert.equal(multiGen.status, 200);
+    assert.equal(multiGen.data.generatedImages.length, 3);
+    // 3 generation calls + 3 fidelity review calls = 6 total Gemini calls
+    assert.equal(generatedCalls.length, 6);
+
+    const firstGenCall = generatedCalls[0];
+    const inlineParts = firstGenCall.contents[0].parts.filter((p) => p.inlineData);
+    assert.equal(inlineParts.length, 2, 'Both actual reference image buffers must be sent');
+
+    const img0 = multiGen.data.generatedImages[0];
+    assert.equal(img0.viewType, 'white-background');
+    assert.ok(img0.fidelityReview);
+    assert.equal(img0.fidelityReview.shapeConsistency, 94);
+    assert.equal(img0.fidelityReview.requiresManualReview, true);
+
+    // 6. Conversational edit referencing generated image + preserving original references
+    generatedCalls = [];
+    const editRes = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: 'Make the background light grey and keep the wallet completely unchanged.',
+        viewTypes: ['custom'],
+        outputCount: 1,
+        targetImageId: img0.id,
+      }),
+    });
+    assert.equal(editRes.status, 200);
+    const editImg = editRes.data.generatedImages[0];
+    assert.equal(editImg.parentImageId, img0.id);
+    const editInlineParts = generatedCalls[0].contents[0].parts.filter((p) => p.inlineData);
+    assert.equal(
+      editInlineParts.length,
+      3,
+      'Conversational edit must include 2 original references + 1 target generated image'
+    );
+
+    // 7. Reject image blocks saving to gallery; Approve allows saving to gallery
+    const rejectRes = await reqJson(
+      baseUrl,
+      `/api/studio/images/${img0.id}/approval`,
+      adminToken,
+      { method: 'PATCH', body: JSON.stringify({ approvalStatus: 'rejected' }) }
+    );
+    assert.equal(rejectRes.status, 200);
+    assert.equal(rejectRes.data.image.approvalStatus, 'rejected');
+
+    const blockedSave = await reqJson(
+      baseUrl,
+      `/api/studio/images/${img0.id}/save-to-product`,
+      adminToken,
+      { method: 'POST', body: JSON.stringify({ productId: 'wallet-01' }) }
+    );
+    assert.equal(blockedSave.status, 400);
+
+    const approveRes = await reqJson(
+      baseUrl,
+      `/api/studio/images/${editImg.id}/approval`,
+      adminToken,
+      { method: 'PATCH', body: JSON.stringify({ approvalStatus: 'approved' }) }
+    );
+    assert.equal(approveRes.status, 200);
+
+    const saveRes = await reqJson(
+      baseUrl,
+      `/api/studio/images/${editImg.id}/save-to-product`,
+      adminToken,
+      { method: 'POST', body: JSON.stringify({ productId: 'wallet-01' }) }
+    );
+    assert.equal(saveRes.status, 200);
+    assert.equal(saveRes.data.image.savedToProduct, true);
+    assert.equal(saveRes.data.product.images.length, 1);
+
+    // 8. Media authorization: shopper cannot fetch private reference photo or draft product image
+    const refMediaDenied = await fetch(
+      `${baseUrl}${uploadRes.data.references[0].publicUrl}`,
+      { headers: { Authorization: `Bearer ${shopperToken}` } }
+    );
+    assert.equal(refMediaDenied.status, 403);
+
+    const draftGenMediaDenied = await fetch(`${baseUrl}${editImg.publicUrl}`, {
+      headers: { Authorization: `Bearer ${shopperToken}` },
+    });
+    assert.equal(draftGenMediaDenied.status, 403);
+
+    // Once product is published, shopper CAN view the published product's saved studio image
+    await reqJson(baseUrl, '/api/products/wallet-01', adminToken, {
+      method: 'PUT',
+      body: JSON.stringify({ isPublished: true, draftStatus: 'published' }),
+    });
+    const pubGenMediaOk = await fetch(`${baseUrl}${editImg.publicUrl}`, {
+      headers: { Authorization: `Bearer ${shopperToken}` },
+    });
+    assert.equal(pubGenMediaOk.status, 200);
+    assert.equal(pubGenMediaOk.headers.get('content-type'), 'image/png');
+
+    // Original reference remains strictly private to admins even after publish
+    const refStillDenied = await fetch(
+      `${baseUrl}${uploadRes.data.references[0].publicUrl}`,
+      { headers: { Authorization: `Bearer ${shopperToken}` } }
+    );
+    assert.equal(refStillDenied.status, 403);
+
+    // 9. Verify session persistence rehydration (messages, references, generated images)
+    const rehydrated = await reqJson(
+      baseUrl,
+      `/api/studio/sessions/${sid}`,
+      adminToken
+    );
+    assert.equal(rehydrated.status, 200);
+    assert.equal(rehydrated.data.references.length, 2);
+    assert.equal(rehydrated.data.images.length, 5);
+    assert.equal(rehydrated.data.messages.length, 6);
+  });
+
+  it('handles Gemini API rate limits, network failures, and invalid MIME output cleanly', async () => {
+    const sess = await reqJson(baseUrl, '/api/studio/sessions', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({ productInfo: { name: 'Error Handling Item' } }),
+    });
+    const sid = sess.data.session.id;
+
+    try {
+      simulatedMode = 'rate_limit';
+      const rl = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+        method: 'POST',
+        body: JSON.stringify({ prompt: 'Test rate limit' }),
+      });
+      assert.equal(rl.status, 429);
+      assert.match(rl.data.error, /rate limit|quota/i);
+
+      simulatedMode = 'network_fail';
+      const net = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+        method: 'POST',
+        body: JSON.stringify({ prompt: 'Test network failure' }),
+      });
+      assert.equal(net.status, 503);
+      assert.match(net.data.error, /network/i);
+
+      simulatedMode = 'invalid_mime';
+      const inv = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+        method: 'POST',
+        body: JSON.stringify({ prompt: 'Test invalid image output' }),
+      });
+      assert.equal(inv.status, 502);
+    } finally {
+      simulatedMode = 'ok';
+    }
+  });
+});

@@ -13,7 +13,17 @@ Product catalog storefront, listing builder, and role-based inventory management
   ```bash
   npm run create-admin <username> <password> "Your Name"
   ```
-- **Vercel Deployment**: Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` privately in Vercel Project Settings → Environment Variables, and connect **Upstash Redis / Vercel KV** (`KV_REST_API_URL` & `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`) for persistent cloud storage.
+- **Vercel Deployment**: Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` privately in Vercel Project Settings → Environment Variables, and connect **Upstash Redis / Vercel KV** (`KV_REST_API_URL` & `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`) or **Vercel Blob** (`BLOB_READ_WRITE_TOKEN`) for persistent cloud storage.
+
+### AI Product Studio Environment Variables
+
+Configure these strictly on the backend (never expose via `VITE_*` frontend variables; see `.env.example`):
+
+- `GEMINI_API_KEY` — Google AI Studio / Gemini API key used by `@google/genai` on the backend.
+- `GEMINI_IMAGE_MODEL` — Configurable Gemini image model ID (defaults to `gemini-2.5-flash-image`; supports `gemini-3.1-flash-image-preview` and `gemini-3-pro-image-preview`).
+- `GEMINI_REVIEW_MODEL` — Multimodal fidelity-review model ID (defaults to `gemini-2.5-flash`).
+- `STUDIO_RATE_LIMIT_MAX` / `STUDIO_RATE_LIMIT_WINDOW_MS` — Optional per-admin sliding-window rate limits for generation/review routes.
+- `BLOB_READ_WRITE_TOKEN` (optional) — Stores studio reference and generated images in Vercel Blob when deployed on Vercel; otherwise uses dedicated Upstash Redis / Vercel KV keys on Vercel or `server/uploads/studio/` locally.
 
 ## Run Locally
 

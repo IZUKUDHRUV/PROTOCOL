@@ -101,5 +101,24 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
     });
     assert.equal(listRes.status, 200);
     assert.ok(listRes.data.products.some((p) => p.id === 'sample-sony-xm5'));
+
+    // Verify AI Product Studio RBAC + unconfigured GEMINI_API_KEY handling in Vercel handler
+    const buyerStudio = await api('/api/index?route=studio/config', {
+      headers: { Authorization: `Bearer ${buyerToken}` },
+    });
+    assert.equal(buyerStudio.status, 403);
+
+    const adminStudio = await api('/api/index?route=studio/config', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(adminStudio.status, 200);
+    assert.equal(adminStudio.data.configured, false);
+
+    const sessRes = await api('/api/index?route=studio/sessions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ productId: 'v-prod-1', productInfo: { name: 'Vintage Camera' } }),
+    });
+    assert.equal(sessRes.status, 201);
   });
 });

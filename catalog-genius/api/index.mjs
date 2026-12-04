@@ -5,6 +5,10 @@ import { runImageGenerationAgent } from '../server/imageAgent.mjs';
 import { classifyImageOrigin } from '../server/imageClassifier.mjs';
 import { INITIAL_SAMPLE_PRODUCTS } from '../server/sampleCatalog.mjs';
 import { exportProductsToShopify } from '../server/shopifyExport.mjs';
+import { createStudioGeminiService } from '../server/studioGemini.mjs';
+import { createStudioMediaStorage } from '../server/studioMedia.mjs';
+import { handleStudioRoute } from '../server/studioRoutes.mjs';
+import { createStateStudioStore } from '../server/studioStore.mjs';
 
 const COOKIE_NAME = 'cg_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -345,6 +349,27 @@ export default async function handler(req, res) {
     const user = getAuthUser();
     if (!user) {
       return sendJson(res, 401, { error: 'Authentication required.' });
+    }
+
+    // ---- AI PRODUCT STUDIO (Gemini SDK) ----
+    if (pathName.startsWith('/api/studio/')) {
+      const studioStore = createStateStudioStore(state, () => saveState(state));
+      const studioMediaStorage = createStudioMediaStorage();
+      const studioGeminiService = createStudioGeminiService();
+      const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
+      const handled = await handleStudioRoute({
+        method,
+        pathName,
+        url: urlObj,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        store: studioStore,
+        mediaStorage: studioMediaStorage,
+        geminiService: studioGeminiService,
+      });
+      if (handled) return;
     }
 
     // ---- PRODUCTS ----
