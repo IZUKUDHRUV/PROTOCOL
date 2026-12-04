@@ -133,72 +133,9 @@ export function createRequestHandler(db) {
       // ---- AUTHENTICATION ----
       if (method === 'GET' && path === '/api/auth/session') {
         const auth = getAuthenticatedUser(req);
-        const adminRow = db
-          .prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'")
-          .get();
         return sendJson(res, 200, {
           user: auth ? auth.user : null,
-          hasAdmin: adminRow.count > 0,
         });
-      }
-
-      if (method === 'GET' && path === '/api/auth/status') {
-        const adminRow = db
-          .prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'")
-          .get();
-        return sendJson(res, 200, { hasAdmin: adminRow.count > 0 });
-      }
-
-      if (method === 'POST' && path === '/api/auth/setup-admin') {
-        const adminRow = db
-          .prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'")
-          .get();
-        if (adminRow.count > 0) {
-          return sendJson(res, 403, {
-            error: 'Initial admin setup is already complete.',
-          });
-        }
-
-        const body = await readJsonBody(req);
-        const username = String(body.username || '').trim();
-        const password = String(body.password || '');
-        const displayName = String(body.displayName || username).trim() || username;
-
-        if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
-          return sendJson(res, 400, {
-            error: 'Username must be 3–30 characters (letters, numbers, _, ., -).',
-          });
-        }
-        if (password.length < 6) {
-          return sendJson(res, 400, {
-            error: 'Password must be at least 6 characters long.',
-          });
-        }
-
-        const existing = db
-          .prepare('SELECT id FROM users WHERE username = ?')
-          .get(username);
-        if (existing) {
-          return sendJson(res, 409, { error: 'That username is already taken.' });
-        }
-
-        const now = new Date().toISOString();
-        const result = db
-          .prepare(
-            'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
-          )
-          .run(username, hashPassword(password), displayName, 'admin', now);
-
-        const userId = Number(result.lastInsertRowid);
-        const token = createSessionForUser(userId);
-        const user = { id: userId, username, displayName, role: 'admin' };
-
-        return sendJson(
-          res,
-          201,
-          { user, token },
-          { 'Set-Cookie': createSessionCookie(token) }
-        );
       }
 
       if (method === 'POST' && path === '/api/auth/register') {

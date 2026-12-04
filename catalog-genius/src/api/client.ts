@@ -49,27 +49,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  async session(): Promise<{ user: AuthUser | null; hasAdmin: boolean; storageMode?: string }> {
-    return request<{ user: AuthUser | null; hasAdmin: boolean; storageMode?: string }>(
-      '/api/auth/session'
-    );
-  },
-
-  async authStatus(): Promise<{ hasAdmin: boolean; storageMode?: string }> {
-    return request<{ hasAdmin: boolean; storageMode?: string }>('/api/auth/status');
-  },
-
-  async setupAdmin(
-    username: string,
-    password: string,
-    displayName: string
-  ): Promise<{ user: AuthUser; token: string }> {
-    const res = await request<{ user: AuthUser; token: string }>('/api/auth/setup-admin', {
-      method: 'POST',
-      body: JSON.stringify({ username, password, displayName }),
-    });
-    setStoredToken(res.token);
-    return res;
+  async session(): Promise<{ user: AuthUser | null; storageMode?: string }> {
+    return request<{ user: AuthUser | null; storageMode?: string }>('/api/auth/session');
   },
 
   async login(username: string, password: string): Promise<{ user: AuthUser; token: string }> {

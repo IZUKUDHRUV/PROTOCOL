@@ -22,6 +22,8 @@ async function api(path, options = {}) {
 
 describe('Vercel Serverless Handler (/api/index?route=...)', () => {
   before(async () => {
+    process.env.ADMIN_USERNAME = 'vercel_admin';
+    process.env.ADMIN_PASSWORD = 'password123';
     server = http.createServer(vercelHandler);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const addr = server.address();
@@ -29,26 +31,29 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
   });
 
   after(async () => {
+    delete process.env.ADMIN_USERNAME;
+    delete process.env.ADMIN_PASSWORD;
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('handles rewritten ?route=auth/session and ?route=auth/setup-admin', async () => {
+  it('blocks public admin setup and authenticates env-configured admin', async () => {
     const sess = await api('/api/index?route=auth/session');
     assert.equal(sess.status, 200);
     assert.equal(sess.data.user, null);
-    assert.equal(sess.data.hasAdmin, false);
 
-    const adminRes = await api('/api/index?route=auth/setup-admin', {
+    const setupRes = await api('/api/index?route=auth/setup-admin', {
       method: 'POST',
-      body: JSON.stringify({
-        username: 'vercel_admin',
-        password: 'password123',
-        displayName: 'Vercel Admin',
-      }),
+      body: JSON.stringify({ username: 'attacker', password: 'password123' }),
     });
-    assert.equal(adminRes.status, 201);
-    assert.equal(adminRes.data.user.role, 'admin');
-    adminToken = adminRes.data.token;
+    assert.equal(setupRes.status, 401);
+
+    const loginRes = await api('/api/index?route=auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'vercel_admin', password: 'password123' }),
+    });
+    assert.equal(loginRes.status, 200);
+    assert.equal(loginRes.data.user.role, 'admin');
+    adminToken = loginRes.data.token;
   });
 
   it('allows admin product creation and shopper registration + order', async () => {

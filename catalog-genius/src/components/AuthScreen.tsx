@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   Eye,
@@ -18,8 +18,7 @@ interface AuthScreenProps {
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
-  const [hasAdmin, setHasAdmin] = useState<boolean>(true);
-  const [mode, setMode] = useState<'login' | 'register' | 'setup-admin'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -28,39 +27,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    api
-      .authStatus()
-      .then((res) => {
-        setHasAdmin(res.hasAdmin);
-        if (!res.hasAdmin) {
-          setMode('setup-admin');
-        }
-      })
-      .catch(() => {
-        // Fallback to login mode if status check fails
-      });
-  }, []);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if ((mode === 'register' || mode === 'setup-admin') && password !== confirmPassword) {
+    if (mode === 'register' && password !== confirmPassword) {
       setError('Passwords do not match.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      if (mode === 'setup-admin') {
-        const res = await api.setupAdmin(
-          username.trim(),
-          password,
-          displayName.trim() || username.trim()
-        );
-        onAuthenticated(res.user);
-      } else if (mode === 'login') {
+      if (mode === 'login') {
         const res = await api.login(username.trim(), password);
         onAuthenticated(res.user);
       } else {
@@ -81,7 +59,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6">
       <div className="mx-auto w-full max-w-4xl grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
-        {/* Left Brand & Role Overview */}
+        {/* Left Brand Overview */}
         <div className="lg:col-span-5 rounded-3xl bg-slate-900 p-7 text-white flex flex-col justify-between shadow-elevated">
           <div className="space-y-5">
             <div className="flex items-center gap-3">
@@ -90,17 +68,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               </div>
               <div>
                 <h1 className="text-lg font-extrabold tracking-tight">Catalog Genius</h1>
-                <p className="text-xs text-slate-300">Marketplace &amp; AI Catalog Studio</p>
+                <p className="text-xs text-slate-300">Curated Marketplace Storefront</p>
               </div>
             </div>
 
             <div className="space-y-3 pt-2">
               <h2 className="text-xl font-bold leading-snug">
-                Separate spaces for catalog admins and everyday shoppers.
+                Discover verified listings and shop with confidence.
               </h2>
               <p className="text-xs leading-relaxed text-slate-300">
-                Sign in with your account or register a new shopper login stored securely in the
-                SQLite database.
+                Sign in with your account or create a new shopper account to browse published
+                products and track your purchases.
               </p>
             </div>
 
@@ -108,31 +86,29 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               <div className="rounded-2xl border border-slate-700/80 bg-slate-800/70 p-3.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-indigo-300">
                   <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  Shopper Area (Users)
+                  Browse &amp; Checkout
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
-                  Browse verified published products, inspect details &amp; screening status, and
-                  place orders with live stock tracking.
+                  Inspect product specs, multi-angle photos, and live inventory, then complete
+                  orders in seconds.
                 </p>
               </div>
 
               <div className="rounded-2xl border border-slate-700/80 bg-slate-800/70 p-3.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  Admin Control Center
+                  Authenticity Screening Notes
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
-                  Full access to AI listing generation, authenticity screening, stock &amp; pricing
-                  edits, publish toggles, and customer order fulfillment.
+                  Every listing includes transparent pre-listing screening signals to help buyers
+                  review item details.
                 </p>
               </div>
             </div>
           </div>
 
           <div className="mt-6 border-t border-slate-800 pt-4 text-[11px] text-slate-400">
-            {hasAdmin
-              ? 'Database active • Create a shopper account or sign in with your credentials.'
-              : 'Fresh database detected • Create the initial Admin account to get started.'}
+            Secure account sign-in &amp; shopper registration
           </div>
         </div>
 
@@ -140,22 +116,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
         <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-7 sm:p-9 shadow-card flex flex-col justify-center">
           {/* Mode Switcher */}
           <div className="mb-6 flex rounded-xl bg-slate-100 p-1">
-            {!hasAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('setup-admin');
-                  setError(null);
-                }}
-                className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
-                  mode === 'setup-admin'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Admin Setup
-              </button>
-            )}
             <button
               type="button"
               onClick={() => {
@@ -188,18 +148,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
           <div className="mb-5">
             <h2 className="text-xl font-extrabold text-slate-900">
-              {mode === 'setup-admin'
-                ? 'Set up your Admin account'
-                : mode === 'login'
-                ? 'Welcome back'
-                : 'Create your shopper account'}
+              {mode === 'login' ? 'Welcome back' : 'Create your shopper account'}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              {mode === 'setup-admin'
-                ? 'No admin exists in the database yet. Create the primary Admin account to manage products.'
-                : mode === 'login'
+              {mode === 'login'
                 ? 'Enter your username and password to continue.'
-                : 'New accounts are saved to the database with Shopper permissions.'}
+                : 'Register a new account to browse products and place orders.'}
             </p>
           </div>
 
@@ -214,7 +168,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {(mode === 'register' || mode === 'setup-admin') && (
+            {mode === 'register' && (
               <div>
                 <label
                   htmlFor="auth-display-name"
@@ -227,7 +181,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder={mode === 'setup-admin' ? 'e.g., Catalog Admin' : 'e.g., Jordan Taylor'}
+                  placeholder="e.g., Jordan Taylor"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                 />
               </div>
@@ -289,7 +243,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               </div>
             </div>
 
-            {(mode === 'register' || mode === 'setup-admin') && (
+            {mode === 'register' && (
               <div>
                 <label
                   htmlFor="auth-confirm-password"
@@ -321,12 +275,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               disabled={isSubmitting}
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
-              {mode === 'setup-admin' ? (
-                <>
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  {isSubmitting ? 'Creating Admin…' : 'Create Admin Account'}
-                </>
-              ) : mode === 'register' ? (
+              {mode === 'register' ? (
                 <>
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                   {isSubmitting ? 'Creating Account…' : 'Create Account & Enter Storefront'}

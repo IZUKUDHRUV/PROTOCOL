@@ -233,6 +233,25 @@ export default async function handler(req, res) {
   try {
     const state = await loadState();
 
+    // Optional private env-configured admin (set only in private Vercel/server env)
+    const envAdminUser = String(process.env.ADMIN_USERNAME || '').trim();
+    const envAdminPass = String(process.env.ADMIN_PASSWORD || '');
+    if (
+      envAdminUser &&
+      envAdminPass.length >= 6 &&
+      !state.users.some((u) => u.username.toLowerCase() === envAdminUser.toLowerCase())
+    ) {
+      state.users.push({
+        id: state.nextUserId++,
+        username: envAdminUser,
+        passwordHash: hashPassword(envAdminPass),
+        displayName: String(process.env.ADMIN_DISPLAY_NAME || 'Catalog Admin'),
+        role: 'admin',
+        createdAt: new Date().toISOString(),
+      });
+      await saveState(state);
+    }
+
     const getAuthUser = () => {
       const token = getSessionToken(req);
       const claims = verifyToken(token);
@@ -248,50 +267,7 @@ export default async function handler(req, res) {
     // ---- AUTH ----
     if (method === 'GET' && pathName === '/api/auth/session') {
       const user = getAuthUser();
-      const hasAdmin = state.users.some((u) => u.role === 'admin');
-      return sendJson(res, 200, { user, hasAdmin, storageMode });
-    }
-
-    if (method === 'GET' && pathName === '/api/auth/status') {
-      const hasAdmin = state.users.some((u) => u.role === 'admin');
-      return sendJson(res, 200, { hasAdmin, storageMode });
-    }
-
-    if (method === 'POST' && pathName === '/api/auth/setup-admin') {
-      if (state.users.some((u) => u.role === 'admin')) {
-        return sendJson(res, 403, { error: 'Initial admin setup is already complete.' });
-      }
-      const body = await readJsonBody(req);
-      const username = String(body.username || '').trim();
-      const password = String(body.password || '');
-      const displayName = String(body.displayName || username).trim() || username;
-
-      if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
-        return sendJson(res, 400, {
-          error: 'Username must be 3–30 characters (letters, numbers, _, ., -).',
-        });
-      }
-      if (password.length < 6) {
-        return sendJson(res, 400, { error: 'Password must be at least 6 characters long.' });
-      }
-      if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
-        return sendJson(res, 409, { error: 'That username is already taken.' });
-      }
-
-      const newUser = {
-        id: state.nextUserId++,
-        username,
-        passwordHash: hashPassword(password),
-        displayName,
-        role: 'admin',
-        createdAt: new Date().toISOString(),
-      };
-      state.users.push(newUser);
-      await saveState(state);
-
-      const user = sanitizeUser(newUser);
-      const token = signToken(user);
-      return sendJson(res, 201, { user, token }, { 'Set-Cookie': createSessionCookie(token) });
+      return sendJson(res, 200, { user, storageMode });
     }
 
     if (method === 'POST' && pathName === '/api/auth/register') {
