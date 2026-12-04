@@ -1,21 +1,33 @@
 # Catalog Genius
 
-AI-Powered Product Generation, Authenticity Screening, Role-Based Storefront & SQLite Database.
+AI-Powered Product Storefront with Shopper Authentication & Local CLI Catalog Management.
 
-## Areas & Roles
+## Web App (User / Shopper Only)
 
-- **Public Storefront Login (`Sign In` & `Create New Account`)**:
-  - Public visitors can only register as Shoppers (`role: 'user'`) and sign in with username and password using salted `scrypt` hashes.
-  - Public admin registration is disabled.
-- **User / Shopper Area (`role: 'user'`)**:
-  - Read-only access to published products (hidden drafts are never exposed).
-  - View product details, add items to cart, complete purchases, and track **My Orders**.
-- **Owner / Admin Access (`role: 'admin'`)**:
-  - Create or update a local Admin account directly from your workspace CLI:
-    ```bash
-    npm run create-admin <username> <password> "Your Name"
-    ```
-  - Sign in to access the **Admin Panel**, **Listing Studio**, **Catalog**, **Orders**, **User View**, and **Trust Guide**.
+- **Sign In & Create Account**: Public visitors can register as Shoppers (`role: 'user'`) and sign in with username and password using salted `scrypt` hashes.
+- **Storefront & Purchasing**: Shoppers can browse published products, inspect details and screening notes, add items to cart, complete purchases, and track **My Orders**.
+- **No Admin UI on the Web**: All Admin UI panels have been removed from the web frontend.
+
+## Local Owner / DB Management
+
+Manage users, products, and orders directly from your local workspace terminal:
+
+```bash
+cd catalog-genius
+
+# Add & publish a product
+npm run catalog -- add "Sony WH-1000XM5 Headphones" "$259.00" 4 "Audio > Headphones"
+
+# List products, orders, or users
+npm run catalog -- list
+npm run catalog -- orders
+npm run catalog -- users
+
+# Publish / unpublish / delete a product
+npm run catalog -- publish <productId>
+npm run catalog -- unpublish <productId>
+npm run catalog -- delete <productId>
+```
 
 ## Run Locally
 
@@ -39,5 +51,4 @@ npm run build
 
 - Set the Vercel **Root Directory** to `catalog-genius`.
 - [vercel.json](./vercel.json) routes `/api/(.*)` to the serverless handler at [api/index.mjs](./api/index.mjs).
-- Optionally set private `ADMIN_USERNAME` and `ADMIN_PASSWORD` environment variables in Vercel Project Settings if you want an Admin login on your deployed URL; otherwise public visitors can only create Shopper accounts.
 - Connect **Upstash Redis / Vercel KV** in Vercel Storage (`KV_REST_API_URL` & `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`) for persistent cloud storage.

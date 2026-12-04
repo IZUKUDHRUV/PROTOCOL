@@ -1,4 +1,4 @@
-import { AdminUserRecord, AuthUser, Order, OrderStatus, ProductListing } from '../types/catalog';
+import { AuthUser, Order, ProductListing } from '../types/catalog';
 
 const TOKEN_STORAGE_KEY = 'catalog_genius_token';
 
@@ -41,7 +41,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 404 && !data.error) {
-      throw new Error('API route not found (404). Please refresh the page and ensure the backend server is running.');
+      throw new Error(
+        'API route not found (404). Please refresh the page and ensure the backend server is running.'
+      );
     }
     throw new Error(data.error || `Request failed (${res.status})`);
   }
@@ -83,34 +85,9 @@ export const api = {
     }
   },
 
-  async me(): Promise<AuthUser> {
-    const res = await request<{ user: AuthUser }>('/api/auth/me');
-    return res.user;
-  },
-
   async listProducts(): Promise<ProductListing[]> {
     const res = await request<{ products: ProductListing[] }>('/api/products');
     return res.products;
-  },
-
-  async createProduct(product: ProductListing): Promise<ProductListing> {
-    const res = await request<{ product: ProductListing }>('/api/products', {
-      method: 'POST',
-      body: JSON.stringify(product),
-    });
-    return res.product;
-  },
-
-  async updateProduct(id: string, patch: Partial<ProductListing>): Promise<ProductListing> {
-    const res = await request<{ product: ProductListing }>(`/api/products/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(patch),
-    });
-    return res.product;
-  },
-
-  async deleteProduct(id: string): Promise<void> {
-    await request(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   async listOrders(): Promise<Order[]> {
@@ -128,31 +105,6 @@ export const api = {
       body: JSON.stringify(payload),
     });
     return res.order;
-  },
-
-  async updateOrderStatus(orderId: string, status: OrderStatus): Promise<Order> {
-    const res = await request<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    });
-    return res.order;
-  },
-
-  async listUsers(): Promise<AdminUserRecord[]> {
-    const res = await request<{ users: AdminUserRecord[] }>('/api/users');
-    return res.users;
-  },
-
-  async updateUserRole(userId: number, role: 'admin' | 'user'): Promise<AdminUserRecord> {
-    const res = await request<{ user: AdminUserRecord }>(`/api/users/${userId}/role`, {
-      method: 'PATCH',
-      body: JSON.stringify({ role }),
-    });
-    return res.user;
-  },
-
-  async deleteUser(userId: number): Promise<void> {
-    await request(`/api/users/${userId}`, { method: 'DELETE' });
   },
 };
 

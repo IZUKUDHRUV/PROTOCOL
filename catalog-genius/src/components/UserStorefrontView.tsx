@@ -21,7 +21,6 @@ interface UserStorefrontViewProps {
   user: AuthUser;
   products: ProductListing[];
   orders: Order[];
-  isAdminPreview?: boolean;
   onOrderPlaced: (order: Order) => void;
   onToast: (msg: string) => void;
 }
@@ -35,7 +34,6 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   user,
   products,
   orders,
-  isAdminPreview = false,
   onOrderPlaced,
   onToast,
 }) => {
@@ -139,7 +137,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
-              {isAdminPreview ? 'Storefront Buyer View (Preview)' : 'Curated Marketplace'}
+              Curated Marketplace
             </h1>
             <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200">
               Read-Only Catalog &amp; Checkout
