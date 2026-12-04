@@ -248,20 +248,29 @@ export default async function handler(req, res) {
     // Optional private env-configured admin (set only in private Vercel/server env)
     const envAdminUser = String(process.env.ADMIN_USERNAME || '').trim();
     const envAdminPass = String(process.env.ADMIN_PASSWORD || '');
-    if (
-      envAdminUser &&
-      envAdminPass.length >= 6 &&
-      !state.users.some((u) => u.username.toLowerCase() === envAdminUser.toLowerCase())
-    ) {
-      state.users.push({
-        id: state.nextUserId++,
-        username: envAdminUser,
-        passwordHash: hashPassword(envAdminPass),
-        displayName: String(process.env.ADMIN_DISPLAY_NAME || 'Catalog Admin'),
-        role: 'admin',
-        createdAt: new Date().toISOString(),
-      });
-      await saveState(state);
+    const envAdminDisplay = String(process.env.ADMIN_DISPLAY_NAME || 'Catalog Admin').trim();
+    if (envAdminUser && envAdminPass.length >= 6) {
+      const existingEnvAdmin = state.users.find(
+        (u) => u.username.toLowerCase() === envAdminUser.toLowerCase()
+      );
+      if (!existingEnvAdmin) {
+        state.users.push({
+          id: state.nextUserId++,
+          username: envAdminUser,
+          passwordHash: hashPassword(envAdminPass),
+          displayName: envAdminDisplay,
+          role: 'admin',
+          createdAt: new Date().toISOString(),
+        });
+        await saveState(state);
+      } else if (
+        existingEnvAdmin.role !== 'admin' ||
+        (process.env.ADMIN_DISPLAY_NAME && existingEnvAdmin.displayName !== envAdminDisplay)
+      ) {
+        existingEnvAdmin.role = 'admin';
+        existingEnvAdmin.displayName = envAdminDisplay;
+        await saveState(state);
+      }
     }
 
     const getAuthUser = () => {
