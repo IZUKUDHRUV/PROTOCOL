@@ -1,4 +1,4 @@
-import { AuthUser, Order, ProductListing } from '../types/catalog';
+import { AdminUserRecord, AuthUser, Order, OrderStatus, ProductListing } from '../types/catalog';
 
 const TOKEN_STORAGE_KEY = 'catalog_genius_token';
 
@@ -90,6 +90,26 @@ export const api = {
     return res.products;
   },
 
+  async createProduct(product: ProductListing): Promise<ProductListing> {
+    const res = await request<{ product: ProductListing }>('/api/products', {
+      method: 'POST',
+      body: JSON.stringify(product),
+    });
+    return res.product;
+  },
+
+  async updateProduct(id: string, patch: Partial<ProductListing>): Promise<ProductListing> {
+    const res = await request<{ product: ProductListing }>(`/api/products/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    });
+    return res.product;
+  },
+
+  async deleteProduct(id: string): Promise<void> {
+    await request(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
   async listOrders(): Promise<Order[]> {
     const res = await request<{ orders: Order[] }>('/api/orders');
     return res.orders;
@@ -105,6 +125,31 @@ export const api = {
       body: JSON.stringify(payload),
     });
     return res.order;
+  },
+
+  async updateOrderStatus(orderId: string, status: OrderStatus): Promise<Order> {
+    const res = await request<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    return res.order;
+  },
+
+  async listUsers(): Promise<AdminUserRecord[]> {
+    const res = await request<{ users: AdminUserRecord[] }>('/api/users');
+    return res.users;
+  },
+
+  async updateUserRole(userId: number, role: 'admin' | 'user'): Promise<AdminUserRecord> {
+    const res = await request<{ user: AdminUserRecord }>(`/api/users/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+    return res.user;
+  },
+
+  async deleteUser(userId: number): Promise<void> {
+    await request(`/api/users/${userId}`, { method: 'DELETE' });
   },
 };
 

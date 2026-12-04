@@ -75,7 +75,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       const existing = prev.find((c) => c.product.id === product.id);
       if (existing) {
         if (existing.quantity >= stock) {
-          onToast(`Maximum available stock (${stock}) already in cart.`);
+          onToast(`Maximum available stock (${stock}) already in bag.`);
           return prev;
         }
         return prev.map((c) =>
@@ -84,7 +84,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       }
       return [...prev, { product, quantity: 1 }];
     });
-    onToast(`Added "${product.generatedTitle.slice(0, 32)}…" to cart.`);
+    onToast(`Added "${product.generatedTitle.slice(0, 32)}…" to bag.`);
   };
 
   const updateCartQty = (productId: string, delta: number) => {
@@ -122,7 +122,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       setIsCartOpen(false);
       setSubTab('orders');
       onOrderPlaced(order);
-      onToast(`Order ${order.id} confirmed!`);
+      onToast(`Order ${order.id} confirmed.`);
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : 'Checkout failed.');
     } finally {
@@ -133,28 +133,23 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Storefront Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E2DC] pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
-              Curated Marketplace
-            </h1>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200">
-              Read-Only Catalog &amp; Checkout
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs text-slate-600">
-            Browse verified published listings, inspect item details, and purchase directly.
+          <h1 className="text-xl font-bold tracking-tight text-[#1C1917]">Storefront Catalog</h1>
+          <p className="mt-0.5 text-xs text-[#57534E]">
+            Browse published items, review specifications, and place an order.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex rounded-xl bg-slate-100 p-1">
+          <div className="flex rounded-lg border border-[#E5E2DC] bg-white p-0.5">
             <button
               type="button"
               onClick={() => setSubTab('shop')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                subTab === 'shop' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                subTab === 'shop'
+                  ? 'bg-[#1C1917] text-white'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
               }`}
             >
               <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -163,8 +158,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             <button
               type="button"
               onClick={() => setSubTab('orders')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                subTab === 'orders' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                subTab === 'orders'
+                  ? 'bg-[#1C1917] text-white'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
               }`}
             >
               <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -175,13 +172,13 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
           >
             <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
-            Cart ({cartCount})
+            Bag ({cartCount})
             {cartCount > 0 && (
-              <span className="rounded-md bg-indigo-500 px-1.5 py-0.5 text-[11px]">
-                {formatCents(cartTotalCents)}
+              <span className="font-mono text-[11px] opacity-90">
+                • {formatCents(cartTotalCents)}
               </span>
             )}
           </button>
@@ -190,10 +187,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
       {subTab === 'shop' ? (
         <>
-          {/* Search */}
           <div className="relative max-w-md">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A8A29E]"
               aria-hidden="true"
             />
             <input
@@ -202,17 +198,16 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search products, categories, or tags…"
               aria-label="Search storefront products"
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              className="w-full rounded-lg border border-[#D6D3CD] bg-white py-2 pl-9 pr-4 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
             />
           </div>
 
-          {/* Product Grid */}
           {visibleProducts.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
-              <ShoppingBag className="mx-auto mb-2 h-8 w-8 text-slate-400" aria-hidden="true" />
-              <p className="text-sm font-semibold text-slate-800">No published products match</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Try clearing your search or check back soon.
+            <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-white py-16 text-center">
+              <ShoppingBag className="mx-auto mb-2 h-8 w-8 text-[#A8A29E]" aria-hidden="true" />
+              <p className="text-sm font-semibold text-[#1C1917]">No published products yet</p>
+              <p className="mt-1 text-xs text-[#57534E]">
+                Check back once items are published to the catalog.
               </p>
             </div>
           ) : (
@@ -225,7 +220,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                 return (
                   <article
                     key={product.id}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition hover:shadow-elevated"
+                    className="flex flex-col overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-card transition hover:border-[#C8C3BA]"
                   >
                     <button
                       type="button"
@@ -233,24 +228,24 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         setSelectedProduct(product);
                         setDetailPhotoIdx(0);
                       }}
-                      className="relative h-52 w-full bg-slate-50 text-left focus:outline-none"
+                      className="relative h-52 w-full bg-[#FAF9F6] text-left focus:outline-none border-b border-[#E5E2DC]"
                     >
                       {cover ? (
                         <img
                           src={cover.url}
                           alt={product.generatedTitle}
-                          className="h-full w-full object-contain"
+                          className="h-full w-full object-contain p-2"
                         />
                       ) : (
-                        <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                        <div className="flex h-full items-center justify-center text-xs text-[#A8A29E]">
                           No photo
                         </div>
                       )}
                       <span
-                        className={`absolute right-3 top-3 rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-sm ${
+                        className={`absolute right-3 top-3 rounded border px-2 py-0.5 text-[11px] font-medium ${
                           stock > 0
-                            ? 'bg-white/95 text-slate-800 border border-slate-200'
-                            : 'bg-rose-600 text-white'
+                            ? 'bg-white text-[#44403C] border-[#E5E2DC]'
+                            : 'bg-[#991B1B] text-white border-[#991B1B]'
                         }`}
                       >
                         {stock > 0 ? `${stock} in stock` : 'Sold out'}
@@ -260,37 +255,37 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     <div className="flex flex-1 flex-col p-4">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <StatusBadge status={product.authenticity.status} size="sm" />
-                        <span className="text-base font-extrabold text-slate-900">
+                        <span className="font-mono text-base font-semibold text-[#1C1917]">
                           {formatCents(priceCents)}
                         </span>
                       </div>
 
-                      <h2 className="line-clamp-2 text-sm font-bold text-slate-900">
+                      <h2 className="line-clamp-2 text-sm font-bold text-[#1C1917]">
                         {product.generatedTitle}
                       </h2>
-                      <p className="mt-1 truncate text-xs text-slate-500">
+                      <p className="mt-1 truncate text-xs text-[#78716C]">
                         {product.generatedCategory}
                       </p>
 
-                      <div className="mt-auto flex items-center gap-2 border-t border-slate-100 pt-3 mt-4">
+                      <div className="mt-auto flex items-center gap-2 border-t border-[#F0EDE8] pt-3 mt-4">
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedProduct(product);
                             setDetailPhotoIdx(0);
                           }}
-                          className="flex-1 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="flex-1 rounded-lg border border-[#D6D3CD] bg-white py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
                         >
-                          View Details
+                          Details
                         </button>
                         <button
                           type="button"
                           disabled={stock <= 0}
                           onClick={() => addToCart(product)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1B4332] py-2 text-xs font-semibold text-white hover:bg-[#143628] disabled:bg-[#E5E2DC] disabled:text-[#78716C]"
                         >
                           <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
-                          {stock > 0 ? 'Add to Cart' : 'Unavailable'}
+                          {stock > 0 ? 'Add to Bag' : 'Unavailable'}
                         </button>
                       </div>
                     </div>
@@ -301,19 +296,18 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
           )}
         </>
       ) : (
-        /* My Orders Tab */
         <div className="space-y-4">
           {orders.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
-              <PackageCheck className="mx-auto mb-2 h-8 w-8 text-slate-400" aria-hidden="true" />
-              <p className="text-sm font-semibold text-slate-800">No purchases yet</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Add any published item to your cart to place an order.
+            <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-white py-14 text-center">
+              <PackageCheck className="mx-auto mb-2 h-8 w-8 text-[#A8A29E]" aria-hidden="true" />
+              <p className="text-sm font-semibold text-[#1C1917]">No purchases yet</p>
+              <p className="mt-1 text-xs text-[#57534E]">
+                Add any published item to your bag to place an order.
               </p>
               <button
                 type="button"
                 onClick={() => setSubTab('shop')}
-                className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                className="mt-4 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
               >
                 Browse Products
               </button>
@@ -322,27 +316,27 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             orders.map((order) => (
               <div
                 key={order.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card space-y-3"
+                className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EDE8] pb-3">
                   <div>
-                    <p className="text-sm font-extrabold text-slate-900">Order {order.id}</p>
-                    <p className="text-xs text-slate-500">
-                      Placed {new Date(order.createdAt).toLocaleString()} • Ship to{' '}
-                      {order.shippingName} ({order.shippingAddress})
+                    <p className="font-mono text-sm font-bold text-[#1C1917]">{order.id}</p>
+                    <p className="text-xs text-[#57534E]">
+                      {new Date(order.createdAt).toLocaleString()} • Ship to {order.shippingName} (
+                      {order.shippingAddress})
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                    <span className="rounded border border-[#C2DDD0] bg-[#EFF6F2] px-2.5 py-0.5 text-xs font-semibold text-[#1B4332]">
                       {order.status}
                     </span>
-                    <span className="text-base font-extrabold text-slate-900">
+                    <span className="font-mono text-base font-bold text-[#1C1917]">
                       {formatCents(order.totalCents)}
                     </span>
                   </div>
                 </div>
 
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-[#F0EDE8]">
                   {order.items.map((item, idx) => (
                     <li key={idx} className="flex items-center justify-between py-2 text-xs">
                       <div className="flex items-center gap-3">
@@ -350,17 +344,17 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                           <img
                             src={item.imageUrl}
                             alt=""
-                            className="h-10 w-10 rounded-lg border border-slate-200 object-contain bg-slate-50"
+                            className="h-10 w-10 rounded border border-[#E5E2DC] object-contain bg-[#FAF9F6]"
                           />
                         )}
                         <div>
-                          <p className="font-semibold text-slate-900">{item.title}</p>
-                          <p className="text-slate-500">
+                          <p className="font-semibold text-[#1C1917]">{item.title}</p>
+                          <p className="text-[#78716C]">
                             Qty {item.quantity} × {formatCents(item.unitPriceCents)}
                           </p>
                         </div>
                       </div>
-                      <span className="font-bold text-slate-800">
+                      <span className="font-mono font-semibold text-[#1C1917]">
                         {formatCents(item.lineTotalCents)}
                       </span>
                     </li>
@@ -375,20 +369,20 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       {/* Read-Only Product Detail Modal */}
       {selectedProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/50 p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-elevated">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-              <span className="text-xs font-semibold text-slate-500 truncate">
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-elevated">
+            <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-3">
+              <span className="text-xs font-medium text-[#57534E] truncate">
                 {selectedProduct.generatedCategory}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedProduct(null)}
                 aria-label="Close product details"
-                className="rounded-lg p-1 text-slate-500 hover:bg-slate-200"
+                className="rounded p-1 text-[#57534E] hover:bg-[#E5E2DC]/60"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -396,15 +390,15 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
             <div className="overflow-y-auto p-6 grid grid-cols-1 gap-6 md:grid-cols-12">
               <div className="md:col-span-5 space-y-3">
-                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                <div className="relative overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]">
                   {selectedProduct.images[detailPhotoIdx] ? (
                     <img
                       src={selectedProduct.images[detailPhotoIdx].url}
                       alt={selectedProduct.images[detailPhotoIdx].angleLabel}
-                      className="h-72 w-full object-contain"
+                      className="h-72 w-full object-contain p-2"
                     />
                   ) : (
-                    <div className="flex h-72 items-center justify-center text-xs text-slate-400">
+                    <div className="flex h-72 items-center justify-center text-xs text-[#A8A29E]">
                       No photo
                     </div>
                   )}
@@ -420,7 +414,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                           )
                         }
                         aria-label="Previous photo"
-                        className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 shadow"
+                        className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full border border-[#E5E2DC] bg-white p-1.5 shadow-sm"
                       >
                         <ChevronLeft className="h-4 w-4" />
                       </button>
@@ -430,7 +424,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                           setDetailPhotoIdx((prev) => (prev + 1) % selectedProduct.images.length)
                         }
                         aria-label="Next photo"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 shadow"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-[#E5E2DC] bg-white p-1.5 shadow-sm"
                       >
                         <ChevronRight className="h-4 w-4" />
                       </button>
@@ -442,21 +436,21 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               <div className="md:col-span-7 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <StatusBadge status={selectedProduct.authenticity.status} />
-                  <span className="text-xs font-semibold text-slate-600">
+                  <span className="text-xs font-semibold text-[#57534E]">
                     {(selectedProduct.stockQty ?? 1) > 0
                       ? `${selectedProduct.stockQty} available`
                       : 'Out of stock'}
                   </span>
                 </div>
 
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="text-xl font-bold text-[#1C1917]">
                   {selectedProduct.generatedTitle}
                 </h2>
-                <p className="text-2xl font-extrabold text-slate-900">
+                <p className="font-mono text-2xl font-bold text-[#1C1917]">
                   {formatCents(getPriceCents(selectedProduct))}
                 </p>
 
-                <div className="whitespace-pre-line rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700">
+                <div className="whitespace-pre-line rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-xs leading-relaxed text-[#44403C]">
                   {selectedProduct.generatedDescription}
                 </div>
 
@@ -464,19 +458,19 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   {selectedProduct.attributes.map((attr) => (
                     <div
                       key={attr.id}
-                      className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded border border-[#E5E2DC] px-3 py-2 text-xs"
                     >
-                      <span className="text-slate-500">{attr.key}</span>
-                      <span className="font-semibold text-slate-900">{attr.value}</span>
+                      <span className="text-[#78716C]">{attr.key}</span>
+                      <span className="font-semibold text-[#1C1917]">{attr.value}</span>
                     </div>
                   ))}
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-100/80 p-3 text-[11px] text-slate-700 flex items-start gap-2">
-                  <Info className="h-4 w-4 shrink-0 text-slate-600 mt-0.5" aria-hidden="true" />
+                <div className="rounded-lg border border-[#E5E2DC] bg-[#F7F6F2] p-3 text-[11px] text-[#57534E] flex items-start gap-2">
+                  <Info className="h-4 w-4 shrink-0 text-[#57534E] mt-0.5" aria-hidden="true" />
                   <span>
-                    <strong>Screening note:</strong> Automated AI screening is not a guarantee or
-                    certificate of authenticity.
+                    <strong>Note:</strong> Automated screening signals are informational only and do
+                    not constitute a guarantee or certificate of authenticity.
                   </span>
                 </div>
 
@@ -489,10 +483,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       setSelectedProduct(null);
                       setIsCartOpen(true);
                     }}
-                    className="flex-1 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500"
+                    className="flex-1 rounded-lg bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#143628] disabled:bg-[#E5E2DC] disabled:text-[#78716C]"
                   >
                     {(selectedProduct.stockQty ?? 1) > 0
-                      ? 'Add to Cart & Checkout'
+                      ? 'Add to Bag & Checkout'
                       : 'Currently Sold Out'}
                   </button>
                 </div>
@@ -502,25 +496,25 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         </div>
       )}
 
-      {/* Slide-over Cart & Checkout Drawer */}
+      {/* Slide-over Bag & Checkout Drawer */}
       {isCartOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/40"
           role="dialog"
           aria-modal="true"
-          aria-label="Shopping cart"
+          aria-label="Shopping bag"
         >
-          <div className="flex h-full w-full max-w-md flex-col bg-white shadow-elevated">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <div className="flex h-full w-full max-w-md flex-col bg-white border-l border-[#E5E2DC] shadow-elevated">
+            <div className="flex items-center justify-between border-b border-[#E5E2DC] px-5 py-4">
               <div className="flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                <h2 className="text-sm font-bold text-slate-900">Your Cart ({cartCount})</h2>
+                <ShoppingCart className="h-4 w-4 text-[#1B4332]" aria-hidden="true" />
+                <h2 className="text-sm font-bold text-[#1C1917]">Shopping Bag ({cartCount})</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCartOpen(false)}
-                aria-label="Close cart"
-                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+                aria-label="Close bag"
+                className="rounded p-1 text-[#57534E] hover:bg-[#F7F6F2]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -528,8 +522,8 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
               {cart.length === 0 ? (
-                <div className="py-16 text-center text-xs text-slate-500">
-                  Your cart is empty. Browse products to add items.
+                <div className="py-16 text-center text-xs text-[#78716C]">
+                  Your bag is empty. Browse products to add items.
                 </div>
               ) : (
                 <>
@@ -541,20 +535,20 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       return (
                         <li
                           key={product.id}
-                          className="flex items-center gap-3 rounded-xl border border-slate-200 p-3"
+                          className="flex items-center gap-3 rounded-lg border border-[#E5E2DC] p-3"
                         >
                           {cover && (
                             <img
                               src={cover.url}
                               alt=""
-                              className="h-14 w-14 rounded-lg border border-slate-100 object-contain bg-slate-50 shrink-0"
+                              className="h-14 w-14 rounded border border-[#E5E2DC] object-contain bg-[#FAF9F6] shrink-0"
                             />
                           )}
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-bold text-slate-900">
+                            <p className="truncate text-xs font-bold text-[#1C1917]">
                               {product.generatedTitle}
                             </p>
-                            <p className="text-xs font-semibold text-indigo-700 mt-0.5">
+                            <p className="font-mono text-xs font-semibold text-[#1B4332] mt-0.5">
                               {formatCents(unitCents)}
                             </p>
                             <div className="mt-2 flex items-center gap-2">
@@ -562,24 +556,24 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                                 type="button"
                                 onClick={() => updateCartQty(product.id, -1)}
                                 aria-label="Decrease quantity"
-                                className="rounded border border-slate-200 p-1 hover:bg-slate-100"
+                                className="rounded border border-[#D6D3CD] p-1 hover:bg-[#F7F6F2]"
                               >
                                 <Minus className="h-3 w-3" />
                               </button>
-                              <span className="text-xs font-bold">{quantity}</span>
+                              <span className="font-mono text-xs font-bold">{quantity}</span>
                               <button
                                 type="button"
                                 onClick={() => updateCartQty(product.id, 1)}
                                 aria-label="Increase quantity"
-                                className="rounded border border-slate-200 p-1 hover:bg-slate-100"
+                                className="rounded border border-[#D6D3CD] p-1 hover:bg-[#F7F6F2]"
                               >
                                 <Plus className="h-3 w-3" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => updateCartQty(product.id, -quantity)}
-                                aria-label="Remove from cart"
-                                className="ml-auto text-slate-400 hover:text-rose-600"
+                                aria-label="Remove from bag"
+                                className="ml-auto text-[#A8A29E] hover:text-[#991B1B]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -590,17 +584,24 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     })}
                   </ul>
 
-                  <form id="checkout-form" onSubmit={handleCheckout} className="space-y-3 border-t border-slate-200 pt-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <form
+                    id="checkout-form"
+                    onSubmit={handleCheckout}
+                    className="space-y-3 border-t border-[#E5E2DC] pt-4"
+                  >
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#78716C]">
                       Shipping Details
                     </h3>
                     {checkoutError && (
-                      <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                      <p className="rounded bg-[#FDF2F2] border border-[#F3C5C5] px-3 py-2 text-xs text-[#991B1B]">
                         {checkoutError}
                       </p>
                     )}
                     <div>
-                      <label htmlFor="ship-name" className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label
+                        htmlFor="ship-name"
+                        className="mb-1 block text-xs font-semibold text-[#44403C]"
+                      >
                         Recipient Name
                       </label>
                       <input
@@ -609,11 +610,14 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         required
                         value={shippingName}
                         onChange={(e) => setShippingName(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-lg border border-[#D6D3CD] px-3 py-2 text-xs focus:border-[#1B4332] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label htmlFor="ship-addr" className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label
+                        htmlFor="ship-addr"
+                        className="mb-1 block text-xs font-semibold text-[#44403C]"
+                      >
                         Shipping Address
                       </label>
                       <textarea
@@ -623,7 +627,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         value={shippingAddress}
                         onChange={(e) => setShippingAddress(e.target.value)}
                         placeholder="Street, City, State, ZIP"
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-lg border border-[#D6D3CD] px-3 py-2 text-xs focus:border-[#1B4332] focus:outline-none"
                       />
                     </div>
                   </form>
@@ -632,16 +636,16 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             </div>
 
             {cart.length > 0 && (
-              <div className="border-t border-slate-200 bg-slate-50 p-5 space-y-3">
-                <div className="flex items-center justify-between text-sm font-extrabold text-slate-900">
-                  <span>Order Total</span>
-                  <span>{formatCents(cartTotalCents)}</span>
+              <div className="border-t border-[#E5E2DC] bg-[#FAF9F6] p-5 space-y-3">
+                <div className="flex items-center justify-between text-sm font-bold text-[#1C1917]">
+                  <span>Total</span>
+                  <span className="font-mono">{formatCents(cartTotalCents)}</span>
                 </div>
                 <button
                   type="submit"
                   form="checkout-form"
                   disabled={isCheckingOut}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#143628] disabled:opacity-60"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   {isCheckingOut ? 'Placing Order…' : 'Complete Purchase'}

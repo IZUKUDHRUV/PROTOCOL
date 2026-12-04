@@ -1,15 +1,5 @@
 import React, { useState } from 'react';
-import {
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Lock,
-  ShieldCheck,
-  ShoppingBag,
-  Sparkles,
-  User,
-  UserPlus,
-} from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Lock, Package, User, UserPlus } from 'lucide-react';
 import { api } from '../api/client';
 import { AuthUser } from '../types/catalog';
 
@@ -57,75 +47,32 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6">
-      <div className="mx-auto w-full max-w-4xl grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
-        {/* Left Brand Overview */}
-        <div className="lg:col-span-5 rounded-3xl bg-slate-900 p-7 text-white flex flex-col justify-between shadow-elevated">
-          <div className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500 text-white">
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div>
-                <h1 className="text-lg font-extrabold tracking-tight">Catalog Genius</h1>
-                <p className="text-xs text-slate-300">Curated Marketplace Storefront</p>
-              </div>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              <h2 className="text-xl font-bold leading-snug">
-                Discover verified listings and shop with confidence.
-              </h2>
-              <p className="text-xs leading-relaxed text-slate-300">
-                Sign in with your account or create a new shopper account to browse published
-                products and track your purchases.
-              </p>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              <div className="rounded-2xl border border-slate-700/80 bg-slate-800/70 p-3.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-indigo-300">
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  Browse &amp; Checkout
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
-                  Inspect product specs, multi-angle photos, and live inventory, then complete
-                  orders in seconds.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-700/80 bg-slate-800/70 p-3.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  Authenticity Screening Notes
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
-                  Every listing includes transparent pre-listing screening signals to help buyers
-                  review item details.
-                </p>
-              </div>
-            </div>
+    <div className="min-h-screen bg-[#F7F6F2] flex flex-col justify-center py-12 px-4 sm:px-6">
+      <div className="mx-auto w-full max-w-md">
+        {/* Minimal Brand Mark */}
+        <div className="mb-6 flex items-center justify-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B4332] text-white">
+            <Package className="h-4 w-4" aria-hidden="true" />
           </div>
-
-          <div className="mt-6 border-t border-slate-800 pt-4 text-[11px] text-slate-400">
-            Secure account sign-in &amp; shopper registration
+          <div>
+            <h1 className="text-lg font-bold tracking-tight text-[#1C1917]">Catalog Genius</h1>
           </div>
         </div>
 
-        {/* Right Auth Form */}
-        <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-7 sm:p-9 shadow-card flex flex-col justify-center">
+        {/* Clean White Editorial Card */}
+        <div className="rounded-xl border border-[#E5E2DC] bg-white p-7 shadow-card">
           {/* Mode Switcher */}
-          <div className="mb-6 flex rounded-xl bg-slate-100 p-1">
+          <div className="mb-6 grid grid-cols-2 border-b border-[#E5E2DC]">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setError(null);
               }}
-              className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+              className={`pb-3 text-sm font-semibold transition border-b-2 -mb-px ${
                 mode === 'login'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'border-[#1B4332] text-[#1C1917]'
+                  : 'border-transparent text-[#78716C] hover:text-[#1C1917]'
               }`}
             >
               Sign In
@@ -136,31 +83,31 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                 setMode('register');
                 setError(null);
               }}
-              className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+              className={`pb-3 text-sm font-semibold transition border-b-2 -mb-px ${
                 mode === 'register'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'border-[#1B4332] text-[#1C1917]'
+                  : 'border-transparent text-[#78716C] hover:text-[#1C1917]'
               }`}
             >
-              Create New Account
+              Create Account
             </button>
           </div>
 
           <div className="mb-5">
-            <h2 className="text-xl font-extrabold text-slate-900">
-              {mode === 'login' ? 'Welcome back' : 'Create your shopper account'}
+            <h2 className="text-lg font-bold text-[#1C1917]">
+              {mode === 'login' ? 'Sign in to your account' : 'Create a shopper account'}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[#57534E]">
               {mode === 'login'
-                ? 'Enter your username and password to continue.'
-                : 'Register a new account to browse products and place orders.'}
+                ? 'Enter your username and password to access the store.'
+                : 'Register to browse verified products and place orders.'}
             </p>
           </div>
 
           {error && (
             <div
               role="alert"
-              className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+              className="mb-4 flex items-center gap-2 rounded-lg border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-2.5 text-xs font-medium text-[#991B1B]"
             >
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{error}</span>
@@ -172,7 +119,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               <div>
                 <label
                   htmlFor="auth-display-name"
-                  className="mb-1.5 block text-xs font-bold text-slate-700"
+                  className="mb-1.5 block text-xs font-semibold text-[#44403C]"
                 >
                   Full Name
                 </label>
@@ -181,19 +128,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="e.g., Jordan Taylor"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  placeholder="Jordan Taylor"
+                  className="w-full rounded-lg border border-[#D6D3CD] bg-white px-3.5 py-2 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
                 />
               </div>
             )}
 
             <div>
-              <label htmlFor="auth-username" className="mb-1.5 block text-xs font-bold text-slate-700">
+              <label
+                htmlFor="auth-username"
+                className="mb-1.5 block text-xs font-semibold text-[#44403C]"
+              >
                 Username
               </label>
               <div className="relative">
                 <User
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A8A29E]"
                   aria-hidden="true"
                 />
                 <input
@@ -203,23 +153,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder={
-                    mode === 'login'
-                      ? 'Enter your username'
-                      : 'Choose a username (min 3 characters)'
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  placeholder={mode === 'login' ? 'Username' : 'Choose a username (min 3 chars)'}
+                  className="w-full rounded-lg border border-[#D6D3CD] bg-white py-2 pl-9 pr-3.5 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="auth-password" className="mb-1.5 block text-xs font-bold text-slate-700">
+              <label
+                htmlFor="auth-password"
+                className="mb-1.5 block text-xs font-semibold text-[#44403C]"
+              >
                 Password
               </label>
               <div className="relative">
                 <Lock
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A8A29E]"
                   aria-hidden="true"
                 />
                 <input
@@ -229,14 +178,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'login' ? 'Enter your password' : 'At least 6 characters'}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  placeholder={mode === 'login' ? 'Password' : 'At least 6 characters'}
+                  className="w-full rounded-lg border border-[#D6D3CD] bg-white py-2 pl-9 pr-10 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide secret' : 'Show secret'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#78716C] hover:text-[#1C1917]"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -247,13 +196,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               <div>
                 <label
                   htmlFor="auth-confirm-password"
-                  className="mb-1.5 block text-xs font-bold text-slate-700"
+                  className="mb-1.5 block text-xs font-semibold text-[#44403C]"
                 >
                   Confirm Password
                 </label>
                 <div className="relative">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A8A29E]"
                     aria-hidden="true"
                   />
                   <input
@@ -264,7 +213,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                    className="w-full rounded-lg border border-[#D6D3CD] bg-white py-2 pl-9 pr-3.5 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
                   />
                 </div>
               </div>
@@ -273,12 +222,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B4332] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#143628] disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4332]"
             >
               {mode === 'register' ? (
                 <>
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  {isSubmitting ? 'Creating Account…' : 'Create Account & Enter Storefront'}
+                  {isSubmitting ? 'Creating Account…' : 'Create Account'}
                 </>
               ) : (
                 <>
@@ -289,6 +238,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             </button>
           </form>
         </div>
+
+        <p className="mt-5 text-center text-[11px] text-[#78716C]">
+          Catalog Genius • Verified Listings &amp; Order Tracking
+        </p>
       </div>
     </div>
   );
