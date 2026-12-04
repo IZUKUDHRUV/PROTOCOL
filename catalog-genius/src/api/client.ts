@@ -151,6 +151,21 @@ export const api = {
   async deleteUser(userId: number): Promise<void> {
     await request(`/api/users/${userId}`, { method: 'DELETE' });
   },
+
+  async generateProductImage(payload: {
+    prompt: string;
+    referenceImages: Array<{ name: string; dataUrl: string }>;
+    history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }): Promise<{
+    model: string;
+    replyText: string;
+    images: Array<{ id: string; mediaType: string; dataUrl: string }>;
+  }> {
+    return request('/api/admin/image-agent', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };
 
 export function formatCents(cents: number): string {

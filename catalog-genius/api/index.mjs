@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { runImageGenerationAgent } from '../server/imageAgent.mjs';
 import { INITIAL_SAMPLE_PRODUCTS } from '../server/sampleCatalog.mjs';
 
 const COOKIE_NAME = 'cg_session';
@@ -590,6 +591,33 @@ export default async function handler(req, res) {
       state.users.splice(idx, 1);
       await saveState(state);
       return sendJson(res, 200, { ok: true });
+    }
+
+    // ---- ADMIN IMAGE GENERATION AGENT ----
+    if (method === 'POST' && pathName === '/api/admin/image-agent') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const body = await readJsonBody(req);
+      try {
+        const out = await runImageGenerationAgent({
+          prompt: body.prompt,
+          referenceImages: body.referenceImages,
+          history: body.history,
+          oidcHeaderToken: req.headers['x-vercel-oidc-token'],
+        });
+        return sendJson(res, 200, out);
+      } catch (agentErr) {
+        const statusCode =
+          agentErr && typeof agentErr === 'object' && 'statusCode' in agentErr
+            ? Number(agentErr.statusCode)
+            : 502;
+        const rawMsg = agentErr instanceof Error ? agentErr.message : 'Image generation failed.';
+        const friendly = /unauthenticated|AI_GATEWAY_API_KEY/i.test(rawMsg)
+          ? 'AI Gateway is not authenticated yet. Enable Vercel OIDC or set AI_GATEWAY_API_KEY in Vercel Environment Variables to generate live images.'
+          : rawMsg;
+        return sendJson(res, statusCode, { error: friendly });
+      }
     }
 
     return sendJson(res, 404, { error: 'Endpoint not found.' });

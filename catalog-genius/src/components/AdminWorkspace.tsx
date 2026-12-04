@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   FileEdit,
+  ImagePlus,
   LayoutGrid,
   Package,
   Plus,
@@ -24,12 +25,14 @@ import {
   MarketplaceStyleId,
   Order,
   OrderStatus,
+  ProductImage,
   ProductListing,
 } from '../types/catalog';
+import { AdminImageAgentPanel } from './AdminImageAgentPanel';
 import { AdminListingBuilder } from './AdminListingBuilder';
 import { UserStorefrontView } from './UserStorefrontView';
 
-export type AdminTab = 'overview' | 'builder' | 'orders' | 'storefront';
+export type AdminTab = 'overview' | 'builder' | 'image-agent' | 'orders' | 'storefront';
 
 interface AdminWorkspaceProps {
   currentUser: AuthUser;
@@ -52,6 +55,8 @@ interface AdminWorkspaceProps {
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onUpdateUserRole: (userId: number, role: 'admin' | 'user') => void;
   onDeleteUser: (userId: number) => void;
+  onAttachImageToProduct: (productId: string, image: ProductImage) => void;
+  onCreateProductWithImage: (promptText: string, image: ProductImage) => void;
   onOrderPlaced: (order: Order) => void;
   onToast: (msg: string) => void;
   isGenerating: boolean;
@@ -82,6 +87,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onUpdateOrderStatus,
   onUpdateUserRole,
   onDeleteUser,
+  onAttachImageToProduct,
+  onCreateProductWithImage,
   onOrderPlaced,
   onToast,
   isGenerating,
@@ -134,6 +141,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           {[
             { id: 'overview', label: 'Admin Panel', Icon: LayoutGrid },
             { id: 'builder', label: 'Listing Builder', Icon: FileEdit },
+            { id: 'image-agent', label: 'Image Agent', Icon: ImagePlus },
             { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
             { id: 'storefront', label: 'Storefront View', Icon: Store },
           ].map(({ id, label, Icon }) => {
@@ -539,6 +547,15 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             </div>
           )}
         </>
+      )}
+
+      {/* IMAGE GENERATION AGENT */}
+      {activeTab === 'image-agent' && (
+        <AdminImageAgentPanel
+          products={products}
+          onAttachImageToProduct={onAttachImageToProduct}
+          onCreateProductWithImage={onCreateProductWithImage}
+        />
       )}
 
       {/* ORDERS TAB */}

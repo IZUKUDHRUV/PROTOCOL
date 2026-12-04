@@ -155,4 +155,30 @@ describe('Catalog Genius Auth, RBAC & SQLite Database API', () => {
     });
     assert.equal(delRes.status, 200);
   });
+
+  it('restricts image generation agent endpoint to admins and validates prompt', async () => {
+    const regBuyer2 = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'shopper_check',
+        password: 'password123',
+        displayName: 'Shopper Check',
+      }),
+    });
+    assert.equal(regBuyer2.status, 201);
+
+    const forbiddenImg = await api('/api/admin/image-agent', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${regBuyer2.data.token}` },
+      body: JSON.stringify({ prompt: 'Studio shot' }),
+    });
+    assert.equal(forbiddenImg.status, 403);
+
+    const emptyPrompt = await api('/api/admin/image-agent', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ prompt: '   ' }),
+    });
+    assert.equal(emptyPrompt.status, 400);
+  });
 });

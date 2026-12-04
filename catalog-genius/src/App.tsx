@@ -423,6 +423,51 @@ export function App() {
     }
   };
 
+  const handleAttachImageToProduct = async (productId: string, image: ProductImage) => {
+    const target = products.find((p) => p.id === productId);
+    if (!target) return;
+    const isFirst = target.images.length === 0;
+    const updatedImages = [...target.images, { ...image, isPrimary: isFirst }];
+    await handleQuickUpdateProduct(
+      productId,
+      { images: updatedImages },
+      'Generated image added to product gallery.'
+    );
+  };
+
+  const handleCreateProductWithImage = async (promptText: string, image: ProductImage) => {
+    const shortName =
+      promptText.trim().split(/[.!?\n]/)[0].slice(0, 60).trim() || 'Generated Product';
+    const primaryImg: ProductImage = { ...image, isPrimary: true };
+    const generated = generateListingFromInput({
+      productNameInput: shortName,
+      sellerNotes: promptText.trim(),
+      askingPrice: '$49.00',
+      marketplace: 'shopify',
+      tone: 'balanced',
+      images: [primaryImg],
+      variationSeed: 0,
+    });
+    const newProduct: ProductListing = {
+      ...generated,
+      id: `product-${Date.now()}`,
+      stockQty: 1,
+      isPublished: false,
+      draftStatus: 'draft',
+      isEdited: false,
+      updatedAt: 'Just now',
+    };
+    try {
+      const saved = await api.createProduct(newProduct);
+      setProducts((prev) => [saved, ...prev]);
+      setActiveProductId(saved.id);
+      setAdminTab('builder');
+      showToast('Created new product draft with generated image.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to create product.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F6F2] text-[#1C1917]">
       <header className="sticky top-0 z-30 border-b border-[#E5E2DC] bg-white">
@@ -490,6 +535,8 @@ export function App() {
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateUserRole={handleUpdateUserRole}
             onDeleteUser={handleDeleteUser}
+            onAttachImageToProduct={handleAttachImageToProduct}
+            onCreateProductWithImage={handleCreateProductWithImage}
             onOrderPlaced={(newOrder) => {
               setOrders((prev) => [newOrder, ...prev]);
               loadStorefrontRefresh();
