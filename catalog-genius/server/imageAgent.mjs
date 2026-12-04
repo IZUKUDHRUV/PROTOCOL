@@ -1,6 +1,5 @@
-import { generateText } from 'ai';
-
-const DEFAULT_IMAGE_MODEL = process.env.AI_GATEWAY_IMAGE_MODEL || 'google/gemini-3.1-flash-image';
+import { GoogleGenAI } from '@google/genai';
+import { getGeminiImageModel, normalizeGeminiError } from './studioGemini.mjs';
 
 const SYSTEM_PROMPT = `You are Catalog Genius's Product Photography & Image Generation Agent for online sellers.
 Your job is to generate realistic, high-craft e-commerce product photographs based on the admin's detailed description.
@@ -12,31 +11,47 @@ CRITICAL RULES FOR REFERENCE IMAGES:
 
 After generating the image(s), write a brief 1–2 sentence summary describing the generated product visual and which reference features were preserved.`;
 
+function parseDataUrl(dataUrl) {
+  const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(
+    String(dataUrl || '').trim()
+  );
+  if (!match) return null;
+  const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+  return {
+    mimeType,
+    data: match[2].replace(/\s+/g, ''),
+  };
+}
+
 export async function runImageGenerationAgent({
   prompt,
   referenceImages = [],
   history = [],
-  oidcHeaderToken,
 }) {
   const cleanPrompt = String(prompt || '').trim();
   if (!cleanPrompt) {
     throw Object.assign(new Error('Please enter a detailed product prompt.'), { statusCode: 400 });
   }
 
-  if (oidcHeaderToken && !process.env.VERCEL_OIDC_TOKEN) {
-    process.env.VERCEL_OIDC_TOKEN = String(oidcHeaderToken);
+  const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    throw Object.assign(
+      new Error(
+        'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY to server/.env or Vercel Environment Variables to generate images with Google Gemini.'
+      ),
+      { statusCode: 503 }
+    );
   }
 
+  const imageModel = getGeminiImageModel();
+  const ai = new GoogleGenAI({ apiKey });
+
   const validRefs = (Array.isArray(referenceImages) ? referenceImages : [])
-    .filter(
-      (img) =>
-        img &&
-        typeof img.dataUrl === 'string' &&
-        /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(img.dataUrl)
-    )
+    .map((img) => (img && typeof img.dataUrl === 'string' ? parseDataUrl(img.dataUrl) : null))
+    .filter(Boolean)
     .slice(0, 4);
 
-  const priorMessages = (Array.isArray(history) ? history : [])
+  const priorTurns = (Array.isArray(history) ? history : [])
     .filter(
       (m) =>
         m &&
@@ -45,66 +60,80 @@ export async function runImageGenerationAgent({
         m.text.trim().length > 0
     )
     .slice(-6)
-    .map((m) => ({
-      role: m.role,
-      content: m.text.trim(),
-    }));
+    .map((m) => `${m.role === 'user' ? 'Admin' : 'Agent'}: ${m.text.trim()}`);
 
-  const currentContent = [];
+  const parts = [];
   for (const ref of validRefs) {
-    currentContent.push({
-      type: 'image',
-      image: ref.dataUrl,
+    parts.push({
+      inlineData: {
+        mimeType: ref.mimeType,
+        data: ref.data,
+      },
     });
   }
 
+  const contextBlock =
+    priorTurns.length > 0
+      ? `[Recent session context:\n${priorTurns.join('\n')}]\n\n`
+      : '';
   const refInstruction =
     validRefs.length > 0
       ? `[Reference images attached: ${validRefs.length}. Preserve the exact product shape, materials, colors, markings, and key features shown in the reference image(s).]\n\n`
       : '';
 
-  currentContent.push({
-    type: 'text',
-    text: `${refInstruction}${cleanPrompt}`,
+  parts.push({
+    text: `${contextBlock}${refInstruction}${cleanPrompt}`,
   });
 
-  const result = await generateText({
-    model: DEFAULT_IMAGE_MODEL,
-    system: SYSTEM_PROMPT,
-    messages: [
-      ...priorMessages,
-      {
-        role: 'user',
-        content: currentContent,
+  try {
+    const response = await ai.models.generateContent({
+      model: imageModel,
+      contents: [{ role: 'user', parts }],
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        responseModalities: ['TEXT', 'IMAGE'],
       },
-    ],
-  });
+    });
 
-  const generatedImages = (result.files || [])
-    .filter((file) => file.mediaType && file.mediaType.startsWith('image/'))
-    .map((file, idx) => ({
-      id: `gen-img-${Date.now()}-${idx}`,
-      mediaType: file.mediaType,
-      dataUrl: `data:${file.mediaType};base64,${file.base64}`,
-    }));
+    const candidateParts = response?.candidates?.[0]?.content?.parts || [];
+    const textParts = [];
+    const generatedImages = [];
 
-  if (generatedImages.length === 0) {
-    throw Object.assign(
-      new Error(
-        result.text?.trim() ||
-          'The model did not return an image. Try describing the product angle, lighting, and background more explicitly.'
-      ),
-      { statusCode: 502 }
-    );
+    for (const part of candidateParts) {
+      if (part.text) {
+        textParts.push(String(part.text).trim());
+      } else if (part.inlineData?.data) {
+        const mimeType = part.inlineData.mimeType || 'image/png';
+        if (mimeType.startsWith('image/')) {
+          generatedImages.push({
+            id: `gen-img-${Date.now()}-${generatedImages.length}`,
+            mediaType: mimeType,
+            dataUrl: `data:${mimeType};base64,${part.inlineData.data}`,
+          });
+        }
+      }
+    }
+
+    if (generatedImages.length === 0) {
+      throw Object.assign(
+        new Error(
+          textParts.join(' ').trim() ||
+            'Gemini did not return an image. Try describing the product angle, lighting, and background more explicitly.'
+        ),
+        { statusCode: 502 }
+      );
+    }
+
+    return {
+      model: imageModel,
+      replyText:
+        textParts.join(' ').trim() ||
+        `Generated ${generatedImages.length} image${generatedImages.length > 1 ? 's' : ''}${
+          validRefs.length > 0 ? ' preserving your reference product features' : ''
+        }.`,
+      images: generatedImages,
+    };
+  } catch (err) {
+    throw normalizeGeminiError(err, 'Gemini image generation failed.');
   }
-
-  return {
-    model: DEFAULT_IMAGE_MODEL,
-    replyText:
-      result.text?.trim() ||
-      `Generated ${generatedImages.length} image${generatedImages.length > 1 ? 's' : ''}${
-        validRefs.length > 0 ? ' preserving your reference product features' : ''
-      }.`,
-    images: generatedImages,
-  };
 }

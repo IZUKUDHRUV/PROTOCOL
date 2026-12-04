@@ -19,9 +19,10 @@ Product catalog storefront, listing builder, and role-based inventory management
 
 Configure these strictly on the backend (never expose via `VITE_*` frontend variables; see `.env.example`):
 
-- `GEMINI_API_KEY` — Google AI Studio / Gemini API key used by `@google/genai` on the backend.
-- `GEMINI_IMAGE_MODEL` — Configurable Gemini image model ID (defaults to `gemini-2.5-flash-image`; supports `gemini-3.1-flash-image-preview` and `gemini-3-pro-image-preview`).
-- `GEMINI_REVIEW_MODEL` — Multimodal fidelity-review model ID (defaults to `gemini-2.5-flash`).
+- `GEMINI_API_KEY` — Google AI Studio / Gemini API key used directly by `@google/genai` on the backend (stored in `server/.env` locally or Vercel Environment Variables; never Vercel AI Gateway).
+- `GEMINI_TEXT_MODEL` — Configurable Gemini text/multimodal model ID used for image classification and review fallback (defaults to `gemini-3.5-flash-lite`).
+- `GEMINI_IMAGE_MODEL` — Configurable Gemini image model ID (defaults to `gemini-2.5-flash-image`; supports `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image`).
+- `GEMINI_REVIEW_MODEL` — Multimodal fidelity-review model ID (defaults to `GEMINI_TEXT_MODEL` or `gemini-3.5-flash-lite`).
 - `STUDIO_RATE_LIMIT_MAX` / `STUDIO_RATE_LIMIT_WINDOW_MS` — Optional per-admin sliding-window rate limits for generation/review routes.
 - `BLOB_READ_WRITE_TOKEN` (optional) — Stores studio reference and generated images in Vercel Blob when deployed on Vercel; otherwise uses dedicated Upstash Redis / Vercel KV keys on Vercel or `server/uploads/studio/` locally.
 

@@ -40,9 +40,30 @@ const MODEL_CAPABILITIES = {
     supportsImageSize: false,
     supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
   },
+  'gemini-3.1-flash-image': {
+    id: 'gemini-3.1-flash-image',
+    label: 'Gemini 3.1 Flash Image',
+    maxReferenceImages: 14,
+    supportsImageSize: true,
+    supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
+  },
+  'gemini-3.1-flash-lite-image': {
+    id: 'gemini-3.1-flash-lite-image',
+    label: 'Gemini 3.1 Flash-Lite Image',
+    maxReferenceImages: 8,
+    supportsImageSize: true,
+    supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
+  },
   'gemini-3.1-flash-image-preview': {
     id: 'gemini-3.1-flash-image-preview',
     label: 'Gemini 3.1 Flash Image Preview',
+    maxReferenceImages: 14,
+    supportsImageSize: true,
+    supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
+  },
+  'gemini-3-pro-image': {
+    id: 'gemini-3-pro-image',
+    label: 'Gemini 3 Pro Image',
     maxReferenceImages: 14,
     supportsImageSize: true,
     supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
@@ -60,8 +81,14 @@ export function getGeminiImageModel() {
   return String(process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image').trim();
 }
 
+export function getGeminiTextModel() {
+  return String(process.env.GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite').trim();
+}
+
 export function getGeminiReviewModel() {
-  return String(process.env.GEMINI_REVIEW_MODEL || 'gemini-2.5-flash').trim();
+  return String(
+    process.env.GEMINI_REVIEW_MODEL || process.env.GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite'
+  ).trim();
 }
 
 export function getImageModelCapabilities(modelId = getGeminiImageModel()) {

@@ -610,7 +610,6 @@ export function createRequestHandler(db, options = {}) {
             prompt: body.prompt,
             referenceImages: body.referenceImages,
             history: body.history,
-            oidcHeaderToken: req.headers['x-vercel-oidc-token'],
           });
           return sendJson(res, 200, out);
         } catch (agentErr) {
@@ -618,11 +617,9 @@ export function createRequestHandler(db, options = {}) {
             agentErr && typeof agentErr === 'object' && 'statusCode' in agentErr
               ? Number(agentErr.statusCode)
               : 502;
-          const rawMsg = agentErr instanceof Error ? agentErr.message : 'Image generation failed.';
-          const friendly = /unauthenticated|AI_GATEWAY_API_KEY/i.test(rawMsg)
-            ? 'AI Gateway is not authenticated yet. Set AI_GATEWAY_API_KEY (or enable Vercel OIDC on deployment) to generate live images.'
-            : rawMsg;
-          return sendJson(res, statusCode, { error: friendly });
+          return sendJson(res, statusCode, {
+            error: agentErr instanceof Error ? agentErr.message : 'Image generation failed.',
+          });
         }
       }
 
@@ -635,7 +632,6 @@ export function createRequestHandler(db, options = {}) {
         const result = await classifyImageOrigin({
           dataUrl: body.dataUrl,
           fileName: body.fileName,
-          oidcHeaderToken: req.headers['x-vercel-oidc-token'],
         });
         return sendJson(res, 200, result);
       }

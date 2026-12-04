@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,6 +6,14 @@ import { createRequestHandler } from './app.mjs';
 import { createDatabase } from './db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Load local .env files natively (Node >= 20.12) without overriding explicit shell env vars
+for (const envCandidate of [path.join(__dirname, '.env'), path.resolve(__dirname, '..', '.env')]) {
+  if (fs.existsSync(envCandidate) && typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(envCandidate);
+  }
+}
+
 const dbPath = process.env.CATALOG_DB_PATH || path.join(__dirname, 'catalog.db');
 const port = Number(process.env.PORT || 5175);
 
