@@ -28,8 +28,10 @@ import {
   ProductAttribute,
   ProductImage,
   ProductListing,
+  SellerDeclarationOption,
 } from '../types/catalog';
 import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
+import { ImageDisclosureBadge } from './ImageDisclosureBadge';
 import { SeverityPill, StatusBadge } from './StatusBadge';
 
 interface AdminListingBuilderProps {
@@ -37,12 +39,39 @@ interface AdminListingBuilderProps {
   isGenerating: boolean;
   isSaving: boolean;
   onChangeField: <K extends keyof ProductListing>(field: K, value: ProductListing[K]) => void;
-  onAddImages: (files: FileList) => void;
+  onAddImages: (files: FileList, sellerDeclaration: SellerDeclarationOption) => void;
   onRemoveImage: (id: string) => void;
   onSetPrimaryImage: (id: string) => void;
   onRegenerate: (marketplace?: MarketplaceStyleId, tone?: ListingTone) => void;
   onSave: (publish: boolean) => void;
 }
+
+const SELLER_DISCLOSURE_CHOICES: Array<{
+  value: SellerDeclarationOption;
+  label: string;
+  helper: string;
+}> = [
+  {
+    value: 'ai_generated',
+    label: 'Entirely AI-generated.',
+    helper: 'Created completely using generative AI tools.',
+  },
+  {
+    value: 'ai_modified',
+    label: 'Original photograph modified using AI.',
+    helper: 'Camera photo meaningfully altered, relit, or background-replaced using AI.',
+  },
+  {
+    value: 'original',
+    label: 'Original photograph with no meaningful AI modification.',
+    helper: 'Direct camera photo (light crop or rotation only).',
+  },
+  {
+    value: 'unsure',
+    label: 'Unsure.',
+    helper: 'Origin cannot be confirmed with certainty.',
+  },
+];
 
 export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
   listing,
@@ -63,6 +92,8 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
   const [isClassifyingImg, setIsClassifyingImg] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [newTag, setNewTag] = useState('');
+  const [pendingUploadFiles, setPendingUploadFiles] = useState<FileList | null>(null);
+  const [pendingDeclaration, setPendingDeclaration] = useState<SellerDeclarationOption | ''>('');
 
   const handleClassifyActiveImage = async () => {
     if (!activeImage || isClassifyingImg) return;
@@ -232,12 +263,15 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
               multiple
               className="sr-only"
               onChange={(e) => {
                 if (e.target.files?.length) {
-                  onAddImages(e.target.files);
+                  const dt = new DataTransfer();
+                  Array.from(e.target.files).forEach((f) => dt.items.add(f));
+                  setPendingUploadFiles(dt.files);
+                  setPendingDeclaration('');
                   e.target.value = '';
                 }
               }}
@@ -252,19 +286,9 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                   alt={activeImage.angleLabel}
                   className="h-52 w-full object-contain p-2"
                 />
-                <span
-                  className={`absolute left-2.5 top-2.5 rounded border px-2 py-0.5 text-[10px] font-bold ${
-                    activeImage.originType === 'ai-generated'
-                      ? 'border-[#F3D3A3] bg-[#FEF7EC] text-[#92400E]'
-                      : 'border-[#C2DDD0] bg-[#EFF6F2] text-[#1B4332]'
-                  }`}
-                >
-                  {activeImage.originType === 'ai-generated'
-                    ? activeImage.isWatermarked
-                      ? 'AI-Generated • Watermarked'
-                      : 'AI-Generated'
-                    : 'Original Photo'}
-                </span>
+                <div className="absolute left-2.5 top-2.5">
+                  <ImageDisclosureBadge image={activeImage} />
+                </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E2DC] bg-white px-3 py-2 text-xs">
                 <span className="truncate font-medium text-[#1C1917] max-w-[160px]">
@@ -732,11 +756,16 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
               <div className="md:col-span-5 space-y-2">
                 <div className="relative overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]">
                   {listing.images[previewIdx] ? (
-                    <img
-                      src={listing.images[previewIdx].url}
-                      alt={listing.images[previewIdx].angleLabel}
-                      className="h-64 w-full object-contain p-2"
-                    />
+                    <>
+                      <img
+                        src={listing.images[previewIdx].url}
+                        alt={listing.images[previewIdx].angleLabel}
+                        className="h-64 w-full object-contain p-2"
+                      />
+                      <div className="border-t border-[#E5E2DC] bg-white px-3 py-1.5">
+                        <ImageDisclosureBadge image={listing.images[previewIdx]} />
+                      </div>
+                    </>
                   ) : (
                     <div className="flex h-64 items-center justify-center text-xs text-[#A8A29E]">
                       No photo
@@ -807,6 +836,100 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                 className="rounded-lg bg-[#1B4332] px-4 py-1.5 text-xs font-semibold text-white"
               >
                 Save as Draft
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mandatory Seller AI Disclosure Prompt Before Uploading New Images */}
+      {pendingUploadFiles && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="seller-disclosure-prompt-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-elevated space-y-4">
+            <div className="flex items-center justify-between">
+              <h3
+                id="seller-disclosure-prompt-title"
+                className="text-sm font-bold text-[#1C1917]"
+              >
+                Required Seller Image Disclosure ({pendingUploadFiles.length} file
+                {pendingUploadFiles.length > 1 ? 's' : ''})
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingUploadFiles(null);
+                  setPendingDeclaration('');
+                }}
+                aria-label="Cancel upload"
+                className="rounded p-1 text-[#78716C] hover:bg-[#F7F6F2]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-xs font-semibold text-[#1C1917]">
+              Was this image created or meaningfully modified using AI?
+            </p>
+
+            <div className="space-y-2">
+              {SELLER_DISCLOSURE_CHOICES.map((opt) => (
+                <label
+                  key={opt.value}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition ${
+                    pendingDeclaration === opt.value
+                      ? 'border-[#1B4332] bg-[#EFF6F2]'
+                      : 'border-[#E5E2DC] hover:bg-[#FAF9F6]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="seller-ai-disclosure"
+                    value={opt.value}
+                    checked={pendingDeclaration === opt.value}
+                    onChange={() => setPendingDeclaration(opt.value)}
+                    className="mt-0.5 accent-[#1B4332]"
+                  />
+                  <div>
+                    <p className="font-semibold text-[#1C1917]">{opt.label}</p>
+                    <p className="text-[11px] text-[#78716C]">{opt.helper}</p>
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            <p className="text-[11px] text-[#78716C]">
+              Seller declarations are recorded alongside provenance checks and automated detection
+              and are not presented as independent verification.
+            </p>
+
+            <div className="flex justify-end gap-2 border-t border-[#F0EDE8] pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingUploadFiles(null);
+                  setPendingDeclaration('');
+                }}
+                className="rounded-lg border border-[#D6D3CD] px-3 py-1.5 text-xs font-semibold text-[#57534E]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!pendingDeclaration}
+                onClick={() => {
+                  if (!pendingDeclaration || !pendingUploadFiles) return;
+                  onAddImages(pendingUploadFiles, pendingDeclaration);
+                  setPendingUploadFiles(null);
+                  setPendingDeclaration('');
+                }}
+                className="rounded-lg bg-[#1B4332] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#143628] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Confirm &amp; Upload
               </button>
             </div>
           </div>

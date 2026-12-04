@@ -14,7 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { api, formatCents } from '../api/client';
-import { AuthUser, Order, ProductListing } from '../types/catalog';
+import { AuthUser, Order, ProductImage, ProductListing } from '../types/catalog';
+import { ImageDisclosureBadge, resolveDisclosureStatus } from './ImageDisclosureBadge';
+import { ImageDisclosureModal } from './ImageDisclosureModal';
 import { StatusBadge } from './StatusBadge';
 
 interface UserStorefrontViewProps {
@@ -47,6 +49,11 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   const [shippingAddress, setShippingAddress] = useState('');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [disclosureTarget, setDisclosureTarget] = useState<{
+    productId: string;
+    productTitle: string;
+    image: ProductImage;
+  } | null>(null);
 
   const visibleProducts = useMemo(() => {
     return products.filter((p) => {
@@ -216,38 +223,54 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                 const cover = product.images.find((i) => i.isPrimary) || product.images[0];
                 const stock = product.stockQty ?? 1;
                 const priceCents = getPriceCents(product);
+                const distinctStatuses = new Set(
+                  product.images.map((img) => resolveDisclosureStatus(img))
+                );
+                const hasMixedOrigins = product.images.length > 1 && distinctStatuses.size > 1;
 
                 return (
                   <article
                     key={product.id}
                     className="flex flex-col overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-card transition hover:border-[#C8C3BA]"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedProduct(product);
-                        setDetailPhotoIdx(0);
-                      }}
-                      className="relative h-52 w-full bg-[#FAF9F6] text-left focus:outline-none border-b border-[#E5E2DC]"
-                    >
-                      {cover ? (
-                        <img
-                          src={cover.url}
-                          alt={product.generatedTitle}
-                          className="h-full w-full object-contain p-2"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-xs text-[#A8A29E]">
-                          No photo
+                    <div className="relative h-52 w-full bg-[#FAF9F6] border-b border-[#E5E2DC]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedProduct(product);
+                          setDetailPhotoIdx(0);
+                        }}
+                        className="h-full w-full text-left focus:outline-none"
+                      >
+                        {cover ? (
+                          <img
+                            src={cover.url}
+                            alt={product.generatedTitle}
+                            className="h-full w-full object-contain p-2"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-xs text-[#A8A29E]">
+                            No photo
+                          </div>
+                        )}
+                      </button>
+                      {cover && (
+                        <div className="absolute bottom-2.5 left-2.5 z-10">
+                          <ImageDisclosureBadge
+                            image={cover}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDisclosureTarget({
+                                productId: product.id,
+                                productTitle: product.generatedTitle,
+                                image: cover,
+                              });
+                            }}
+                          />
                         </div>
                       )}
-                      {cover?.originType === 'ai-generated' && (
-                        <span className="absolute left-3 top-3 rounded border border-[#F3D3A3] bg-[#FEF7EC]/95 px-2 py-0.5 text-[10px] font-bold text-[#92400E] shadow-sm">
-                          AI-Generated Visual
-                        </span>
-                      )}
                       <span
-                        className={`absolute right-3 top-3 rounded border px-2 py-0.5 text-[11px] font-medium ${
+                        className={`pointer-events-none absolute right-3 top-3 rounded border px-2 py-0.5 text-[11px] font-medium ${
                           stock > 0
                             ? 'bg-white text-[#44403C] border-[#E5E2DC]'
                             : 'bg-[#991B1B] text-white border-[#991B1B]'
@@ -255,7 +278,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       >
                         {stock > 0 ? `${stock} in stock` : 'Sold out'}
                       </span>
-                    </button>
+                    </div>
 
                     <div className="flex flex-1 flex-col p-4">
                       <div className="mb-2 flex items-center justify-between gap-2">
@@ -268,9 +291,16 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       <h2 className="line-clamp-2 text-sm font-bold text-[#1C1917]">
                         {product.generatedTitle}
                       </h2>
-                      <p className="mt-1 truncate text-xs text-[#78716C]">
-                        {product.generatedCategory}
-                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <p className="truncate text-xs text-[#78716C]">
+                          {product.generatedCategory}
+                        </p>
+                        {hasMixedOrigins && (
+                          <span className="shrink-0 rounded border border-[#E5E2DC] bg-[#FAF9F6] px-1.5 py-0.5 text-[10px] font-medium text-[#57534E]">
+                            {product.images.length} photos • mixed origins
+                          </span>
+                        )}
+                      </div>
 
                       <div className="mt-auto flex items-center gap-2 border-t border-[#F0EDE8] pt-3 mt-4">
                         <button
@@ -403,11 +433,21 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         alt={selectedProduct.images[detailPhotoIdx].angleLabel}
                         className="h-72 w-full object-contain p-2"
                       />
-                      {selectedProduct.images[detailPhotoIdx].originType === 'ai-generated' && (
-                        <div className="border-t border-[#F3D3A3] bg-[#FEF7EC] px-3 py-1.5 text-[11px] font-bold text-[#92400E] text-center">
-                          WARNING: AI-GENERATED IMAGE • NOT AN UNEDITED ORIGINAL PHOTO
-                        </div>
-                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E2DC] bg-white px-3 py-2">
+                        <ImageDisclosureBadge
+                          image={selectedProduct.images[detailPhotoIdx]}
+                          onClick={() =>
+                            setDisclosureTarget({
+                              productId: selectedProduct.id,
+                              productTitle: selectedProduct.generatedTitle,
+                              image: selectedProduct.images[detailPhotoIdx],
+                            })
+                          }
+                        />
+                        <span className="text-[11px] text-[#78716C]">
+                          Photo {detailPhotoIdx + 1} of {selectedProduct.images.length}
+                        </span>
+                      </div>
                     </>
                   ) : (
                     <div className="flex h-72 items-center justify-center text-xs text-[#A8A29E]">
@@ -443,6 +483,47 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     </>
                   )}
                 </div>
+
+                {/* Individual Image Gallery Thumbnails with per-image disclosures */}
+                {selectedProduct.images.length > 1 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {selectedProduct.images.map((img, idx) => (
+                      <div
+                        key={img.id}
+                        className={`overflow-hidden rounded-lg border bg-white ${
+                          idx === detailPhotoIdx
+                            ? 'border-[#1B4332] ring-1 ring-[#1B4332]'
+                            : 'border-[#E5E2DC]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setDetailPhotoIdx(idx)}
+                          className="block w-full bg-[#FAF9F6] p-1"
+                        >
+                          <img
+                            src={img.url}
+                            alt={img.angleLabel}
+                            className="h-14 w-full object-contain"
+                          />
+                        </button>
+                        <div className="border-t border-[#F0EDE8] p-1">
+                          <ImageDisclosureBadge
+                            image={img}
+                            compact
+                            onClick={() =>
+                              setDisclosureTarget({
+                                productId: selectedProduct.id,
+                                productTitle: selectedProduct.generatedTitle,
+                                image: img,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="md:col-span-7 space-y-4">
@@ -560,6 +641,11 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                             <p className="truncate text-xs font-bold text-[#1C1917]">
                               {product.generatedTitle}
                             </p>
+                            {cover && (
+                              <div className="mt-1">
+                                <ImageDisclosureBadge image={cover} compact />
+                              </div>
+                            )}
                             <p className="font-mono text-xs font-semibold text-[#1B4332] mt-0.5">
                               {formatCents(unitCents)}
                             </p>
@@ -667,6 +753,14 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
           </div>
         </div>
       )}
+
+      <ImageDisclosureModal
+        isOpen={Boolean(disclosureTarget)}
+        onClose={() => setDisclosureTarget(null)}
+        productId={disclosureTarget?.productId || ''}
+        productTitle={disclosureTarget?.productTitle || ''}
+        image={disclosureTarget?.image || null}
+      />
     </div>
   );
 };

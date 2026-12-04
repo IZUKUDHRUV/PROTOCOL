@@ -1,5 +1,9 @@
 import crypto from 'node:crypto';
 import {
+  buildCompactProductImageDisclosure,
+  evaluateImageDisclosure,
+} from './disclosureService.mjs';
+import {
   getGeminiImageModel,
   getImageModelCapabilities,
   VIEW_TYPE_LABELS,
@@ -60,6 +64,8 @@ export async function handleStudioRoute({
   store,
   mediaStorage,
   geminiService,
+  disclosureStore = null,
+  customDetector,
 }) {
   try {
     return await handleStudioRouteInner({
@@ -73,6 +79,8 @@ export async function handleStudioRoute({
       store,
       mediaStorage,
       geminiService,
+      disclosureStore,
+      customDetector,
     });
   } catch (err) {
     if (err instanceof Error && err.message === 'INVALID_JSON') {
@@ -105,6 +113,8 @@ async function handleStudioRouteInner({
   store,
   mediaStorage,
   geminiService,
+  disclosureStore,
+  customDetector,
 }) {
   // Public-ish binary media reader with strict authorization check
   if (method === 'GET' && pathName.startsWith('/api/studio/media/')) {
@@ -703,13 +713,40 @@ async function handleStudioRouteInner({
     const existingImages = Array.isArray(product.images) ? product.images : [];
     const alreadySaved = existingImages.some((entry) => entry.url === img.publicUrl);
     const angleLabel = VIEW_TYPE_LABELS[img.viewType] || 'AI Studio View';
+    const galleryImageId = `studio-gallery-${img.id}`;
+
+    let compactDisclosure;
+    if (disclosureStore) {
+      const genBin = await mediaStorage
+        .readImage({
+          mediaId: img.id,
+          storagePath: img.generatedPath,
+          mimeType: img.mimeType,
+        })
+        .catch(() => null);
+      const discRecord = await evaluateImageDisclosure({
+        store: disclosureStore,
+        productId: targetProductId,
+        imageId: galleryImageId,
+        buffer: genBin?.buffer,
+        mimeType: genBin?.mimeType || img.mimeType,
+        imageUrl: img.publicUrl,
+        fileName: `${img.viewType}-${img.id}.png`,
+        generationRecord: img,
+        modificationRecord: body.fromOriginalPhoto ? { fromOriginalPhoto: true } : null,
+        actorUserId: user.id,
+        actorRole: user.role,
+        customDetector,
+      });
+      compactDisclosure = buildCompactProductImageDisclosure(discRecord);
+    }
 
     const nextImages = alreadySaved
       ? existingImages
       : [
           ...existingImages,
           {
-            id: `studio-gallery-${img.id}`,
+            id: galleryImageId,
             name: `${img.viewType}-${img.id}.png`,
             url: img.publicUrl,
             angleLabel,
@@ -718,6 +755,7 @@ async function handleStudioRouteInner({
             originConfidence: 'Gemini Studio',
             originReason: img.fidelityReview?.explanation || 'Generated in AI Product Studio.',
             isWatermarked: Boolean(body.watermarkedUrl),
+            ...(compactDisclosure ? { disclosure: compactDisclosure } : {}),
           },
         ];
 

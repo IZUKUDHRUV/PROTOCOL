@@ -6,6 +6,8 @@ import {
   rowToProduct,
   verifyPassword,
 } from './db.mjs';
+import { handleDisclosureRoute, syncProductDisclosures } from './disclosureRoutes.mjs';
+import { createSqliteDisclosureStore } from './disclosureStore.mjs';
 import { runImageGenerationAgent } from './imageAgent.mjs';
 import { classifyImageOrigin } from './imageClassifier.mjs';
 import { exportProductsToShopify } from './shopifyExport.mjs';
@@ -87,8 +89,10 @@ function createSessionCookie(token, clear = false) {
 
 export function createRequestHandler(db, options = {}) {
   const studioStore = createSqliteStudioStore(db);
+  const disclosureStore = createSqliteDisclosureStore(db);
   const studioMediaStorage = options.studioMediaStorage || createStudioMediaStorage();
   const studioGeminiService = options.studioGeminiService || createStudioGeminiService();
+  const customDetector = options.disclosureDetector;
   function getAuthenticatedUser(req) {
     const token = getSessionToken(req);
     if (!token) return null;
@@ -268,6 +272,24 @@ export function createRequestHandler(db, options = {}) {
           store: studioStore,
           mediaStorage: studioMediaStorage,
           geminiService: studioGeminiService,
+          disclosureStore,
+          customDetector,
+        });
+        if (handled) return;
+      }
+
+      // ---- IMAGE TRANSPARENCY & DISCLOSURES ----
+      if (path.startsWith('/api/disclosures') || path.startsWith('/api/admin/disclosures')) {
+        const handled = await handleDisclosureRoute({
+          method,
+          pathName: path,
+          url,
+          req,
+          res,
+          user,
+          readBody: readJsonBody,
+          store: disclosureStore,
+          customDetector,
         });
         if (handled) return;
       }
@@ -280,7 +302,14 @@ export function createRequestHandler(db, options = {}) {
             : db
                 .prepare('SELECT * FROM products WHERE is_published = 1 ORDER BY rowid DESC')
                 .all();
-        return sendJson(res, 200, { products: rows.map(rowToProduct) });
+        const products = await syncProductDisclosures({
+          store: disclosureStore,
+          products: rows.map(rowToProduct),
+          actorUser: user,
+          customDetector,
+          mediaStorage: studioMediaStorage,
+        });
+        return sendJson(res, 200, { products });
       }
 
       if (method === 'POST' && path === '/api/products') {
@@ -327,7 +356,14 @@ export function createRequestHandler(db, options = {}) {
         );
 
         const created = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
-        return sendJson(res, 201, { product: rowToProduct(created) });
+        const [hydratedCreated] = await syncProductDisclosures({
+          store: disclosureStore,
+          products: [rowToProduct(created)],
+          actorUser: user,
+          customDetector,
+          mediaStorage: studioMediaStorage,
+        });
+        return sendJson(res, 201, { product: hydratedCreated });
       }
 
       if (path.startsWith('/api/products/')) {
@@ -401,7 +437,14 @@ export function createRequestHandler(db, options = {}) {
           );
 
           const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
-          return sendJson(res, 200, { product: rowToProduct(updated) });
+          const [hydratedUpdated] = await syncProductDisclosures({
+            store: disclosureStore,
+            products: [rowToProduct(updated)],
+            actorUser: user,
+            customDetector,
+            mediaStorage: studioMediaStorage,
+          });
+          return sendJson(res, 200, { product: hydratedUpdated });
         }
 
         if (method === 'DELETE') {

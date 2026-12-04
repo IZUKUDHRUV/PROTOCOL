@@ -133,6 +133,56 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
       generated_image_ids_json TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS image_disclosures (
+      id TEXT PRIMARY KEY,
+      product_id TEXT NOT NULL,
+      image_id TEXT NOT NULL,
+      image_version INTEGER NOT NULL DEFAULT 1,
+      image_hash TEXT NOT NULL,
+      disclosure_status TEXT NOT NULL,
+      customer_label TEXT NOT NULL,
+      description TEXT NOT NULL,
+      evidence_source TEXT NOT NULL,
+      review_status TEXT NOT NULL,
+      seller_declaration TEXT,
+      seller_id INTEGER,
+      seller_declared_at TEXT,
+      generation_record_id TEXT,
+      generation_model TEXT,
+      generation_timestamp TEXT,
+      detector_result TEXT NOT NULL,
+      detector_model TEXT,
+      detector_score REAL,
+      calibration_status TEXT NOT NULL,
+      detector_explanation TEXT,
+      provenance_status TEXT NOT NULL,
+      provenance_json TEXT NOT NULL,
+      automated_decision_json TEXT NOT NULL,
+      admin_decision_json TEXT,
+      admin_review_reason TEXT,
+      assigned_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(product_id, image_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS image_disclosure_history (
+      id TEXT PRIMARY KEY,
+      disclosure_id TEXT NOT NULL REFERENCES image_disclosures(id) ON DELETE CASCADE,
+      product_id TEXT NOT NULL,
+      image_id TEXT NOT NULL,
+      image_version INTEGER NOT NULL,
+      image_hash TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      previous_status TEXT,
+      new_status TEXT NOT NULL,
+      actor_user_id INTEGER,
+      actor_role TEXT,
+      reason TEXT,
+      snapshot_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   if (seedProducts) {

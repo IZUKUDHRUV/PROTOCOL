@@ -46,6 +46,39 @@ export interface ProductAttribute {
 
 export type ImageOriginType = 'original' | 'ai-generated';
 
+export type DisclosureStatusCode =
+  | 'AI_GENERATED'
+  | 'AI_MODIFIED'
+  | 'SELLER_DECLARED_ORIGINAL'
+  | 'AI_SUSPECTED'
+  | 'ORIGIN_UNVERIFIED';
+
+export type SellerDeclarationOption =
+  | 'ai_generated'
+  | 'ai_modified'
+  | 'original'
+  | 'unsure';
+
+export interface PublicImageDisclosure {
+  productId?: string;
+  imageId?: string;
+  imageVersion?: number;
+  disclosureStatus: DisclosureStatusCode;
+  customerLabel: string;
+  description?: string;
+  determinationSummary: string;
+  evidenceBasis: string;
+  isSellerDeclared?: boolean;
+  isIndependentlySupported?: boolean;
+  hasGenerationRecord: boolean;
+  provenanceVerified: boolean;
+  provenanceStatus?: string;
+  detectorPerformed: boolean;
+  limitation: string;
+  assignedAt: string;
+  reviewStatus: string;
+}
+
 export interface ProductImage {
   id: string;
   name: string;
@@ -58,6 +91,7 @@ export interface ProductImage {
   originConfidence?: string;
   originReason?: string;
   isWatermarked?: boolean;
+  disclosure?: PublicImageDisclosure;
 }
 
 export interface ProductListing {
@@ -236,4 +270,79 @@ export interface StudioConfig {
     maxOutputsPerRequest: number;
     allowedMimeTypes: string[];
   };
+}
+
+export interface AdminImageDisclosureRecord {
+  id: string;
+  productId: string;
+  productTitle: string;
+  imageId: string;
+  imageName: string;
+  imageUrl: string;
+  angleLabel: string;
+  imageVersion: number;
+  imageHash: string;
+  disclosureStatus: DisclosureStatusCode;
+  customerLabel: string;
+  description: string;
+  evidenceSource: string;
+  reviewStatus: string;
+  sellerDeclaration: SellerDeclarationOption | null;
+  sellerId: number | null;
+  sellerDeclaredAt: string | null;
+  generationRecordId: string | null;
+  generationModel: string | null;
+  generationTimestamp: string | null;
+  detectorResult: string;
+  detectorModel: string | null;
+  detectorScore: number | null;
+  calibrationStatus: string;
+  detectorExplanation: string | null;
+  provenanceStatus: string;
+  provenance: {
+    status: string;
+    c2paPresent: boolean;
+    signatureStatus: string;
+    claimGenerator: string | null;
+    digitalSourceType: string | null;
+    editActions: string[];
+    hasExif: boolean;
+    notes: string;
+  };
+  automatedDecision: {
+    disclosureStatus: DisclosureStatusCode;
+    evidenceSource: string;
+    detectorResult: string;
+    provenanceStatus: string;
+    explanationDetail: string;
+    assignedAt: string;
+  };
+  adminDecision: {
+    disclosureStatus: DisclosureStatusCode;
+    action: string;
+    reason: string;
+    adminUserId: number;
+    adminUsername: string;
+    decidedAt: string;
+  } | null;
+  adminReviewReason: string | null;
+  assignedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DisclosureHistoryEntry {
+  id: string;
+  disclosureId: string;
+  productId: string;
+  imageId: string;
+  imageVersion: number;
+  imageHash: string;
+  eventType: string;
+  previousStatus: DisclosureStatusCode | null;
+  newStatus: DisclosureStatusCode;
+  actorUserId: number | null;
+  actorRole: string | null;
+  reason: string | null;
+  createdAt: string;
 }

@@ -1,9 +1,13 @@
 import {
+  AdminImageDisclosureRecord,
   AdminUserRecord,
   AuthUser,
+  DisclosureHistoryEntry,
   Order,
   OrderStatus,
   ProductListing,
+  PublicImageDisclosure,
+  SellerDeclarationOption,
   StudioApprovalStatus,
   StudioConfig,
   StudioGeneratedImage,
@@ -339,6 +343,79 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ productId }),
     });
+  },
+
+  // ---- AI TRANSPARENCY & IMAGE DISCLOSURES ----
+  async getPublicImageDisclosure(
+    productId: string,
+    imageId: string
+  ): Promise<PublicImageDisclosure> {
+    const res = await request<{ disclosure: PublicImageDisclosure }>(
+      `/api/disclosures/public/${encodeURIComponent(productId)}/${encodeURIComponent(imageId)}`
+    );
+    return res.disclosure;
+  },
+
+  async declareImageOrigin(payload: {
+    productId: string;
+    imageId: string;
+    sellerDeclaration: SellerDeclarationOption;
+    dataUrl?: string;
+    imageUrl?: string;
+    mimeType?: string;
+    fileName?: string;
+    modificationOperation?: string;
+  }): Promise<{
+    publicDisclosure: PublicImageDisclosure;
+    product: ProductListing;
+  }> {
+    return request('/api/disclosures/declare', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async listAdminDisclosures(): Promise<AdminImageDisclosureRecord[]> {
+    const res = await request<{ disclosures: AdminImageDisclosureRecord[] }>(
+      '/api/admin/disclosures'
+    );
+    return res.disclosures;
+  },
+
+  async getAdminDisclosureHistory(
+    productId: string,
+    imageId: string
+  ): Promise<{
+    disclosure: AdminImageDisclosureRecord;
+    history: DisclosureHistoryEntry[];
+  }> {
+    return request(
+      `/api/admin/disclosures/${encodeURIComponent(productId)}/${encodeURIComponent(imageId)}/history`
+    );
+  },
+
+  async updateAdminDisclosure(
+    productId: string,
+    imageId: string,
+    payload: {
+      action:
+        | 'confirm_ai_generated'
+        | 'confirm_ai_modified'
+        | 'mark_seller_original'
+        | 'mark_origin_unverified'
+        | 'request_review'
+        | 'rerun_detection';
+      reason?: string;
+    }
+  ): Promise<AdminImageDisclosureRecord> {
+    const res = await request<{ disclosure: AdminImageDisclosureRecord }>(
+      `/api/admin/disclosures/${encodeURIComponent(productId)}/${encodeURIComponent(imageId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.disclosure;
   },
 };
 

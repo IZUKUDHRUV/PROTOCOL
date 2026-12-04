@@ -5,7 +5,6 @@ import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
 import { UserStorefrontView } from './components/UserStorefrontView';
 import { generateListingFromInput } from './engine/aiCatalogEngine';
-import { applyAiWatermarkToDataUrl, heuristicClassifyImageOrigin } from './utils/imageWatermark';
 import {
   AdminUserRecord,
   AuthUser,
@@ -15,6 +14,7 @@ import {
   OrderStatus,
   ProductImage,
   ProductListing,
+  SellerDeclarationOption,
 } from './types/catalog';
 
 export function App() {
@@ -254,75 +254,61 @@ export function App() {
     }
   };
 
-  const handleAddImages = (files: FileList) => {
+  const handleAddImages = (files: FileList, sellerDeclaration: SellerDeclarationOption) => {
     if (!activeListing) return;
-    const fileArray = Array.from(files).filter((f) => f.type.startsWith('image/'));
-    if (fileArray.length === 0) return;
+    const fileArray = Array.from(files).filter((f) =>
+      ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(f.type.toLowerCase())
+    );
+    if (fileArray.length === 0) {
+      showToast('Please select JPEG, PNG, or WEBP images.');
+      return;
+    }
 
     Promise.all(
       fileArray.map(
         (file, idx) =>
-          new Promise<ProductImage>((resolve) => {
+          new Promise<{ image: ProductImage; rawUrl: string; file: File }>((resolve) => {
             const reader = new FileReader();
             reader.onload = () => {
               const rawUrl = typeof reader.result === 'string' ? reader.result : '';
+              const imgId = `upload-${Date.now()}-${idx}`;
               const probe = new Image();
-              probe.onload = async () => {
-                const heuristic = heuristicClassifyImageOrigin(
-                  file.name,
-                  probe.width,
-                  probe.height
-                );
-                let classification = {
-                  originType: heuristic.originType,
-                  confidence: heuristic.confidence,
-                  reason: heuristic.reason,
-                };
-                try {
-                  const apiRes = await api.classifyImageOrigin({
-                    dataUrl: rawUrl,
-                    fileName: file.name,
-                  });
-                  classification = {
-                    originType: apiRes.originType,
-                    confidence: apiRes.confidence,
-                    reason: apiRes.reason,
-                  };
-                } catch {
-                  // Keep heuristic classification if API check fails
-                }
-
-                let finalUrl = rawUrl;
-                let watermarked = false;
-                if (classification.originType === 'ai-generated') {
-                  finalUrl = await applyAiWatermarkToDataUrl(rawUrl).catch(() => rawUrl);
-                  watermarked = true;
-                }
-
+              probe.onload = () => {
                 resolve({
-                  id: `upload-${Date.now()}-${idx}`,
-                  name: file.name,
-                  url: finalUrl,
-                  angleLabel:
-                    activeListing.images.length === 0 && idx === 0
-                      ? 'Primary Photo'
-                      : `Angle ${activeListing.images.length + idx + 1}`,
-                  isPrimary: activeListing.images.length === 0 && idx === 0,
-                  dimensions: `${probe.width} × ${probe.height}`,
-                  originType: classification.originType,
-                  originConfidence: classification.confidence,
-                  originReason: classification.reason,
-                  isWatermarked: watermarked,
+                  rawUrl,
+                  file,
+                  image: {
+                    id: imgId,
+                    name: file.name,
+                    url: rawUrl,
+                    angleLabel:
+                      activeListing.images.length === 0 && idx === 0
+                        ? 'Primary Photo'
+                        : `Angle ${activeListing.images.length + idx + 1}`,
+                    isPrimary: activeListing.images.length === 0 && idx === 0,
+                    dimensions: `${probe.width} × ${probe.height}`,
+                    originType:
+                      sellerDeclaration === 'ai_generated' || sellerDeclaration === 'ai_modified'
+                        ? 'ai-generated'
+                        : 'original',
+                  },
                 });
               };
               probe.onerror = () => {
                 resolve({
-                  id: `upload-${Date.now()}-${idx}`,
-                  name: file.name,
-                  url: rawUrl,
-                  angleLabel: 'Uploaded Photo',
-                  isPrimary: activeListing.images.length === 0 && idx === 0,
-                  originType: 'original',
+                  rawUrl,
+                  file,
+                  image: {
+                    id: imgId,
+                    name: file.name,
+                    url: rawUrl,
+                    angleLabel: 'Uploaded Photo',
+                    isPrimary: activeListing.images.length === 0 && idx === 0,
+                    originType:
+                      sellerDeclaration === 'ai_generated' || sellerDeclaration === 'ai_modified'
+                        ? 'ai-generated'
+                        : 'original',
+                  },
                 });
               };
               probe.src = rawUrl;
@@ -330,19 +316,33 @@ export function App() {
             reader.readAsDataURL(file);
           })
       )
-    ).then((imgs) => {
-      updateActiveLocal((cur) => ({
-        ...cur,
-        images: [...cur.images, ...imgs],
-        isEdited: true,
-        updatedAt: 'Just now',
-      }));
-      const aiCount = imgs.filter((i) => i.originType === 'ai-generated').length;
-      showToast(
-        aiCount > 0
-          ? `Added ${imgs.length} photo(s) — ${aiCount} classified as AI-generated and watermarked.`
-          : `Added ${imgs.length} original photo${imgs.length > 1 ? 's' : ''}.`
-      );
+    ).then(async (entries) => {
+      const uploadedImages = entries.map((e) => e.image);
+      const nextImages = [...activeListing.images, ...uploadedImages];
+      try {
+        const persisted = await api.updateProduct(activeListing.id, {
+          images: nextImages,
+          updatedAt: 'Just now',
+        });
+        let latestProduct = persisted;
+        for (const entry of entries) {
+          const declRes = await api.declareImageOrigin({
+            productId: activeListing.id,
+            imageId: entry.image.id,
+            sellerDeclaration,
+            dataUrl: entry.rawUrl,
+            mimeType: entry.file.type,
+            fileName: entry.file.name,
+          });
+          latestProduct = declRes.product || latestProduct;
+        }
+        setProducts((prev) => prev.map((p) => (p.id === latestProduct.id ? latestProduct : p)));
+        showToast(
+          `Uploaded ${entries.length} image(s) with recorded seller AI disclosure and provenance evaluation.`
+        );
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Failed to save uploaded images & disclosure.');
+      }
     });
   };
 
@@ -597,6 +597,7 @@ export function App() {
             onProductUpdated={(updated) =>
               setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
             }
+            onRefreshDisclosures={() => loadWorkspaceData(user.role)}
             onOrderPlaced={(newOrder) => {
               setOrders((prev) => [newOrder, ...prev]);
               loadStorefrontRefresh();

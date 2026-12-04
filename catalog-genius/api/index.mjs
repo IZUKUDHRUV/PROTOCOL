@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { handleDisclosureRoute, syncProductDisclosures } from '../server/disclosureRoutes.mjs';
+import { createStateDisclosureStore } from '../server/disclosureStore.mjs';
 import { runImageGenerationAgent } from '../server/imageAgent.mjs';
 import { classifyImageOrigin } from '../server/imageClassifier.mjs';
 import { INITIAL_SAMPLE_PRODUCTS } from '../server/sampleCatalog.mjs';
@@ -361,9 +363,10 @@ export default async function handler(req, res) {
     }
 
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
+    const disclosureStore = createStateDisclosureStore(state, () => saveState(state));
+    const studioMediaStorage = createStudioMediaStorage();
     if (pathName.startsWith('/api/studio/')) {
       const studioStore = createStateStudioStore(state, () => saveState(state));
-      const studioMediaStorage = createStudioMediaStorage();
       const studioGeminiService = createStudioGeminiService();
       const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
       const handled = await handleStudioRoute({
@@ -377,16 +380,39 @@ export default async function handler(req, res) {
         store: studioStore,
         mediaStorage: studioMediaStorage,
         geminiService: studioGeminiService,
+        disclosureStore,
+      });
+      if (handled) return;
+    }
+
+    // ---- IMAGE TRANSPARENCY & DISCLOSURES ----
+    if (pathName.startsWith('/api/disclosures') || pathName.startsWith('/api/admin/disclosures')) {
+      const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
+      const handled = await handleDisclosureRoute({
+        method,
+        pathName,
+        url: urlObj,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        store: disclosureStore,
       });
       if (handled) return;
     }
 
     // ---- PRODUCTS ----
     if (method === 'GET' && pathName === '/api/products') {
-      const products =
+      const rawProducts =
         user.role === 'admin'
           ? [...state.products].reverse()
           : [...state.products].reverse().filter((p) => Boolean(p.isPublished));
+      const products = await syncProductDisclosures({
+        store: disclosureStore,
+        products: rawProducts,
+        actorUser: user,
+        mediaStorage: studioMediaStorage,
+      });
       return sendJson(res, 200, { products });
     }
 
@@ -422,7 +448,13 @@ export default async function handler(req, res) {
       };
       state.products.push(product);
       await saveState(state);
-      return sendJson(res, 201, { product });
+      const [hydratedProduct] = await syncProductDisclosures({
+        store: disclosureStore,
+        products: [product],
+        actorUser: user,
+        mediaStorage: studioMediaStorage,
+      });
+      return sendJson(res, 201, { product: hydratedProduct });
     }
 
     if (pathName.startsWith('/api/products/')) {
@@ -460,7 +492,13 @@ export default async function handler(req, res) {
         };
         state.products[idx] = updated;
         await saveState(state);
-        return sendJson(res, 200, { product: updated });
+        const [hydratedUpdated] = await syncProductDisclosures({
+          store: disclosureStore,
+          products: [updated],
+          actorUser: user,
+          mediaStorage: studioMediaStorage,
+        });
+        return sendJson(res, 200, { product: hydratedUpdated });
       }
 
       if (method === 'DELETE') {

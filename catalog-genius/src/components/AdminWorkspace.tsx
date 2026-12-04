@@ -12,6 +12,7 @@ import {
   Package,
   Plus,
   Search,
+  ShieldCheck,
   Store,
   Trash2,
   Truck,
@@ -28,9 +29,11 @@ import {
   OrderStatus,
   ProductImage,
   ProductListing,
+  SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminImageAgentPanel } from './AdminImageAgentPanel';
 import { AdminProductStudio } from './AdminProductStudio';
+import { AdminTransparencyPanel } from './AdminTransparencyPanel';
 import { ShopifyExportModal } from './ShopifyExportModal';
 import { AdminListingBuilder } from './AdminListingBuilder';
 import { UserStorefrontView } from './UserStorefrontView';
@@ -39,6 +42,7 @@ export type AdminTab =
   | 'overview'
   | 'builder'
   | 'product-studio'
+  | 'transparency'
   | 'image-agent'
   | 'orders'
   | 'storefront';
@@ -54,7 +58,7 @@ interface AdminWorkspaceProps {
   onSelectProduct: (id: string) => void;
   onCreateProduct: () => void;
   onChangeField: <K extends keyof ProductListing>(field: K, value: ProductListing[K]) => void;
-  onAddImages: (files: FileList) => void;
+  onAddImages: (files: FileList, sellerDeclaration: SellerDeclarationOption) => void;
   onRemoveImage: (id: string) => void;
   onSetPrimaryImage: (id: string) => void;
   onRegenerate: (marketplace?: MarketplaceStyleId, tone?: ListingTone) => void;
@@ -67,6 +71,7 @@ interface AdminWorkspaceProps {
   onAttachImageToProduct: (productId: string, image: ProductImage) => void;
   onCreateProductWithImage: (promptText: string, image: ProductImage) => void;
   onProductUpdated: (product: ProductListing) => void;
+  onRefreshDisclosures: () => void;
   onOrderPlaced: (order: Order) => void;
   onToast: (msg: string) => void;
   isGenerating: boolean;
@@ -100,6 +105,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onAttachImageToProduct,
   onCreateProductWithImage,
   onProductUpdated,
+  onRefreshDisclosures,
   onOrderPlaced,
   onToast,
   isGenerating,
@@ -154,6 +160,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             { id: 'overview', label: 'Admin Panel', Icon: LayoutGrid },
             { id: 'builder', label: 'Listing Builder', Icon: FileEdit },
             { id: 'product-studio', label: 'AI Product Studio', Icon: Camera },
+            { id: 'transparency', label: 'AI Transparency', Icon: ShieldCheck },
             { id: 'image-agent', label: 'Image Agent', Icon: ImagePlus },
             { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
             { id: 'storefront', label: 'Storefront View', Icon: Store },
@@ -577,6 +584,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           products={products}
           activeProductId={activeProductId}
           onProductUpdated={onProductUpdated}
+          onToast={onToast}
+        />
+      )}
+
+      {/* AI TRANSPARENCY & DISCLOSURES */}
+      {activeTab === 'transparency' && (
+        <AdminTransparencyPanel
+          onDisclosureUpdated={onRefreshDisclosures}
           onToast={onToast}
         />
       )}

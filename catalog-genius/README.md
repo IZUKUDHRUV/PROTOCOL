@@ -26,6 +26,17 @@ Configure these strictly on the backend (never expose via `VITE_*` frontend vari
 - `STUDIO_RATE_LIMIT_MAX` / `STUDIO_RATE_LIMIT_WINDOW_MS` — Optional per-admin sliding-window rate limits for generation/review routes.
 - `BLOB_READ_WRITE_TOKEN` (optional) — Stores studio reference and generated images in Vercel Blob when deployed on Vercel; otherwise uses dedicated Upstash Redis / Vercel KV keys on Vercel or `server/uploads/studio/` locally.
 
+### AI Transparency & Image Disclosures
+
+Every individual product image tracks a persistent disclosure record (`image_disclosures` and immutable `image_disclosure_history` audit trail in SQLite / Upstash KV) across five statuses:
+- `AI_GENERATED` (`AI-generated image`)
+- `AI_MODIFIED` (`AI-modified image`)
+- `SELLER_DECLARED_ORIGINAL` (`Seller-declared original` — not independently verified)
+- `AI_SUSPECTED` (`Possible AI-generated image`)
+- `ORIGIN_UNVERIFIED` (`Image origin unverified` — default for missing evidence or legacy images)
+
+Manage disclosures and audit history from the **AI Transparency** tab in the Admin Dashboard.
+
 ## Run Locally
 
 ```bash
