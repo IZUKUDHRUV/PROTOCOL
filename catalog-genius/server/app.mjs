@@ -131,6 +131,17 @@ export function createRequestHandler(db) {
       }
 
       // ---- AUTHENTICATION ----
+      if (method === 'GET' && path === '/api/auth/session') {
+        const auth = getAuthenticatedUser(req);
+        const adminRow = db
+          .prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'")
+          .get();
+        return sendJson(res, 200, {
+          user: auth ? auth.user : null,
+          hasAdmin: adminRow.count > 0,
+        });
+      }
+
       if (method === 'GET' && path === '/api/auth/status') {
         const adminRow = db
           .prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'")

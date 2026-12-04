@@ -40,12 +40,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 404 && !data.error) {
+      throw new Error('API route not found (404). Please refresh the page and ensure the backend server is running.');
+    }
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data as T;
 }
 
 export const api = {
+  async session(): Promise<{ user: AuthUser | null; hasAdmin: boolean }> {
+    return request<{ user: AuthUser | null; hasAdmin: boolean }>('/api/auth/session');
+  },
+
   async authStatus(): Promise<{ hasAdmin: boolean }> {
     return request<{ hasAdmin: boolean }>('/api/auth/status');
   },

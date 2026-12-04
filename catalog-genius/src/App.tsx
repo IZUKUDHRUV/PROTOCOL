@@ -96,10 +96,10 @@ export function App() {
   useEffect(() => {
     let active = true;
     api
-      .me()
-      .then((u) => {
+      .session()
+      .then((res) => {
         if (!active) return;
-        setUser(u);
+        setUser(res.user);
       })
       .catch(() => {
         if (!active) return;
