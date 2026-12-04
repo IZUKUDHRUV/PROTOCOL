@@ -1,0 +1,172 @@
+import crypto from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { INITIAL_SEED_PRODUCTS } from './seedData.mjs';
+
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password, storedHash) {
+  const [salt, keyHex] = String(storedHash || '').split(':');
+  if (!salt || !keyHex) return false;
+  const expected = Buffer.from(keyHex, 'hex');
+  const actual = crypto.scryptSync(password, salt, 64);
+  if (expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+export function parsePriceToCents(priceStr) {
+  const num = Number(String(priceStr || '').replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.round(num * 100);
+}
+
+export function createDatabase(dbPath) {
+  const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA foreign_keys = ON;');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      password_hash TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('admin', 'user')),
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS products (
+      id TEXT PRIMARY KEY,
+      product_name_input TEXT NOT NULL,
+      seller_notes TEXT NOT NULL,
+      asking_price TEXT NOT NULL,
+      price_cents INTEGER NOT NULL DEFAULT 0,
+      stock_qty INTEGER NOT NULL DEFAULT 1,
+      marketplace TEXT NOT NULL,
+      tone TEXT NOT NULL,
+      images_json TEXT NOT NULL,
+      generated_title TEXT NOT NULL,
+      generated_description TEXT NOT NULL,
+      generated_category TEXT NOT NULL,
+      generated_tags_json TEXT NOT NULL,
+      attributes_json TEXT NOT NULL,
+      suggested_price_range TEXT NOT NULL,
+      authenticity_json TEXT NOT NULL,
+      draft_status TEXT NOT NULL DEFAULT 'published',
+      is_published INTEGER NOT NULL DEFAULT 1,
+      is_edited INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      username TEXT NOT NULL,
+      items_json TEXT NOT NULL,
+      total_cents INTEGER NOT NULL,
+      shipping_name TEXT NOT NULL,
+      shipping_address TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Confirmed',
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  // Seed default Admin and Shopper accounts if users table is empty
+  const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
+  if (userCount === 0) {
+    const insertUser = db.prepare(
+      'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
+    );
+    const now = new Date().toISOString();
+    insertUser.run('admin', hashPassword('admin123'), 'Catalog Admin', 'admin', now);
+    insertUser.run('shopper', hashPassword('shopper123'), 'Alex Rivera', 'user', now);
+  }
+
+  // Seed initial products if products table is empty
+  const productCount = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
+  if (productCount === 0) {
+    const insertProduct = db.prepare(`
+      INSERT INTO products (
+        id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
+        marketplace, tone, images_json, generated_title, generated_description,
+        generated_category, generated_tags_json, attributes_json, suggested_price_range,
+        authenticity_json, draft_status, is_published, is_edited, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const p of INITIAL_SEED_PRODUCTS) {
+      insertProduct.run(
+        p.id,
+        p.productNameInput,
+        p.sellerNotes,
+        p.askingPrice,
+        p.priceCents ?? parsePriceToCents(p.askingPrice),
+        p.stockQty ?? 1,
+        p.marketplace,
+        p.tone,
+        JSON.stringify(p.images),
+        p.generatedTitle,
+        p.generatedDescription,
+        p.generatedCategory,
+        JSON.stringify(p.generatedTags),
+        JSON.stringify(p.attributes),
+        p.suggestedPriceRange,
+        JSON.stringify(p.authenticity),
+        p.draftStatus,
+        p.isPublished ? 1 : 0,
+        p.isEdited ? 1 : 0,
+        p.updatedAt
+      );
+    }
+  }
+
+  return db;
+}
+
+export function rowToProduct(row) {
+  return {
+    id: row.id,
+    productNameInput: row.product_name_input,
+    sellerNotes: row.seller_notes,
+    askingPrice: row.asking_price,
+    priceCents: row.price_cents,
+    stockQty: row.stock_qty,
+    marketplace: row.marketplace,
+    tone: row.tone,
+    images: JSON.parse(row.images_json),
+    generatedTitle: row.generated_title,
+    generatedDescription: row.generated_description,
+    generatedCategory: row.generated_category,
+    generatedTags: JSON.parse(row.generated_tags_json),
+    attributes: JSON.parse(row.attributes_json),
+    suggestedPriceRange: row.suggested_price_range,
+    authenticity: JSON.parse(row.authenticity_json),
+    draftStatus: row.draft_status,
+    isPublished: Boolean(row.is_published),
+    isEdited: Boolean(row.is_edited),
+    updatedAt: row.updated_at,
+  };
+}
+
+export function rowToOrder(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    username: row.username,
+    items: JSON.parse(row.items_json),
+    totalCents: row.total_cents,
+    shippingName: row.shipping_name,
+    shippingAddress: row.shipping_address,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}

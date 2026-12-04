@@ -1,0 +1,504 @@
+import crypto from 'node:crypto';
+import {
+  hashPassword,
+  parsePriceToCents,
+  rowToOrder,
+  rowToProduct,
+  verifyPassword,
+} from './db.mjs';
+
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const COOKIE_NAME = 'cg_session';
+
+function sendJson(res, status, data, extraHeaders = {}) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...extraHeaders,
+  });
+  res.end(body);
+}
+
+async function readJsonBody(req, maxBytes = 12 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function parseCookies(cookieHeader) {
+  const cookies = {};
+  if (!cookieHeader) return cookies;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = decodeURIComponent(part.slice(idx + 1).trim());
+    cookies[key] = val;
+  }
+  return cookies;
+}
+
+function getSessionToken(req) {
+  const auth = req.headers.authorization;
+  if (auth && auth.startsWith('Bearer ')) {
+    return auth.slice(7).trim();
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  return cookies[COOKIE_NAME] || null;
+}
+
+function createSessionCookie(token, clear = false) {
+  if (clear) {
+    return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+  }
+  const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+  return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+}
+
+export function createRequestHandler(db) {
+  function getAuthenticatedUser(req) {
+    const token = getSessionToken(req);
+    if (!token) return null;
+
+    const row = db
+      .prepare(
+        `SELECT s.token, s.expires_at, u.id, u.username, u.display_name, u.role
+         FROM sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.token = ?`
+      )
+      .get(token);
+
+    if (!row) return null;
+
+    if (new Date(row.expires_at).getTime() <= Date.now()) {
+      db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+      return null;
+    }
+
+    return {
+      token: row.token,
+      user: {
+        id: row.id,
+        username: row.username,
+        displayName: row.display_name,
+        role: row.role,
+      },
+    };
+  }
+
+  function createSessionForUser(userId) {
+    const token = crypto.randomBytes(32).toString('hex');
+    const now = new Date();
+    const expires = new Date(now.getTime() + SESSION_TTL_MS);
+    db.prepare(
+      'INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'
+    ).run(token, userId, now.toISOString(), expires.toISOString());
+    return token;
+  }
+
+  return async function handleRequest(req, res) {
+    const url = new URL(req.url || '/', 'http://127.0.0.1');
+    const path = url.pathname;
+    const method = (req.method || 'GET').toUpperCase();
+
+    try {
+      if (method === 'GET' && path === '/api/health') {
+        return sendJson(res, 200, { ok: true, database: 'sqlite' });
+      }
+
+      // ---- AUTHENTICATION ----
+      if (method === 'POST' && path === '/api/auth/register') {
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+        const displayName = String(body.displayName || username).trim() || username;
+
+        if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+          return sendJson(res, 400, {
+            error: 'Username must be 3–30 characters (letters, numbers, _, ., -).',
+          });
+        }
+        if (password.length < 6) {
+          return sendJson(res, 400, {
+            error: 'Password must be at least 6 characters long.',
+          });
+        }
+
+        const existing = db
+          .prepare('SELECT id FROM users WHERE username = ?')
+          .get(username);
+        if (existing) {
+          return sendJson(res, 409, { error: 'That username is already taken.' });
+        }
+
+        const now = new Date().toISOString();
+        const result = db
+          .prepare(
+            'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
+          )
+          .run(username, hashPassword(password), displayName, 'user', now);
+
+        const userId = Number(result.lastInsertRowid);
+        const token = createSessionForUser(userId);
+        const user = { id: userId, username, displayName, role: 'user' };
+
+        return sendJson(
+          res,
+          201,
+          { user, token },
+          { 'Set-Cookie': createSessionCookie(token) }
+        );
+      }
+
+      if (method === 'POST' && path === '/api/auth/login') {
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+
+        if (!username || !password) {
+          return sendJson(res, 400, { error: 'Username and password are required.' });
+        }
+
+        const row = db
+          .prepare('SELECT id, username, password_hash, display_name, role FROM users WHERE username = ?')
+          .get(username);
+
+        if (!row || !verifyPassword(password, row.password_hash)) {
+          return sendJson(res, 401, { error: 'Invalid username or password.' });
+        }
+
+        const token = createSessionForUser(row.id);
+        const user = {
+          id: row.id,
+          username: row.username,
+          displayName: row.display_name,
+          role: row.role,
+        };
+
+        return sendJson(
+          res,
+          200,
+          { user, token },
+          { 'Set-Cookie': createSessionCookie(token) }
+        );
+      }
+
+      if (method === 'POST' && path === '/api/auth/logout') {
+        const token = getSessionToken(req);
+        if (token) {
+          db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+        }
+        return sendJson(
+          res,
+          200,
+          { ok: true },
+          { 'Set-Cookie': createSessionCookie('', true) }
+        );
+      }
+
+      if (method === 'GET' && path === '/api/auth/me') {
+        const auth = getAuthenticatedUser(req);
+        if (!auth) {
+          return sendJson(res, 401, { error: 'Not authenticated.' });
+        }
+        return sendJson(res, 200, { user: auth.user });
+      }
+
+      // Require auth for all product & order routes
+      const auth = getAuthenticatedUser(req);
+      if (!auth) {
+        return sendJson(res, 401, { error: 'Authentication required.' });
+      }
+      const { user } = auth;
+
+      // ---- PRODUCTS ----
+      if (method === 'GET' && path === '/api/products') {
+        const rows =
+          user.role === 'admin'
+            ? db.prepare('SELECT * FROM products ORDER BY rowid DESC').all()
+            : db
+                .prepare('SELECT * FROM products WHERE is_published = 1 ORDER BY rowid DESC')
+                .all();
+        return sendJson(res, 200, { products: rows.map(rowToProduct) });
+      }
+
+      if (method === 'POST' && path === '/api/products') {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const p = await readJsonBody(req);
+        const id = String(p.id || `product-${Date.now()}`);
+        const priceCents =
+          typeof p.priceCents === 'number' && p.priceCents >= 0
+            ? Math.round(p.priceCents)
+            : parsePriceToCents(p.askingPrice);
+        const stockQty =
+          typeof p.stockQty === 'number' && p.stockQty >= 0 ? Math.floor(p.stockQty) : 1;
+
+        db.prepare(`
+          INSERT INTO products (
+            id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
+            marketplace, tone, images_json, generated_title, generated_description,
+            generated_category, generated_tags_json, attributes_json, suggested_price_range,
+            authenticity_json, draft_status, is_published, is_edited, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          String(p.productNameInput || 'New Product'),
+          String(p.sellerNotes || ''),
+          String(p.askingPrice || '$0.00'),
+          priceCents,
+          stockQty,
+          String(p.marketplace || 'shopify'),
+          String(p.tone || 'balanced'),
+          JSON.stringify(Array.isArray(p.images) ? p.images : []),
+          String(p.generatedTitle || 'New Product Listing'),
+          String(p.generatedDescription || ''),
+          String(p.generatedCategory || 'Featured Catalog'),
+          JSON.stringify(Array.isArray(p.generatedTags) ? p.generatedTags : []),
+          JSON.stringify(Array.isArray(p.attributes) ? p.attributes : []),
+          String(p.suggestedPriceRange || '$45 – $95'),
+          JSON.stringify(p.authenticity || {}),
+          String(p.draftStatus || 'draft'),
+          p.isPublished ? 1 : 0,
+          p.isEdited ? 1 : 0,
+          String(p.updatedAt || 'Just now')
+        );
+
+        const created = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+        return sendJson(res, 201, { product: rowToProduct(created) });
+      }
+
+      if (path.startsWith('/api/products/')) {
+        const productId = decodeURIComponent(path.slice('/api/products/'.length));
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+
+        const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+        if (!existing) {
+          return sendJson(res, 404, { error: 'Product not found.' });
+        }
+
+        if (method === 'PUT') {
+          const p = await readJsonBody(req);
+          const askingPrice = p.askingPrice !== undefined ? String(p.askingPrice) : existing.asking_price;
+          const priceCents =
+            typeof p.priceCents === 'number' && p.priceCents >= 0
+              ? Math.round(p.priceCents)
+              : p.askingPrice !== undefined
+              ? parsePriceToCents(askingPrice)
+              : existing.price_cents;
+          const stockQty =
+            typeof p.stockQty === 'number' && p.stockQty >= 0
+              ? Math.floor(p.stockQty)
+              : existing.stock_qty;
+
+          db.prepare(`
+            UPDATE products SET
+              product_name_input = ?,
+              seller_notes = ?,
+              asking_price = ?,
+              price_cents = ?,
+              stock_qty = ?,
+              marketplace = ?,
+              tone = ?,
+              images_json = ?,
+              generated_title = ?,
+              generated_description = ?,
+              generated_category = ?,
+              generated_tags_json = ?,
+              attributes_json = ?,
+              suggested_price_range = ?,
+              authenticity_json = ?,
+              draft_status = ?,
+              is_published = ?,
+              is_edited = ?,
+              updated_at = ?
+            WHERE id = ?
+          `).run(
+            p.productNameInput !== undefined ? String(p.productNameInput) : existing.product_name_input,
+            p.sellerNotes !== undefined ? String(p.sellerNotes) : existing.seller_notes,
+            askingPrice,
+            priceCents,
+            stockQty,
+            p.marketplace !== undefined ? String(p.marketplace) : existing.marketplace,
+            p.tone !== undefined ? String(p.tone) : existing.tone,
+            p.images !== undefined ? JSON.stringify(p.images) : existing.images_json,
+            p.generatedTitle !== undefined ? String(p.generatedTitle) : existing.generated_title,
+            p.generatedDescription !== undefined ? String(p.generatedDescription) : existing.generated_description,
+            p.generatedCategory !== undefined ? String(p.generatedCategory) : existing.generated_category,
+            p.generatedTags !== undefined ? JSON.stringify(p.generatedTags) : existing.generated_tags_json,
+            p.attributes !== undefined ? JSON.stringify(p.attributes) : existing.attributes_json,
+            p.suggestedPriceRange !== undefined ? String(p.suggestedPriceRange) : existing.suggested_price_range,
+            p.authenticity !== undefined ? JSON.stringify(p.authenticity) : existing.authenticity_json,
+            p.draftStatus !== undefined ? String(p.draftStatus) : existing.draft_status,
+            p.isPublished !== undefined ? (p.isPublished ? 1 : 0) : existing.is_published,
+            p.isEdited !== undefined ? (p.isEdited ? 1 : 0) : existing.is_edited,
+            p.updatedAt !== undefined ? String(p.updatedAt) : 'Just now',
+            productId
+          );
+
+          const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+          return sendJson(res, 200, { product: rowToProduct(updated) });
+        }
+
+        if (method === 'DELETE') {
+          db.prepare('DELETE FROM products WHERE id = ?').run(productId);
+          return sendJson(res, 200, { ok: true });
+        }
+      }
+
+      // ---- ORDERS ----
+      if (method === 'GET' && path === '/api/orders') {
+        const rows =
+          user.role === 'admin'
+            ? db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all()
+            : db
+                .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC')
+                .all(user.id);
+        return sendJson(res, 200, { orders: rows.map(rowToOrder) });
+      }
+
+      if (method === 'POST' && path === '/api/orders') {
+        const body = await readJsonBody(req);
+        const requestedItems = Array.isArray(body.items) ? body.items : [];
+        const shippingName = String(body.shippingName || user.displayName || '').trim();
+        const shippingAddress = String(body.shippingAddress || '').trim();
+
+        if (requestedItems.length === 0) {
+          return sendJson(res, 400, { error: 'Cart is empty.' });
+        }
+        if (!shippingName || !shippingAddress) {
+          return sendJson(res, 400, { error: 'Shipping name and address are required.' });
+        }
+
+        db.exec('BEGIN IMMEDIATE;');
+        try {
+          let totalCents = 0;
+          const resolvedItems = [];
+
+          for (const entry of requestedItems) {
+            const productId = String(entry.productId || '');
+            const qty = Math.floor(Number(entry.quantity || 0));
+            if (!productId || !Number.isFinite(qty) || qty < 1) {
+              throw new Error('INVALID_ITEM');
+            }
+
+            const row = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+            if (!row || !row.is_published) {
+              throw new Error(`UNAVAILABLE:${productId}`);
+            }
+            if (row.stock_qty < qty) {
+              throw new Error(`OUT_OF_STOCK:${row.generated_title}`);
+            }
+
+            const unitPriceCents = row.price_cents > 0 ? row.price_cents : parsePriceToCents(row.asking_price);
+            const lineTotalCents = unitPriceCents * qty;
+            totalCents += lineTotalCents;
+
+            db.prepare('UPDATE products SET stock_qty = stock_qty - ? WHERE id = ?').run(qty, productId);
+
+            const images = JSON.parse(row.images_json);
+            const cover = images.find((i) => i.isPrimary) || images[0];
+
+            resolvedItems.push({
+              productId,
+              title: row.generated_title,
+              quantity: qty,
+              unitPriceCents,
+              lineTotalCents,
+              imageUrl: cover?.url || '',
+            });
+          }
+
+          const orderId = `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+          const createdAt = new Date().toISOString();
+
+          db.prepare(`
+            INSERT INTO orders (id, user_id, username, items_json, total_cents, shipping_name, shipping_address, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            orderId,
+            user.id,
+            user.username,
+            JSON.stringify(resolvedItems),
+            totalCents,
+            shippingName,
+            shippingAddress,
+            'Confirmed',
+            createdAt
+          );
+
+          db.exec('COMMIT;');
+          const created = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+          return sendJson(res, 201, { order: rowToOrder(created) });
+        } catch (err) {
+          db.exec('ROLLBACK;');
+          const msg = err instanceof Error ? err.message : '';
+          if (msg.startsWith('OUT_OF_STOCK:')) {
+            return sendJson(res, 409, { error: `Insufficient stock for ${msg.slice(13)}.` });
+          }
+          if (msg.startsWith('UNAVAILABLE:')) {
+            return sendJson(res, 400, { error: 'One or more items are no longer available for purchase.' });
+          }
+          return sendJson(res, 400, { error: 'Invalid order items.' });
+        }
+      }
+
+      if (method === 'PATCH' && path.startsWith('/api/orders/')) {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const orderId = decodeURIComponent(path.slice('/api/orders/'.length));
+        const body = await readJsonBody(req);
+        const status = String(body.status || '');
+        if (!['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(status)) {
+          return sendJson(res, 400, { error: 'Invalid order status.' });
+        }
+        const existing = db.prepare('SELECT id FROM orders WHERE id = ?').get(orderId);
+        if (!existing) {
+          return sendJson(res, 404, { error: 'Order not found.' });
+        }
+        db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, orderId);
+        const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+        return sendJson(res, 200, { order: rowToOrder(updated) });
+      }
+
+      return sendJson(res, 404, { error: 'Endpoint not found.' });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'INVALID_JSON') {
+        return sendJson(res, 400, { error: 'Malformed JSON body.' });
+      }
+      if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
+        return sendJson(res, 413, { error: 'Payload too large.' });
+      }
+      console.error('Server error:', err);
+      return sendJson(res, 500, { error: 'Internal server error.' });
+    }
+  };
+}

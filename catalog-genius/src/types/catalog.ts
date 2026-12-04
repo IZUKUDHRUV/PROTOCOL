@@ -1,3 +1,12 @@
+export type UserRole = 'admin' | 'user';
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  displayName: string;
+  role: UserRole;
+}
+
 export type MarketplaceStyleId = 'shopify' | 'ebay' | 'amazon' | 'etsy' | 'poshmark';
 
 export type ListingTone = 'balanced' | 'storytelling' | 'concise' | 'technical';
@@ -46,6 +55,8 @@ export interface ProductListing {
   productNameInput: string;
   sellerNotes: string;
   askingPrice: string;
+  priceCents?: number;
+  stockQty?: number;
   marketplace: MarketplaceStyleId;
   tone: ListingTone;
   images: ProductImage[];
@@ -56,7 +67,8 @@ export interface ProductListing {
   attributes: ProductAttribute[];
   suggestedPriceRange: string;
   authenticity: AuthenticityAssessment;
-  draftStatus: 'sample' | 'draft' | 'ready';
+  draftStatus: 'sample' | 'draft' | 'published' | 'ready';
+  isPublished?: boolean;
   isEdited: boolean;
   updatedAt: string;
 }
@@ -70,4 +82,27 @@ export interface MarketplacePreset {
   maxTags: number;
   styleBadge: string;
   accentClass: string;
+}
+
+export interface OrderItem {
+  productId: string;
+  title: string;
+  quantity: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+  imageUrl?: string;
+}
+
+export type OrderStatus = 'Confirmed' | 'Packed' | 'Shipped' | 'Delivered';
+
+export interface Order {
+  id: string;
+  userId: number;
+  username: string;
+  items: OrderItem[];
+  totalCents: number;
+  shippingName: string;
+  shippingAddress: string;
+  status: OrderStatus;
+  createdAt: string;
 }

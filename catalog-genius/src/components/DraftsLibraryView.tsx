@@ -156,14 +156,13 @@ export const DraftsLibraryView: React.FC<DraftsLibraryViewProps> = ({
                     >
                       {preset?.shortName}
                     </span>
-                    {item.draftStatus === 'draft' && (
-                      <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
-                        Saved Draft
+                    {item.isPublished ? (
+                      <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+                        Published ({item.stockQty ?? 1})
                       </span>
-                    )}
-                    {item.draftStatus === 'sample' && (
-                      <span className="rounded-full bg-slate-800/80 px-2 py-0.5 text-[11px] font-medium text-white">
-                        Sample
+                    ) : (
+                      <span className="rounded-full bg-slate-800/85 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+                        Draft / Hidden
                       </span>
                     )}
                   </div>

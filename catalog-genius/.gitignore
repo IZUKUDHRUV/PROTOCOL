@@ -1,6 +1,8 @@
 node_modules/
 dist/
 *.tsbuildinfo
+server/*.db
+server/*.db-*
 .env
 .env.*
 *.local
