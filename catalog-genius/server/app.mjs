@@ -131,6 +131,65 @@ export function createRequestHandler(db) {
       }
 
       // ---- AUTHENTICATION ----
+      if (method === 'GET' && path === '/api/auth/status') {
+        const adminRow = db
+          .prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'")
+          .get();
+        return sendJson(res, 200, { hasAdmin: adminRow.count > 0 });
+      }
+
+      if (method === 'POST' && path === '/api/auth/setup-admin') {
+        const adminRow = db
+          .prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'")
+          .get();
+        if (adminRow.count > 0) {
+          return sendJson(res, 403, {
+            error: 'Initial admin setup is already complete.',
+          });
+        }
+
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+        const displayName = String(body.displayName || username).trim() || username;
+
+        if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+          return sendJson(res, 400, {
+            error: 'Username must be 3–30 characters (letters, numbers, _, ., -).',
+          });
+        }
+        if (password.length < 6) {
+          return sendJson(res, 400, {
+            error: 'Password must be at least 6 characters long.',
+          });
+        }
+
+        const existing = db
+          .prepare('SELECT id FROM users WHERE username = ?')
+          .get(username);
+        if (existing) {
+          return sendJson(res, 409, { error: 'That username is already taken.' });
+        }
+
+        const now = new Date().toISOString();
+        const result = db
+          .prepare(
+            'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
+          )
+          .run(username, hashPassword(password), displayName, 'admin', now);
+
+        const userId = Number(result.lastInsertRowid);
+        const token = createSessionForUser(userId);
+        const user = { id: userId, username, displayName, role: 'admin' };
+
+        return sendJson(
+          res,
+          201,
+          { user, token },
+          { 'Set-Cookie': createSessionCookie(token) }
+        );
+      }
+
       if (method === 'POST' && path === '/api/auth/register') {
         const body = await readJsonBody(req);
         const username = String(body.username || '').trim();
@@ -487,6 +546,79 @@ export function createRequestHandler(db) {
         db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, orderId);
         const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
         return sendJson(res, 200, { order: rowToOrder(updated) });
+      }
+
+      // ---- ADMIN USER MANAGEMENT ----
+      if (method === 'GET' && path === '/api/users') {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const rows = db
+          .prepare('SELECT id, username, display_name, role, created_at FROM users ORDER BY id ASC')
+          .all();
+        return sendJson(res, 200, {
+          users: rows.map((r) => ({
+            id: r.id,
+            username: r.username,
+            displayName: r.display_name,
+            role: r.role,
+            createdAt: r.created_at,
+          })),
+        });
+      }
+
+      if (method === 'PATCH' && path.startsWith('/api/users/') && path.endsWith('/role')) {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const targetId = Number(path.slice('/api/users/'.length, -'/role'.length));
+        if (!Number.isFinite(targetId)) {
+          return sendJson(res, 400, { error: 'Invalid user ID.' });
+        }
+        if (targetId === user.id) {
+          return sendJson(res, 400, { error: 'You cannot change your own admin role.' });
+        }
+        const body = await readJsonBody(req);
+        const role = String(body.role || '');
+        if (role !== 'admin' && role !== 'user') {
+          return sendJson(res, 400, { error: 'Role must be admin or user.' });
+        }
+        const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(targetId);
+        if (!existing) {
+          return sendJson(res, 404, { error: 'User not found.' });
+        }
+        db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, targetId);
+        const updated = db
+          .prepare('SELECT id, username, display_name, role, created_at FROM users WHERE id = ?')
+          .get(targetId);
+        return sendJson(res, 200, {
+          user: {
+            id: updated.id,
+            username: updated.username,
+            displayName: updated.display_name,
+            role: updated.role,
+            createdAt: updated.created_at,
+          },
+        });
+      }
+
+      if (method === 'DELETE' && path.startsWith('/api/users/')) {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const targetId = Number(path.slice('/api/users/'.length));
+        if (!Number.isFinite(targetId)) {
+          return sendJson(res, 400, { error: 'Invalid user ID.' });
+        }
+        if (targetId === user.id) {
+          return sendJson(res, 400, { error: 'You cannot delete your own active admin account.' });
+        }
+        const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(targetId);
+        if (!existing) {
+          return sendJson(res, 404, { error: 'User not found.' });
+        }
+        db.prepare('DELETE FROM users WHERE id = ?').run(targetId);
+        return sendJson(res, 200, { ok: true });
       }
 
       return sendJson(res, 404, { error: 'Endpoint not found.' });

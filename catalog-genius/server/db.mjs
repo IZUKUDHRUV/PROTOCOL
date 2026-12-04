@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { INITIAL_SEED_PRODUCTS } from './seedData.mjs';
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -61,8 +60,8 @@ export function createDatabase(dbPath) {
       attributes_json TEXT NOT NULL,
       suggested_price_range TEXT NOT NULL,
       authenticity_json TEXT NOT NULL,
-      draft_status TEXT NOT NULL DEFAULT 'published',
-      is_published INTEGER NOT NULL DEFAULT 1,
+      draft_status TEXT NOT NULL DEFAULT 'draft',
+      is_published INTEGER NOT NULL DEFAULT 0,
       is_edited INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     );
@@ -79,55 +78,6 @@ export function createDatabase(dbPath) {
       created_at TEXT NOT NULL
     );
   `);
-
-  // Seed default Admin and Shopper accounts if users table is empty
-  const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
-  if (userCount === 0) {
-    const insertUser = db.prepare(
-      'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
-    );
-    const now = new Date().toISOString();
-    insertUser.run('admin', hashPassword('admin123'), 'Catalog Admin', 'admin', now);
-    insertUser.run('shopper', hashPassword('shopper123'), 'Alex Rivera', 'user', now);
-  }
-
-  // Seed initial products if products table is empty
-  const productCount = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
-  if (productCount === 0) {
-    const insertProduct = db.prepare(`
-      INSERT INTO products (
-        id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
-        marketplace, tone, images_json, generated_title, generated_description,
-        generated_category, generated_tags_json, attributes_json, suggested_price_range,
-        authenticity_json, draft_status, is_published, is_edited, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    for (const p of INITIAL_SEED_PRODUCTS) {
-      insertProduct.run(
-        p.id,
-        p.productNameInput,
-        p.sellerNotes,
-        p.askingPrice,
-        p.priceCents ?? parsePriceToCents(p.askingPrice),
-        p.stockQty ?? 1,
-        p.marketplace,
-        p.tone,
-        JSON.stringify(p.images),
-        p.generatedTitle,
-        p.generatedDescription,
-        p.generatedCategory,
-        JSON.stringify(p.generatedTags),
-        JSON.stringify(p.attributes),
-        p.suggestedPriceRange,
-        JSON.stringify(p.authenticity),
-        p.draftStatus,
-        p.isPublished ? 1 : 0,
-        p.isEdited ? 1 : 0,
-        p.updatedAt
-      );
-    }
-  }
 
   return db;
 }

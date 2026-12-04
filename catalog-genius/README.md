@@ -4,16 +4,15 @@ AI-Powered Product Generation, Authenticity Screening, Role-Based Storefront & S
 
 ## Areas & Roles
 
-- **Authentication (`Sign In` & `Create New Account`)**:
-  - Username/password sign-in and new shopper account registration backed by SQLite (`server/catalog.db`), using salted `scrypt` password hashes and session tokens.
-  - Seeded database accounts for testing:
-    - **Admin**: `admin` / `admin123` (`role: 'admin'`)
-    - **Shopper**: `shopper` / `shopper123` (`role: 'user'`)
+- **Clean SQLite Database & First-Admin Setup**:
+  - Starts with an empty SQLite database (`server/catalog.db`) containing no pre-seeded demo users or products.
+  - On first launch, create the primary **Admin** account via **Admin Setup** (automatically locked once an Admin exists).
+  - Additional shoppers register via **Create New Account** (`role: 'user'`) and sign in with username and password using salted `scrypt` hashes and database-backed sessions.
 - **User / Shopper Area (`role: 'user'`)**:
-  - Read-only access to published products (unpublished drafts and high-risk holds are hidden).
+  - Read-only access to published products (hidden drafts are never exposed).
   - View product details, add items to cart, complete purchases (which persist orders and decrement stock in SQLite), and track **My Orders**.
 - **Admin Control Center (`role: 'admin'`)**:
-  - Full access to the **Listing Studio** (photo upload, product notes, marketplace & tone presets, AI listing generation, authenticity screening, inline editing, stock quantities, and **Publish / Save as Draft**), **Catalog**, **Customer Orders & Fulfillment**, **User View** preview, and **Trust Guide**.
+  - Full access to the **Listing Studio** (photo upload, product notes, marketplace & tone presets, AI listing generation, authenticity screening, inline editing, stock quantities, and **Save as Draft** / **Save & Publish**), **Catalog**, **Orders**, **User View** preview, and **Trust Guide**.
 
 ## Run Locally
 

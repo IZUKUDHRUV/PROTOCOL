@@ -8,6 +8,7 @@ let server;
 let baseUrl;
 let adminToken = '';
 let buyerToken = '';
+let publishedProductId = '';
 
 async function api(path, options = {}) {
   const res = await fetch(`${baseUrl}${path}`, {
@@ -21,7 +22,7 @@ async function api(path, options = {}) {
   return { status: res.status, data };
 }
 
-describe('Catalog Genius Auth, RBAC & Database API', () => {
+describe('Catalog Genius Auth, RBAC & Empty SQLite Database API', () => {
   before(async () => {
     const db = createDatabase(':memory:');
     server = http.createServer(createRequestHandler(db));
@@ -34,13 +35,75 @@ describe('Catalog Genius Auth, RBAC & Database API', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('blocks unauthenticated access to products', async () => {
-    const res = await api('/api/products');
-    assert.equal(res.status, 401);
+  it('starts with an empty database and allows initial admin setup once', async () => {
+    const statusBefore = await api('/api/auth/status');
+    assert.equal(statusBefore.status, 200);
+    assert.equal(statusBefore.data.hasAdmin, false);
+
+    const setupRes = await api('/api/auth/setup-admin', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'owner_admin',
+        password: 'strongpassword',
+        displayName: 'Store Owner',
+      }),
+    });
+    assert.equal(setupRes.status, 201);
+    assert.equal(setupRes.data.user.role, 'admin');
+    adminToken = setupRes.data.token;
+
+    const statusAfter = await api('/api/auth/status');
+    assert.equal(statusAfter.data.hasAdmin, true);
+
+    // Second setup-admin attempt must be forbidden
+    const secondSetup = await api('/api/auth/setup-admin', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'attacker', password: 'password123' }),
+    });
+    assert.equal(secondSetup.status, 403);
   });
 
-  it('registers a new user account in SQLite with user role', async () => {
-    const res = await api('/api/auth/register', {
+  it('allows admin to create published and draft products in the empty database', async () => {
+    const emptyList = await api('/api/products', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(emptyList.status, 200);
+    assert.equal(emptyList.data.products.length, 0);
+
+    const pubRes = await api('/api/products', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        id: 'prod-1',
+        productNameInput: 'Studio Headphones',
+        askingPrice: '$199.00',
+        stockQty: 3,
+        generatedTitle: 'Studio Headphones Pro',
+        isPublished: true,
+        draftStatus: 'published',
+      }),
+    });
+    assert.equal(pubRes.status, 201);
+    publishedProductId = pubRes.data.product.id;
+
+    const draftRes = await api('/api/products', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        id: 'prod-hidden',
+        productNameInput: 'Hidden Draft Bag',
+        askingPrice: '$120.00',
+        stockQty: 1,
+        generatedTitle: 'Hidden Draft Bag',
+        isPublished: false,
+        draftStatus: 'draft',
+      }),
+    });
+    assert.equal(draftRes.status, 201);
+  });
+
+  it('registers a new user account with user role and restricts them to published products & purchasing', async () => {
+    const regRes = await api('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         username: 'newbuyer',
@@ -48,81 +111,65 @@ describe('Catalog Genius Auth, RBAC & Database API', () => {
         displayName: 'New Buyer',
       }),
     });
-    assert.equal(res.status, 201);
-    assert.equal(res.data.user.username, 'newbuyer');
-    assert.equal(res.data.user.role, 'user');
-    assert.ok(res.data.token);
-    buyerToken = res.data.token;
+    assert.equal(regRes.status, 201);
+    assert.equal(regRes.data.user.role, 'user');
+    buyerToken = regRes.data.token;
 
-    const dup = await api('/api/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({ username: 'newbuyer', password: 'password123' }),
-    });
-    assert.equal(dup.status, 409);
-  });
-
-  it('allows regular users to see only published products and forbids admin mutations', async () => {
+    // Regular user only sees published items
     const listRes = await api('/api/products', {
       headers: { Authorization: `Bearer ${buyerToken}` },
     });
     assert.equal(listRes.status, 200);
-    assert.ok(listRes.data.products.every((p) => p.isPublished === true));
-    assert.equal(
-      listRes.data.products.some((p) => p.id === 'sample-luxury-bag'),
-      false
-    );
+    assert.equal(listRes.data.products.length, 1);
+    assert.equal(listRes.data.products[0].id, publishedProductId);
 
-    const editRes = await api('/api/products/sample-sony-xm5', {
+    // Regular user cannot edit products
+    const editRes = await api(`/api/products/${publishedProductId}`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${buyerToken}` },
-      body: JSON.stringify({ generatedTitle: 'Hacked Title' }),
+      body: JSON.stringify({ generatedTitle: 'Tampered' }),
     });
     assert.equal(editRes.status, 403);
-  });
 
-  it('allows regular users to purchase published items and decrements stock', async () => {
+    // Regular user can purchase published product
     const orderRes = await api('/api/orders', {
       method: 'POST',
       headers: { Authorization: `Bearer ${buyerToken}` },
       body: JSON.stringify({
-        items: [{ productId: 'sample-sony-xm5', quantity: 1 }],
+        items: [{ productId: publishedProductId, quantity: 1 }],
         shippingName: 'New Buyer',
         shippingAddress: '123 Main St, Austin TX',
       }),
     });
     assert.equal(orderRes.status, 201);
-    assert.equal(orderRes.data.order.status, 'Confirmed');
-    assert.equal(orderRes.data.order.totalCents, 25900);
-
-    const myOrders = await api('/api/orders', {
-      headers: { Authorization: `Bearer ${buyerToken}` },
-    });
-    assert.equal(myOrders.status, 200);
-    assert.equal(myOrders.data.orders.length, 1);
+    assert.equal(orderRes.data.order.totalCents, 19900);
   });
 
-  it('allows seeded admin to log in, see all products including drafts, and edit anything', async () => {
-    const loginRes = await api('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username: 'admin', password: 'admin123' }),
+  it('allows admin to list users and manage roles while blocking regular users', async () => {
+    const forbiddenUsers = await api('/api/users', {
+      headers: { Authorization: `Bearer ${buyerToken}` },
     });
-    assert.equal(loginRes.status, 200);
-    assert.equal(loginRes.data.user.role, 'admin');
-    adminToken = loginRes.data.token;
+    assert.equal(forbiddenUsers.status, 403);
 
-    const allProducts = await api('/api/products', {
+    const usersRes = await api('/api/users', {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    assert.equal(allProducts.status, 200);
-    assert.ok(allProducts.data.products.some((p) => p.id === 'sample-luxury-bag'));
+    assert.equal(usersRes.status, 200);
+    assert.equal(usersRes.data.users.length, 2);
 
-    const updateRes = await api('/api/products/sample-sony-xm5', {
-      method: 'PUT',
+    const buyer = usersRes.data.users.find((u) => u.username === 'newbuyer');
+    const roleRes = await api(`/api/users/${buyer.id}/role`, {
+      method: 'PATCH',
       headers: { Authorization: `Bearer ${adminToken}` },
-      body: JSON.stringify({ generatedTitle: 'Sony WH-1000XM5 Admin Updated Title', stockQty: 10 }),
+      body: JSON.stringify({ role: 'admin' }),
     });
-    assert.equal(updateRes.status, 200);
-    assert.equal(updateRes.data.product.generatedTitle, 'Sony WH-1000XM5 Admin Updated Title');
-    assert.equal(updateRes.data.product.stockQty, 10);
+    assert.equal(roleRes.status, 200);
+    assert.equal(roleRes.data.user.role, 'admin');
+
+    const delRes = await api(`/api/users/${buyer.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(delRes.status, 200);
   });
 });

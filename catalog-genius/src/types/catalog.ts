@@ -7,6 +7,10 @@ export interface AuthUser {
   role: UserRole;
 }
 
+export interface AdminUserRecord extends AuthUser {
+  createdAt: string;
+}
+
 export type MarketplaceStyleId = 'shopify' | 'ebay' | 'amazon' | 'etsy' | 'poshmark';
 
 export type ListingTone = 'balanced' | 'storytelling' | 'concise' | 'technical';

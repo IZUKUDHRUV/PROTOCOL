@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Eye,
@@ -18,7 +18,8 @@ interface AuthScreenProps {
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [hasAdmin, setHasAdmin] = useState<boolean>(true);
+  const [mode, setMode] = useState<'login' | 'register' | 'setup-admin'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -27,18 +28,39 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    api
+      .authStatus()
+      .then((res) => {
+        setHasAdmin(res.hasAdmin);
+        if (!res.hasAdmin) {
+          setMode('setup-admin');
+        }
+      })
+      .catch(() => {
+        // Fallback to login mode if status check fails
+      });
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (mode === 'register' && password !== confirmPassword) {
+    if ((mode === 'register' || mode === 'setup-admin') && password !== confirmPassword) {
       setError('Passwords do not match.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      if (mode === 'login') {
+      if (mode === 'setup-admin') {
+        const res = await api.setupAdmin(
+          username.trim(),
+          password,
+          displayName.trim() || username.trim()
+        );
+        onAuthenticated(res.user);
+      } else if (mode === 'login') {
         const res = await api.login(username.trim(), password);
         onAuthenticated(res.user);
       } else {
@@ -54,13 +76,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const fillDemo = (demoUser: string, demoPass: string) => {
-    setMode('login');
-    setError(null);
-    setUsername(demoUser);
-    setPassword(demoPass);
   };
 
   return (
@@ -84,7 +99,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                 Separate spaces for catalog admins and everyday shoppers.
               </h2>
               <p className="text-xs leading-relaxed text-slate-300">
-                Sign in with an existing account or create a new shopper account backed by our
+                Sign in with your account or register a new shopper login stored securely in the
                 SQLite database.
               </p>
             </div>
@@ -114,29 +129,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             </div>
           </div>
 
-          {/* Seeded Quick-Test Credentials */}
-          <div className="mt-6 border-t border-slate-800 pt-4">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Seeded Database Accounts
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => fillDemo('shopper', 'shopper123')}
-                className="rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-2 text-left text-[11px] hover:border-indigo-400 hover:bg-slate-800 transition"
-              >
-                <p className="font-bold text-white">Fill User</p>
-                <p className="font-mono text-slate-300">shopper / shopper123</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('admin', 'admin123')}
-                className="rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-2 text-left text-[11px] hover:border-emerald-400 hover:bg-slate-800 transition"
-              >
-                <p className="font-bold text-white">Fill Admin</p>
-                <p className="font-mono text-slate-300">admin / admin123</p>
-              </button>
-            </div>
+          <div className="mt-6 border-t border-slate-800 pt-4 text-[11px] text-slate-400">
+            {hasAdmin
+              ? 'Database active • Create a shopper account or sign in with your credentials.'
+              : 'Fresh database detected • Create the initial Admin account to get started.'}
           </div>
         </div>
 
@@ -144,6 +140,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
         <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-7 sm:p-9 shadow-card flex flex-col justify-center">
           {/* Mode Switcher */}
           <div className="mb-6 flex rounded-xl bg-slate-100 p-1">
+            {!hasAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('setup-admin');
+                  setError(null);
+                }}
+                className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+                  mode === 'setup-admin'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Admin Setup
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -176,10 +188,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
           <div className="mb-5">
             <h2 className="text-xl font-extrabold text-slate-900">
-              {mode === 'login' ? 'Welcome back' : 'Create your shopper account'}
+              {mode === 'setup-admin'
+                ? 'Set up your Admin account'
+                : mode === 'login'
+                ? 'Welcome back'
+                : 'Create your shopper account'}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              {mode === 'login'
+              {mode === 'setup-admin'
+                ? 'No admin exists in the database yet. Create the primary Admin account to manage products.'
+                : mode === 'login'
                 ? 'Enter your username and password to continue.'
                 : 'New accounts are saved to the database with Shopper permissions.'}
             </p>
@@ -196,7 +214,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'register' && (
+            {(mode === 'register' || mode === 'setup-admin') && (
               <div>
                 <label
                   htmlFor="auth-display-name"
@@ -209,7 +227,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="e.g., Jordan Taylor"
+                  placeholder={mode === 'setup-admin' ? 'e.g., Catalog Admin' : 'e.g., Jordan Taylor'}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                 />
               </div>
@@ -231,7 +249,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder={mode === 'login' ? 'username (e.g. shopper or admin)' : 'choose a username (min 3 chars)'}
+                  placeholder={
+                    mode === 'login'
+                      ? 'Enter your username'
+                      : 'Choose a username (min 3 characters)'
+                  }
                   className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                 />
               </div>
@@ -253,13 +275,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'register' ? 'At least 6 characters' : 'Enter your password'}
+                  placeholder={mode === 'login' ? 'Enter your password' : 'At least 6 characters'}
                   className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? 'Hide secret' : 'Show secret'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -267,7 +289,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               </div>
             </div>
 
-            {mode === 'register' && (
+            {(mode === 'register' || mode === 'setup-admin') && (
               <div>
                 <label
                   htmlFor="auth-confirm-password"
@@ -299,7 +321,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               disabled={isSubmitting}
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
-              {mode === 'register' ? (
+              {mode === 'setup-admin' ? (
+                <>
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  {isSubmitting ? 'Creating Admin…' : 'Create Admin Account'}
+                </>
+              ) : mode === 'register' ? (
                 <>
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                   {isSubmitting ? 'Creating Account…' : 'Create Account & Enter Storefront'}

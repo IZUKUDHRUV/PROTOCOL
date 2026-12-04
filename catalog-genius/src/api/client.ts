@@ -1,4 +1,4 @@
-import { AuthUser, Order, OrderStatus, ProductListing } from '../types/catalog';
+import { AdminUserRecord, AuthUser, Order, OrderStatus, ProductListing } from '../types/catalog';
 
 const TOKEN_STORAGE_KEY = 'catalog_genius_token';
 
@@ -46,6 +46,23 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  async authStatus(): Promise<{ hasAdmin: boolean }> {
+    return request<{ hasAdmin: boolean }>('/api/auth/status');
+  },
+
+  async setupAdmin(
+    username: string,
+    password: string,
+    displayName: string
+  ): Promise<{ user: AuthUser; token: string }> {
+    const res = await request<{ user: AuthUser; token: string }>('/api/auth/setup-admin', {
+      method: 'POST',
+      body: JSON.stringify({ username, password, displayName }),
+    });
+    setStoredToken(res.token);
+    return res;
+  },
+
   async login(username: string, password: string): Promise<{ user: AuthUser; token: string }> {
     const res = await request<{ user: AuthUser; token: string }>('/api/auth/login', {
       method: 'POST',
@@ -129,6 +146,23 @@ export const api = {
       body: JSON.stringify({ status }),
     });
     return res.order;
+  },
+
+  async listUsers(): Promise<AdminUserRecord[]> {
+    const res = await request<{ users: AdminUserRecord[] }>('/api/users');
+    return res.users;
+  },
+
+  async updateUserRole(userId: number, role: 'admin' | 'user'): Promise<AdminUserRecord> {
+    const res = await request<{ user: AdminUserRecord }>(`/api/users/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+    return res.user;
+  },
+
+  async deleteUser(userId: number): Promise<void> {
+    await request(`/api/users/${userId}`, { method: 'DELETE' });
   },
 };
 

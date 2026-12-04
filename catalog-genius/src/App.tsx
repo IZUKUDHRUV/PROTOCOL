@@ -5,6 +5,7 @@ import {
   Eye,
   FolderKanban,
   Globe,
+  LayoutDashboard,
   Layers,
   LogOut,
   Package,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { api } from './api/client';
 import { AdminOrdersView } from './components/AdminOrdersView';
+import { AdminPanelView } from './components/AdminPanelView';
 import { AuthenticityPanel } from './components/AuthenticityPanel';
 import { AuthScreen } from './components/AuthScreen';
 import { DraftsLibraryView } from './components/DraftsLibraryView';
@@ -31,6 +33,7 @@ import { UserStorefrontView } from './components/UserStorefrontView';
 import { MARKETPLACE_PRESETS } from './data/sampleProducts';
 import { generateListingFromInput } from './engine/aiCatalogEngine';
 import {
+  AdminUserRecord,
   AuthUser,
   ListingTone,
   MarketplaceStyleId,
@@ -40,14 +43,15 @@ import {
   ProductListing,
 } from './types/catalog';
 
-type AdminTab = 'studio' | 'drafts' | 'orders' | 'storefront' | 'guide';
+type AdminTab = 'panel' | 'studio' | 'drafts' | 'orders' | 'storefront' | 'guide';
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [adminTab, setAdminTab] = useState<AdminTab>('studio');
+  const [adminTab, setAdminTab] = useState<AdminTab>('panel');
   const [listings, setListings] = useState<ProductListing[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [activeId, setActiveId] = useState<string>('');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -66,12 +70,17 @@ export function App() {
     }, 3000);
   }, []);
 
-  const loadWorkspaceData = useCallback(async () => {
+  const loadWorkspaceData = useCallback(async (role?: string) => {
     setDataLoading(true);
     try {
-      const [productsRes, ordersRes] = await Promise.all([api.listProducts(), api.listOrders()]);
+      const [productsRes, ordersRes, usersRes] = await Promise.all([
+        api.listProducts(),
+        api.listOrders(),
+        role === 'admin' ? api.listUsers() : Promise.resolve([]),
+      ]);
       setListings(productsRes);
       setOrders(ordersRes);
+      setAdminUsers(usersRes);
       if (productsRes.length > 0) {
         setActiveId((prev) =>
           productsRes.some((p) => p.id === prev) ? prev : productsRes[0].id
@@ -106,17 +115,18 @@ export function App() {
 
   useEffect(() => {
     if (user) {
-      loadWorkspaceData();
+      loadWorkspaceData(user.role);
     } else {
       setListings([]);
       setOrders([]);
+      setAdminUsers([]);
     }
   }, [user, loadWorkspaceData]);
 
   const handleLogout = async () => {
     await api.logout();
     setUser(null);
-    setAdminTab('studio');
+    setAdminTab('panel');
   };
 
   if (authLoading) {
@@ -132,7 +142,7 @@ export function App() {
       <AuthScreen
         onAuthenticated={(authedUser) => {
           setUser(authedUser);
-          setAdminTab('studio');
+          setAdminTab('panel');
         }}
       />
     );
@@ -189,7 +199,7 @@ export function App() {
               orders={orders}
               onOrderPlaced={(newOrder) => {
                 setOrders((prev) => [newOrder, ...prev]);
-                loadWorkspaceData();
+                loadWorkspaceData(user.role);
               }}
               onToast={showToast}
             />
@@ -444,6 +454,40 @@ export function App() {
     }
   };
 
+  const handleQuickUpdateProduct = async (
+    id: string,
+    patch: Partial<ProductListing>,
+    message: string
+  ) => {
+    try {
+      const updated = await api.updateProduct(id, patch);
+      setListings((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      showToast(message);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update product.');
+    }
+  };
+
+  const handleUpdateUserRole = async (userId: number, role: 'admin' | 'user') => {
+    try {
+      const updated = await api.updateUserRole(userId, role);
+      setAdminUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      showToast(`Updated @${updated.username} role to ${updated.role}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update user role.');
+    }
+  };
+
+  const handleDeleteUser = async (userId: number) => {
+    try {
+      await api.deleteUser(userId);
+      setAdminUsers((prev) => prev.filter((u) => u.id !== userId));
+      showToast('User account deleted from database.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete user.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Admin Header */}
@@ -470,6 +514,19 @@ export function App() {
           </div>
 
           <nav aria-label="Admin navigation" className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setAdminTab('panel')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                adminTab === 'panel'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+              Admin Panel
+            </button>
+
             <button
               type="button"
               onClick={() => setAdminTab('studio')}
@@ -567,10 +624,26 @@ export function App() {
           </div>
         ) : (
           <>
-            {adminTab === 'drafts' && activeListing && (
+            {adminTab === 'panel' && (
+              <AdminPanelView
+                currentUser={user}
+                products={listings}
+                orders={orders}
+                users={adminUsers}
+                onCreateProduct={handleCreateNewProduct}
+                onOpenInStudio={handleSelectProduct}
+                onQuickUpdateProduct={handleQuickUpdateProduct}
+                onDeleteProduct={handleDeleteListing}
+                onUpdateOrderStatus={handleUpdateOrderStatus}
+                onUpdateUserRole={handleUpdateUserRole}
+                onDeleteUser={handleDeleteUser}
+              />
+            )}
+
+            {adminTab === 'drafts' && (
               <DraftsLibraryView
                 listings={listings}
-                activeListingId={activeListing.id}
+                activeListingId={activeListing?.id || ''}
                 onOpenInStudio={handleSelectProduct}
                 onCreateNew={handleCreateNewProduct}
                 onDeleteListing={handleDeleteListing}
@@ -589,13 +662,36 @@ export function App() {
                 isAdminPreview
                 onOrderPlaced={(newOrder) => {
                   setOrders((prev) => [newOrder, ...prev]);
-                  loadWorkspaceData();
+                  loadWorkspaceData(user.role);
                 }}
                 onToast={showToast}
               />
             )}
 
             {adminTab === 'guide' && <GuidelinesView />}
+
+            {adminTab === 'studio' && !activeListing && (
+              <div className="mx-auto max-w-xl rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                  <Sparkles className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  Your catalog database is empty
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Create your first product listing to upload photos, generate AI copy, run
+                  authenticity screening, and publish items to the Shopper Storefront.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleCreateNewProduct}
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Create First Product
+                </button>
+              </div>
+            )}
 
             {adminTab === 'studio' && activeListing && (
               <div className="space-y-5">
