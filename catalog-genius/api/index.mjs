@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runImageGenerationAgent } from '../server/imageAgent.mjs';
+import { classifyImageOrigin } from '../server/imageClassifier.mjs';
 import { INITIAL_SAMPLE_PRODUCTS } from '../server/sampleCatalog.mjs';
+import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 
 const COOKIE_NAME = 'cg_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -617,6 +619,51 @@ export default async function handler(req, res) {
           ? 'AI Gateway is not authenticated yet. Enable Vercel OIDC or set AI_GATEWAY_API_KEY in Vercel Environment Variables to generate live images.'
           : rawMsg;
         return sendJson(res, statusCode, { error: friendly });
+      }
+    }
+
+    // ---- ADMIN IMAGE ORIGIN CLASSIFIER ----
+    if (method === 'POST' && pathName === '/api/admin/classify-image') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const body = await readJsonBody(req);
+      const result = await classifyImageOrigin({
+        dataUrl: body.dataUrl,
+        fileName: body.fileName,
+        oidcHeaderToken: req.headers['x-vercel-oidc-token'],
+      });
+      return sendJson(res, 200, result);
+    }
+
+    // ---- ADMIN SHOPIFY EXPORT ----
+    if (method === 'POST' && pathName === '/api/admin/export-shopify') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const body = await readJsonBody(req);
+      const productIds = Array.isArray(body.productIds) ? body.productIds : [];
+      const selectedProducts =
+        productIds.length > 0
+          ? state.products.filter((p) => productIds.includes(p.id))
+          : state.products;
+
+      try {
+        const out = await exportProductsToShopify({
+          storeDomain: body.storeDomain,
+          accessToken: body.accessToken,
+          products: selectedProducts,
+          publishStatus: body.publishStatus,
+        });
+        return sendJson(res, 200, out);
+      } catch (expErr) {
+        const statusCode =
+          expErr && typeof expErr === 'object' && 'statusCode' in expErr
+            ? Number(expErr.statusCode)
+            : 502;
+        return sendJson(res, statusCode, {
+          error: expErr instanceof Error ? expErr.message : 'Shopify export failed.',
+        });
       }
     }
 

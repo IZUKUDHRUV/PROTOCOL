@@ -181,4 +181,93 @@ describe('Catalog Genius Auth, RBAC & SQLite Database API', () => {
     });
     assert.equal(emptyPrompt.status, 400);
   });
+
+  it('classifies AI vs original images for admins and blocks shoppers', async () => {
+    const regShopper = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'shopper_classify',
+        password: 'password123',
+        displayName: 'Shopper Classify',
+      }),
+    });
+    assert.equal(regShopper.status, 201);
+
+    const forbidden = await api('/api/admin/classify-image', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${regShopper.data.token}` },
+      body: JSON.stringify({
+        dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+        fileName: 'midjourney-lamp.png',
+      }),
+    });
+    assert.equal(forbidden.status, 403);
+
+    const aiRes = await api('/api/admin/classify-image', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+        fileName: 'midjourney-lamp.png',
+      }),
+    });
+    assert.equal(aiRes.status, 200);
+    assert.equal(aiRes.data.originType, 'ai-generated');
+
+    const origRes = await api('/api/admin/classify-image', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+        fileName: 'desk-photo.jpg',
+      }),
+    });
+    assert.equal(origRes.status, 200);
+    assert.equal(origRes.data.originType, 'original');
+  });
+
+  it('restricts Shopify export endpoint to admins and validates credentials', async () => {
+    const regShopper = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'shopper_export',
+        password: 'password123',
+        displayName: 'Shopper Export',
+      }),
+    });
+    assert.equal(regShopper.status, 201);
+
+    const forbidden = await api('/api/admin/export-shopify', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${regShopper.data.token}` },
+      body: JSON.stringify({
+        storeDomain: 'demo-shop.myshopify.com',
+        accessToken: 'shpat_demo',
+        productIds: [publishedProductId],
+      }),
+    });
+    assert.equal(forbidden.status, 403);
+
+    const badDomain = await api('/api/admin/export-shopify', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        storeDomain: 'not-shopify.example.com',
+        accessToken: 'shpat_demo',
+        productIds: [publishedProductId],
+      }),
+    });
+    assert.equal(badDomain.status, 400);
+
+    const missingToken = await api('/api/admin/export-shopify', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        storeDomain: 'demo-shop.myshopify.com',
+        accessToken: '',
+        productIds: [publishedProductId],
+      }),
+    });
+    assert.equal(missingToken.status, 400);
+  });
 });

@@ -29,6 +29,7 @@ import {
   ProductListing,
 } from '../types/catalog';
 import { AdminImageAgentPanel } from './AdminImageAgentPanel';
+import { ShopifyExportModal } from './ShopifyExportModal';
 import { AdminListingBuilder } from './AdminListingBuilder';
 import { UserStorefrontView } from './UserStorefrontView';
 
@@ -96,6 +97,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 }) => {
   const [productQuery, setProductQuery] = useState('');
   const [userQuery, setUserQuery] = useState('');
+  const [isExportOpen, setIsExportOpen] = useState(false);
 
   const activeListing = products.find((p) => p.id === activeProductId) || products[0];
 
@@ -164,14 +166,23 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={onCreateProduct}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          New Product
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsExportOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+          >
+            Export to Shopify
+          </button>
+          <button
+            type="button"
+            onClick={onCreateProduct}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            New Product
+          </button>
+        </div>
       </div>
 
       {/* OVERVIEW / ADMIN PANEL */}
@@ -630,6 +641,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           onToast={onToast}
         />
       )}
+
+      <ShopifyExportModal
+        isOpen={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        products={products}
+        onToast={onToast}
+      />
     </div>
   );
 };

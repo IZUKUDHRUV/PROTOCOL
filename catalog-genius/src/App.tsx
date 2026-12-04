@@ -5,6 +5,7 @@ import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
 import { UserStorefrontView } from './components/UserStorefrontView';
 import { generateListingFromInput } from './engine/aiCatalogEngine';
+import { applyAiWatermarkToDataUrl, heuristicClassifyImageOrigin } from './utils/imageWatermark';
 import {
   AdminUserRecord,
   AuthUser,
@@ -264,16 +265,67 @@ export function App() {
           new Promise<ProductImage>((resolve) => {
             const reader = new FileReader();
             reader.onload = () => {
-              resolve({
-                id: `upload-${Date.now()}-${idx}`,
-                name: file.name,
-                url: typeof reader.result === 'string' ? reader.result : '',
-                angleLabel:
-                  activeListing.images.length === 0 && idx === 0
-                    ? 'Primary Photo'
-                    : `Angle ${activeListing.images.length + idx + 1}`,
-                isPrimary: activeListing.images.length === 0 && idx === 0,
-              });
+              const rawUrl = typeof reader.result === 'string' ? reader.result : '';
+              const probe = new Image();
+              probe.onload = async () => {
+                const heuristic = heuristicClassifyImageOrigin(
+                  file.name,
+                  probe.width,
+                  probe.height
+                );
+                let classification = {
+                  originType: heuristic.originType,
+                  confidence: heuristic.confidence,
+                  reason: heuristic.reason,
+                };
+                try {
+                  const apiRes = await api.classifyImageOrigin({
+                    dataUrl: rawUrl,
+                    fileName: file.name,
+                  });
+                  classification = {
+                    originType: apiRes.originType,
+                    confidence: apiRes.confidence,
+                    reason: apiRes.reason,
+                  };
+                } catch {
+                  // Keep heuristic classification if API check fails
+                }
+
+                let finalUrl = rawUrl;
+                let watermarked = false;
+                if (classification.originType === 'ai-generated') {
+                  finalUrl = await applyAiWatermarkToDataUrl(rawUrl).catch(() => rawUrl);
+                  watermarked = true;
+                }
+
+                resolve({
+                  id: `upload-${Date.now()}-${idx}`,
+                  name: file.name,
+                  url: finalUrl,
+                  angleLabel:
+                    activeListing.images.length === 0 && idx === 0
+                      ? 'Primary Photo'
+                      : `Angle ${activeListing.images.length + idx + 1}`,
+                  isPrimary: activeListing.images.length === 0 && idx === 0,
+                  dimensions: `${probe.width} × ${probe.height}`,
+                  originType: classification.originType,
+                  originConfidence: classification.confidence,
+                  originReason: classification.reason,
+                  isWatermarked: watermarked,
+                });
+              };
+              probe.onerror = () => {
+                resolve({
+                  id: `upload-${Date.now()}-${idx}`,
+                  name: file.name,
+                  url: rawUrl,
+                  angleLabel: 'Uploaded Photo',
+                  isPrimary: activeListing.images.length === 0 && idx === 0,
+                  originType: 'original',
+                });
+              };
+              probe.src = rawUrl;
             };
             reader.readAsDataURL(file);
           })
@@ -285,7 +337,12 @@ export function App() {
         isEdited: true,
         updatedAt: 'Just now',
       }));
-      showToast(`Added ${imgs.length} photo${imgs.length > 1 ? 's' : ''}.`);
+      const aiCount = imgs.filter((i) => i.originType === 'ai-generated').length;
+      showToast(
+        aiCount > 0
+          ? `Added ${imgs.length} photo(s) — ${aiCount} classified as AI-generated and watermarked.`
+          : `Added ${imgs.length} original photo${imgs.length > 1 ? 's' : ''}.`
+      );
     });
   };
 

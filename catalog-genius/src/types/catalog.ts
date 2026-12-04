@@ -44,6 +44,8 @@ export interface ProductAttribute {
   source: 'ai' | 'user';
 }
 
+export type ImageOriginType = 'original' | 'ai-generated';
+
 export interface ProductImage {
   id: string;
   name: string;
@@ -52,6 +54,10 @@ export interface ProductImage {
   isPrimary: boolean;
   dimensions?: string;
   fileSizeLabel?: string;
+  originType?: ImageOriginType;
+  originConfidence?: string;
+  originReason?: string;
+  isWatermarked?: boolean;
 }
 
 export interface ProductListing {

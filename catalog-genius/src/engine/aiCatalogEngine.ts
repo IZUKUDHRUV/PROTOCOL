@@ -285,6 +285,26 @@ function runAuthenticityScreening(
     });
   }
 
+  const hasAiGeneratedImage = images.some((img) => img.originType === 'ai-generated');
+  const hasOriginalImage = images.some((img) => img.originType !== 'ai-generated');
+
+  if (hasAiGeneratedImage) {
+    signals.push({
+      id: `sig-${Date.now()}-ai`,
+      category: 'Image Authenticity & Disclosure',
+      label: hasOriginalImage
+        ? 'Listing includes AI-generated visual(s) alongside original photo(s)'
+        : 'All product photos are classified as AI-generated',
+      severity: 'watch',
+      detail:
+        'AI-generated product images are watermarked to warn buyers. Include unedited in-hand photos of tags, serial numbers, and condition before publishing.',
+      recommendation: hasOriginalImage
+        ? 'Ensure the primary storefront photo clearly reflects actual item condition.'
+        : 'Upload at least one real camera photo of the physical item in hand.',
+      photoIndex: images.findIndex((img) => img.originType === 'ai-generated'),
+    });
+  }
+
   if (hasStockFilename) {
     signals.push({
       id: `sig-${Date.now()}-2`,

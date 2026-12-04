@@ -241,6 +241,11 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                           No photo
                         </div>
                       )}
+                      {cover?.originType === 'ai-generated' && (
+                        <span className="absolute left-3 top-3 rounded border border-[#F3D3A3] bg-[#FEF7EC]/95 px-2 py-0.5 text-[10px] font-bold text-[#92400E] shadow-sm">
+                          AI-Generated Visual
+                        </span>
+                      )}
                       <span
                         className={`absolute right-3 top-3 rounded border px-2 py-0.5 text-[11px] font-medium ${
                           stock > 0
@@ -392,11 +397,18 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               <div className="md:col-span-5 space-y-3">
                 <div className="relative overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]">
                   {selectedProduct.images[detailPhotoIdx] ? (
-                    <img
-                      src={selectedProduct.images[detailPhotoIdx].url}
-                      alt={selectedProduct.images[detailPhotoIdx].angleLabel}
-                      className="h-72 w-full object-contain p-2"
-                    />
+                    <>
+                      <img
+                        src={selectedProduct.images[detailPhotoIdx].url}
+                        alt={selectedProduct.images[detailPhotoIdx].angleLabel}
+                        className="h-72 w-full object-contain p-2"
+                      />
+                      {selectedProduct.images[detailPhotoIdx].originType === 'ai-generated' && (
+                        <div className="border-t border-[#F3D3A3] bg-[#FEF7EC] px-3 py-1.5 text-[11px] font-bold text-[#92400E] text-center">
+                          WARNING: AI-GENERATED IMAGE • NOT AN UNEDITED ORIGINAL PHOTO
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <div className="flex h-72 items-center justify-center text-xs text-[#A8A29E]">
                       No photo

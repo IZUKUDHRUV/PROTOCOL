@@ -13,12 +13,14 @@ import {
   Plus,
   RefreshCw,
   Save,
+  ScanSearch,
   Star,
   Tag,
   Trash2,
   UploadCloud,
   X,
 } from 'lucide-react';
+import { api } from '../api/client';
 import { MARKETPLACE_PRESETS } from '../data/sampleProducts';
 import {
   ListingTone,
@@ -27,6 +29,7 @@ import {
   ProductImage,
   ProductListing,
 } from '../types/catalog';
+import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
 import { SeverityPill, StatusBadge } from './StatusBadge';
 
 interface AdminListingBuilderProps {
@@ -57,8 +60,61 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [previewIdx, setPreviewIdx] = useState(0);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isClassifyingImg, setIsClassifyingImg] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [newTag, setNewTag] = useState('');
+
+  const handleClassifyActiveImage = async () => {
+    if (!activeImage || isClassifyingImg) return;
+    setIsClassifyingImg(true);
+    try {
+      const res = await api.classifyImageOrigin({
+        dataUrl: activeImage.url,
+        fileName: activeImage.name,
+      });
+      let nextUrl = activeImage.url;
+      let nextWatermarked = Boolean(activeImage.isWatermarked);
+      if (res.originType === 'ai-generated' && !nextWatermarked) {
+        nextUrl = await applyAiWatermarkToDataUrl(activeImage.url).catch(() => activeImage.url);
+        nextWatermarked = true;
+      }
+      const nextImages = listing.images.map((img) =>
+        img.id === activeImage.id
+          ? {
+              ...img,
+              url: nextUrl,
+              originType: res.originType,
+              originConfidence: res.confidence,
+              originReason: res.reason,
+              isWatermarked: nextWatermarked,
+            }
+          : img
+      );
+      onChangeField('images', nextImages);
+    } finally {
+      setIsClassifyingImg(false);
+    }
+  };
+
+  const handleMarkAsAiAndWatermark = async () => {
+    if (!activeImage) return;
+    const nextUrl = activeImage.isWatermarked
+      ? activeImage.url
+      : await applyAiWatermarkToDataUrl(activeImage.url).catch(() => activeImage.url);
+    const nextImages = listing.images.map((img) =>
+      img.id === activeImage.id
+        ? {
+            ...img,
+            url: nextUrl,
+            originType: 'ai-generated' as const,
+            originConfidence: 'Manual / Watermarked',
+            originReason: 'Marked as AI-generated and watermarked by Admin.',
+            isWatermarked: true,
+          }
+        : img
+    );
+    onChangeField('images', nextImages);
+  };
 
   const activeImage = listing.images[activeImgIdx] || listing.images[0];
   const preset =
@@ -190,14 +246,51 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
 
           {activeImage ? (
             <div className="overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]">
-              <img
-                src={activeImage.url}
-                alt={activeImage.angleLabel}
-                className="h-52 w-full object-contain p-2"
-              />
-              <div className="flex items-center justify-between border-t border-[#E5E2DC] bg-white px-3 py-2 text-xs">
-                <span className="truncate font-medium text-[#1C1917]">{activeImage.name}</span>
-                <div className="flex items-center gap-1.5">
+              <div className="relative">
+                <img
+                  src={activeImage.url}
+                  alt={activeImage.angleLabel}
+                  className="h-52 w-full object-contain p-2"
+                />
+                <span
+                  className={`absolute left-2.5 top-2.5 rounded border px-2 py-0.5 text-[10px] font-bold ${
+                    activeImage.originType === 'ai-generated'
+                      ? 'border-[#F3D3A3] bg-[#FEF7EC] text-[#92400E]'
+                      : 'border-[#C2DDD0] bg-[#EFF6F2] text-[#1B4332]'
+                  }`}
+                >
+                  {activeImage.originType === 'ai-generated'
+                    ? activeImage.isWatermarked
+                      ? 'AI-Generated • Watermarked'
+                      : 'AI-Generated'
+                    : 'Original Photo'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E2DC] bg-white px-3 py-2 text-xs">
+                <span className="truncate font-medium text-[#1C1917] max-w-[160px]">
+                  {activeImage.name}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isClassifyingImg}
+                    onClick={handleClassifyActiveImage}
+                    className="inline-flex items-center gap-1 rounded border border-[#D6D3CD] px-2 py-0.5 text-[11px] font-medium hover:bg-[#F7F6F2] disabled:opacity-60"
+                    title="Classify whether this photo is AI-generated or original"
+                  >
+                    <ScanSearch className="h-3 w-3 text-[#1B4332]" />
+                    {isClassifyingImg ? 'Scanning…' : 'Check AI'}
+                  </button>
+                  {activeImage.originType !== 'ai-generated' && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAsAiAndWatermark}
+                      className="rounded border border-[#F3D3A3] bg-[#FEF7EC] px-2 py-0.5 text-[11px] font-medium text-[#92400E] hover:bg-[#FDE6C4]"
+                      title="Burn AI-generated watermark onto this photo"
+                    >
+                      Watermark AI
+                    </button>
+                  )}
                   {!activeImage.isPrimary ? (
                     <button
                       type="button"
@@ -221,6 +314,12 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                   </button>
                 </div>
               </div>
+              {activeImage.originReason && (
+                <div className="border-t border-[#F0EDE8] bg-[#FAF9F6] px-3 py-1.5 text-[11px] text-[#57534E]">
+                  <strong>Origin Check ({activeImage.originConfidence || 'Checked'}):</strong>{' '}
+                  {activeImage.originReason}
+                </div>
+              )}
             </div>
           ) : (
             <button

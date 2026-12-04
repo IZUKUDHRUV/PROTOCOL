@@ -166,6 +166,41 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+
+  async classifyImageOrigin(payload: {
+    dataUrl: string;
+    fileName?: string;
+  }): Promise<{
+    originType: 'original' | 'ai-generated';
+    confidence: string;
+    reason: string;
+    method: string;
+  }> {
+    return request('/api/admin/classify-image', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async exportToShopify(payload: {
+    storeDomain: string;
+    accessToken: string;
+    productIds: string[];
+    publishStatus: 'active' | 'draft';
+  }): Promise<{
+    exported: Array<{
+      productId: string;
+      shopifyProductId: number | string;
+      title: string;
+      adminUrl: string;
+    }>;
+    errors: Array<{ productId: string; title: string; error: string }>;
+  }> {
+    return request('/api/admin/export-shopify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };
 
 export function formatCents(cents: number): string {
