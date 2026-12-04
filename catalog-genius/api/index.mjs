@@ -42,7 +42,8 @@ async function loadState() {
     if (res.ok) {
       const payload = await res.json();
       if (payload && typeof payload.result === 'string' && payload.result) {
-        return JSON.parse(payload.result);
+        const parsed = JSON.parse(payload.result);
+        return typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
       }
     }
     return emptyState();
@@ -65,14 +66,17 @@ async function loadState() {
 async function saveState(state) {
   const kv = getKvConfig();
   if (kv) {
-    await fetch(`${kv.url}/set/${encodeURIComponent(STORE_KEY)}`, {
+    const res = await fetch(kv.url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${kv.token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(JSON.stringify(state)),
+      body: JSON.stringify(['SET', STORE_KEY, JSON.stringify(state)]),
     });
+    if (!res.ok) {
+      throw new Error(`KV persistence failed (${res.status})`);
+    }
     return;
   }
 
