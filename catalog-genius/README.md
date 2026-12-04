@@ -31,3 +31,9 @@ npm run dev
 npm test
 npm run build
 ```
+
+## Deploying to Vercel
+
+- Set the Vercel **Root Directory** to `catalog-genius`.
+- [vercel.json](./vercel.json) routes `/api/(.*)` to the serverless handler at [api/index.mjs](./api/index.mjs).
+- For permanent cloud persistence across serverless cold starts, connect **Upstash Redis / Vercel KV** in Vercel Storage (sets `KV_REST_API_URL` & `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`). Without those env vars, Vercel falls back to `/tmp` storage.

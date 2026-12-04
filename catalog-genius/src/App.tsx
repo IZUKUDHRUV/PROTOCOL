@@ -47,6 +47,7 @@ type AdminTab = 'panel' | 'studio' | 'drafts' | 'orders' | 'storefront' | 'guide
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [storageMode, setStorageMode] = useState<string | undefined>(undefined);
   const [authLoading, setAuthLoading] = useState(true);
   const [adminTab, setAdminTab] = useState<AdminTab>('panel');
   const [listings, setListings] = useState<ProductListing[]>([]);
@@ -100,6 +101,7 @@ export function App() {
       .then((res) => {
         if (!active) return;
         setUser(res.user);
+        setStorageMode(res.storageMode);
       })
       .catch(() => {
         if (!active) return;
@@ -618,6 +620,14 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {storageMode === 'ephemeral-tmp' && (
+          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            <strong>Vercel Temporary Storage Mode:</strong> Data is currently stored in serverless{' '}
+            <code>/tmp</code> (resets on cold starts). Connect{' '}
+            <strong>Upstash Redis / Vercel KV</strong> in your Vercel project Storage tab for
+            permanent cloud persistence.
+          </div>
+        )}
         {dataLoading ? (
           <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-500">
             Loading catalog database…

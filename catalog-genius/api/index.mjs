@@ -1,0 +1,622 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const COOKIE_NAME = 'cg_session';
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const STORE_KEY = 'catalog_genius_state_v1';
+const TMP_FILE = path.join('/tmp', 'catalog-genius-state.json');
+
+const TOKEN_SECRET =
+  process.env.AUTH_SECRET ||
+  process.env.VERCEL_PROJECT_ID ||
+  'catalog-genius-dev-hmac-secret-change-me';
+
+let memoryState = null;
+
+function emptyState() {
+  return {
+    nextUserId: 1,
+    users: [],
+    products: [],
+    orders: [],
+  };
+}
+
+function getKvConfig() {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (url && token) {
+    return { url: url.replace(/\/$/, ''), token };
+  }
+  return null;
+}
+
+async function loadState() {
+  const kv = getKvConfig();
+  if (kv) {
+    const res = await fetch(`${kv.url}/get/${encodeURIComponent(STORE_KEY)}`, {
+      headers: { Authorization: `Bearer ${kv.token}` },
+    });
+    if (res.ok) {
+      const payload = await res.json();
+      if (payload && typeof payload.result === 'string' && payload.result) {
+        return JSON.parse(payload.result);
+      }
+    }
+    return emptyState();
+  }
+
+  if (memoryState) return memoryState;
+  try {
+    if (fs.existsSync(TMP_FILE)) {
+      const raw = fs.readFileSync(TMP_FILE, 'utf8');
+      memoryState = JSON.parse(raw);
+      return memoryState;
+    }
+  } catch {
+    // Ignore read errors
+  }
+  memoryState = emptyState();
+  return memoryState;
+}
+
+async function saveState(state) {
+  const kv = getKvConfig();
+  if (kv) {
+    await fetch(`${kv.url}/set/${encodeURIComponent(STORE_KEY)}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${kv.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(JSON.stringify(state)),
+    });
+    return;
+  }
+
+  memoryState = state;
+  try {
+    fs.writeFileSync(TMP_FILE, JSON.stringify(state), 'utf8');
+  } catch {
+    // Ignore /tmp write failures in restricted environments
+  }
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  const [salt, keyHex] = String(storedHash || '').split(':');
+  if (!salt || !keyHex) return false;
+  const expected = Buffer.from(keyHex, 'hex');
+  const actual = crypto.scryptSync(password, salt, 64);
+  if (expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+function parsePriceToCents(priceStr) {
+  const num = Number(String(priceStr || '').replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.round(num * 100);
+}
+
+function signToken(user) {
+  const payload = {
+    uid: user.id,
+    username: user.username,
+    role: user.role,
+    exp: Date.now() + SESSION_TTL_MS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', TOKEN_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [encoded, sig] = token.split('.');
+  if (!encoded || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', TOKEN_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!payload || typeof payload.uid !== 'number' || payload.exp <= Date.now()) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(cookieHeader) {
+  const cookies = {};
+  if (!cookieHeader) return cookies;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = decodeURIComponent(part.slice(idx + 1).trim());
+    cookies[key] = val;
+  }
+  return cookies;
+}
+
+function getSessionToken(req) {
+  const auth = req.headers.authorization;
+  if (auth && auth.startsWith('Bearer ')) {
+    return auth.slice(7).trim();
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  return cookies[COOKIE_NAME] || null;
+}
+
+function createSessionCookie(token, clear = false) {
+  if (clear) {
+    return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+  }
+  const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+  return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+}
+
+function sendJson(res, status, data, extraHeaders = {}) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...extraHeaders,
+  });
+  res.end(body);
+}
+
+async function readJsonBody(req) {
+  if (req.body && typeof req.body === 'object') return req.body;
+  if (typeof req.body === 'string') {
+    return JSON.parse(req.body || '{}');
+  }
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function resolveApiPath(req) {
+  const url = new URL(req.url || '/', 'http://127.0.0.1');
+  const routeParam = url.searchParams.get('route');
+  if (routeParam !== null) {
+    const cleaned = routeParam.replace(/^\/+/, '');
+    return `/api/${cleaned}`;
+  }
+  return url.pathname;
+}
+
+function sanitizeUser(u) {
+  return {
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName,
+    role: u.role,
+  };
+}
+
+export default async function handler(req, res) {
+  const method = (req.method || 'GET').toUpperCase();
+  const pathName = resolveApiPath(req);
+  const storageMode = getKvConfig() ? 'vercel-kv' : 'ephemeral-tmp';
+
+  try {
+    const state = await loadState();
+
+    const getAuthUser = () => {
+      const token = getSessionToken(req);
+      const claims = verifyToken(token);
+      if (!claims) return null;
+      const found = state.users.find((u) => u.id === claims.uid);
+      return found ? sanitizeUser(found) : null;
+    };
+
+    if (method === 'GET' && pathName === '/api/health') {
+      return sendJson(res, 200, { ok: true, storageMode });
+    }
+
+    // ---- AUTH ----
+    if (method === 'GET' && pathName === '/api/auth/session') {
+      const user = getAuthUser();
+      const hasAdmin = state.users.some((u) => u.role === 'admin');
+      return sendJson(res, 200, { user, hasAdmin, storageMode });
+    }
+
+    if (method === 'GET' && pathName === '/api/auth/status') {
+      const hasAdmin = state.users.some((u) => u.role === 'admin');
+      return sendJson(res, 200, { hasAdmin, storageMode });
+    }
+
+    if (method === 'POST' && pathName === '/api/auth/setup-admin') {
+      if (state.users.some((u) => u.role === 'admin')) {
+        return sendJson(res, 403, { error: 'Initial admin setup is already complete.' });
+      }
+      const body = await readJsonBody(req);
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
+      const displayName = String(body.displayName || username).trim() || username;
+
+      if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+        return sendJson(res, 400, {
+          error: 'Username must be 3–30 characters (letters, numbers, _, ., -).',
+        });
+      }
+      if (password.length < 6) {
+        return sendJson(res, 400, { error: 'Password must be at least 6 characters long.' });
+      }
+      if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+        return sendJson(res, 409, { error: 'That username is already taken.' });
+      }
+
+      const newUser = {
+        id: state.nextUserId++,
+        username,
+        passwordHash: hashPassword(password),
+        displayName,
+        role: 'admin',
+        createdAt: new Date().toISOString(),
+      };
+      state.users.push(newUser);
+      await saveState(state);
+
+      const user = sanitizeUser(newUser);
+      const token = signToken(user);
+      return sendJson(res, 201, { user, token }, { 'Set-Cookie': createSessionCookie(token) });
+    }
+
+    if (method === 'POST' && pathName === '/api/auth/register') {
+      const body = await readJsonBody(req);
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
+      const displayName = String(body.displayName || username).trim() || username;
+
+      if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+        return sendJson(res, 400, {
+          error: 'Username must be 3–30 characters (letters, numbers, _, ., -).',
+        });
+      }
+      if (password.length < 6) {
+        return sendJson(res, 400, { error: 'Password must be at least 6 characters long.' });
+      }
+      if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+        return sendJson(res, 409, { error: 'That username is already taken.' });
+      }
+
+      const newUser = {
+        id: state.nextUserId++,
+        username,
+        passwordHash: hashPassword(password),
+        displayName,
+        role: 'user',
+        createdAt: new Date().toISOString(),
+      };
+      state.users.push(newUser);
+      await saveState(state);
+
+      const user = sanitizeUser(newUser);
+      const token = signToken(user);
+      return sendJson(res, 201, { user, token }, { 'Set-Cookie': createSessionCookie(token) });
+    }
+
+    if (method === 'POST' && pathName === '/api/auth/login') {
+      const body = await readJsonBody(req);
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
+
+      if (!username || !password) {
+        return sendJson(res, 400, { error: 'Username and password are required.' });
+      }
+
+      const found = state.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      if (!found || !verifyPassword(password, found.passwordHash)) {
+        return sendJson(res, 401, { error: 'Invalid username or password.' });
+      }
+
+      const user = sanitizeUser(found);
+      const token = signToken(user);
+      return sendJson(res, 200, { user, token }, { 'Set-Cookie': createSessionCookie(token) });
+    }
+
+    if (method === 'POST' && pathName === '/api/auth/logout') {
+      return sendJson(res, 200, { ok: true }, { 'Set-Cookie': createSessionCookie('', true) });
+    }
+
+    if (method === 'GET' && pathName === '/api/auth/me') {
+      const user = getAuthUser();
+      if (!user) return sendJson(res, 401, { error: 'Not authenticated.' });
+      return sendJson(res, 200, { user });
+    }
+
+    // ---- PROTECTED ROUTES ----
+    const user = getAuthUser();
+    if (!user) {
+      return sendJson(res, 401, { error: 'Authentication required.' });
+    }
+
+    // ---- PRODUCTS ----
+    if (method === 'GET' && pathName === '/api/products') {
+      const products =
+        user.role === 'admin'
+          ? [...state.products].reverse()
+          : [...state.products].reverse().filter((p) => Boolean(p.isPublished));
+      return sendJson(res, 200, { products });
+    }
+
+    if (method === 'POST' && pathName === '/api/products') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const p = await readJsonBody(req);
+      const product = {
+        id: String(p.id || `product-${Date.now()}`),
+        productNameInput: String(p.productNameInput || 'New Product'),
+        sellerNotes: String(p.sellerNotes || ''),
+        askingPrice: String(p.askingPrice || '$0.00'),
+        priceCents:
+          typeof p.priceCents === 'number' && p.priceCents >= 0
+            ? Math.round(p.priceCents)
+            : parsePriceToCents(p.askingPrice),
+        stockQty: typeof p.stockQty === 'number' && p.stockQty >= 0 ? Math.floor(p.stockQty) : 1,
+        marketplace: String(p.marketplace || 'shopify'),
+        tone: String(p.tone || 'balanced'),
+        images: Array.isArray(p.images) ? p.images : [],
+        generatedTitle: String(p.generatedTitle || 'New Product Listing'),
+        generatedDescription: String(p.generatedDescription || ''),
+        generatedCategory: String(p.generatedCategory || 'Featured Catalog'),
+        generatedTags: Array.isArray(p.generatedTags) ? p.generatedTags : [],
+        attributes: Array.isArray(p.attributes) ? p.attributes : [],
+        suggestedPriceRange: String(p.suggestedPriceRange || '$45 – $95'),
+        authenticity: p.authenticity || {},
+        draftStatus: String(p.draftStatus || 'draft'),
+        isPublished: Boolean(p.isPublished),
+        isEdited: Boolean(p.isEdited),
+        updatedAt: String(p.updatedAt || 'Just now'),
+      };
+      state.products.push(product);
+      await saveState(state);
+      return sendJson(res, 201, { product });
+    }
+
+    if (pathName.startsWith('/api/products/')) {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const productId = decodeURIComponent(pathName.slice('/api/products/'.length));
+      const idx = state.products.findIndex((p) => p.id === productId);
+      if (idx === -1) {
+        return sendJson(res, 404, { error: 'Product not found.' });
+      }
+
+      if (method === 'PUT') {
+        const patch = await readJsonBody(req);
+        const existing = state.products[idx];
+        const askingPrice =
+          patch.askingPrice !== undefined ? String(patch.askingPrice) : existing.askingPrice;
+        const priceCents =
+          typeof patch.priceCents === 'number' && patch.priceCents >= 0
+            ? Math.round(patch.priceCents)
+            : patch.askingPrice !== undefined
+            ? parsePriceToCents(askingPrice)
+            : existing.priceCents;
+        const updated = {
+          ...existing,
+          ...patch,
+          id: existing.id,
+          askingPrice,
+          priceCents,
+          stockQty:
+            typeof patch.stockQty === 'number' && patch.stockQty >= 0
+              ? Math.floor(patch.stockQty)
+              : existing.stockQty,
+          updatedAt: patch.updatedAt !== undefined ? String(patch.updatedAt) : 'Just now',
+        };
+        state.products[idx] = updated;
+        await saveState(state);
+        return sendJson(res, 200, { product: updated });
+      }
+
+      if (method === 'DELETE') {
+        state.products.splice(idx, 1);
+        await saveState(state);
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+
+    // ---- ORDERS ----
+    if (method === 'GET' && pathName === '/api/orders') {
+      const orders =
+        user.role === 'admin'
+          ? [...state.orders].reverse()
+          : [...state.orders].reverse().filter((o) => o.userId === user.id);
+      return sendJson(res, 200, { orders });
+    }
+
+    if (method === 'POST' && pathName === '/api/orders') {
+      const body = await readJsonBody(req);
+      const requestedItems = Array.isArray(body.items) ? body.items : [];
+      const shippingName = String(body.shippingName || user.displayName || '').trim();
+      const shippingAddress = String(body.shippingAddress || '').trim();
+
+      if (requestedItems.length === 0) {
+        return sendJson(res, 400, { error: 'Cart is empty.' });
+      }
+      if (!shippingName || !shippingAddress) {
+        return sendJson(res, 400, { error: 'Shipping name and address are required.' });
+      }
+
+      let totalCents = 0;
+      const resolvedItems = [];
+      const stockUpdates = [];
+
+      for (const entry of requestedItems) {
+        const productId = String(entry.productId || '');
+        const qty = Math.floor(Number(entry.quantity || 0));
+        if (!productId || !Number.isFinite(qty) || qty < 1) {
+          return sendJson(res, 400, { error: 'Invalid order items.' });
+        }
+        const product = state.products.find((p) => p.id === productId);
+        if (!product || !product.isPublished) {
+          return sendJson(res, 400, {
+            error: 'One or more items are no longer available for purchase.',
+          });
+        }
+        if ((product.stockQty ?? 0) < qty) {
+          return sendJson(res, 409, {
+            error: `Insufficient stock for ${product.generatedTitle}.`,
+          });
+        }
+        const unitPriceCents =
+          product.priceCents > 0 ? product.priceCents : parsePriceToCents(product.askingPrice);
+        const lineTotalCents = unitPriceCents * qty;
+        totalCents += lineTotalCents;
+        stockUpdates.push({ product, qty });
+
+        const cover = product.images?.find((i) => i.isPrimary) || product.images?.[0];
+        resolvedItems.push({
+          productId,
+          title: product.generatedTitle,
+          quantity: qty,
+          unitPriceCents,
+          lineTotalCents,
+          imageUrl: cover?.url || '',
+        });
+      }
+
+      for (const { product, qty } of stockUpdates) {
+        product.stockQty -= qty;
+      }
+
+      const order = {
+        id: `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+        userId: user.id,
+        username: user.username,
+        items: resolvedItems,
+        totalCents,
+        shippingName,
+        shippingAddress,
+        status: 'Confirmed',
+        createdAt: new Date().toISOString(),
+      };
+      state.orders.push(order);
+      await saveState(state);
+      return sendJson(res, 201, { order });
+    }
+
+    if (method === 'PATCH' && pathName.startsWith('/api/orders/')) {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const orderId = decodeURIComponent(pathName.slice('/api/orders/'.length));
+      const body = await readJsonBody(req);
+      const status = String(body.status || '');
+      if (!['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(status)) {
+        return sendJson(res, 400, { error: 'Invalid order status.' });
+      }
+      const order = state.orders.find((o) => o.id === orderId);
+      if (!order) {
+        return sendJson(res, 404, { error: 'Order not found.' });
+      }
+      order.status = status;
+      await saveState(state);
+      return sendJson(res, 200, { order });
+    }
+
+    // ---- ADMIN USER MANAGEMENT ----
+    if (method === 'GET' && pathName === '/api/users') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      return sendJson(res, 200, {
+        users: state.users.map((u) => ({
+          ...sanitizeUser(u),
+          createdAt: u.createdAt,
+        })),
+      });
+    }
+
+    if (method === 'PATCH' && pathName.startsWith('/api/users/') && pathName.endsWith('/role')) {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const targetId = Number(pathName.slice('/api/users/'.length, -'/role'.length));
+      if (!Number.isFinite(targetId)) {
+        return sendJson(res, 400, { error: 'Invalid user ID.' });
+      }
+      if (targetId === user.id) {
+        return sendJson(res, 400, { error: 'You cannot change your own admin role.' });
+      }
+      const body = await readJsonBody(req);
+      const role = String(body.role || '');
+      if (role !== 'admin' && role !== 'user') {
+        return sendJson(res, 400, { error: 'Role must be admin or user.' });
+      }
+      const target = state.users.find((u) => u.id === targetId);
+      if (!target) {
+        return sendJson(res, 404, { error: 'User not found.' });
+      }
+      target.role = role;
+      await saveState(state);
+      return sendJson(res, 200, {
+        user: { ...sanitizeUser(target), createdAt: target.createdAt },
+      });
+    }
+
+    if (method === 'DELETE' && pathName.startsWith('/api/users/')) {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const targetId = Number(pathName.slice('/api/users/'.length));
+      if (!Number.isFinite(targetId)) {
+        return sendJson(res, 400, { error: 'Invalid user ID.' });
+      }
+      if (targetId === user.id) {
+        return sendJson(res, 400, { error: 'You cannot delete your own active admin account.' });
+      }
+      const idx = state.users.findIndex((u) => u.id === targetId);
+      if (idx === -1) {
+        return sendJson(res, 404, { error: 'User not found.' });
+      }
+      state.users.splice(idx, 1);
+      await saveState(state);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    return sendJson(res, 404, { error: 'Endpoint not found.' });
+  } catch (err) {
+    if (err instanceof Error && err.message === 'INVALID_JSON') {
+      return sendJson(res, 400, { error: 'Malformed JSON body.' });
+    }
+    console.error('Vercel API error:', err);
+    return sendJson(res, 500, { error: 'Internal server error.' });
+  }
+}

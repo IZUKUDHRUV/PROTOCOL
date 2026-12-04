@@ -49,12 +49,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  async session(): Promise<{ user: AuthUser | null; hasAdmin: boolean }> {
-    return request<{ user: AuthUser | null; hasAdmin: boolean }>('/api/auth/session');
+  async session(): Promise<{ user: AuthUser | null; hasAdmin: boolean; storageMode?: string }> {
+    return request<{ user: AuthUser | null; hasAdmin: boolean; storageMode?: string }>(
+      '/api/auth/session'
+    );
   },
 
-  async authStatus(): Promise<{ hasAdmin: boolean }> {
-    return request<{ hasAdmin: boolean }>('/api/auth/status');
+  async authStatus(): Promise<{ hasAdmin: boolean; storageMode?: string }> {
+    return request<{ hasAdmin: boolean; storageMode?: string }>('/api/auth/status');
   },
 
   async setupAdmin(
