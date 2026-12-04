@@ -94,5 +94,12 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
     });
     assert.equal(orderRes.status, 201);
     assert.equal(orderRes.data.order.totalCents, 15000);
+
+    // Also verify realistic sample products are pre-populated for buyers
+    const listRes = await api('/api/index?route=products', {
+      headers: { Authorization: `Bearer ${buyerToken}` },
+    });
+    assert.equal(listRes.status, 200);
+    assert.ok(listRes.data.products.some((p) => p.id === 'sample-sony-xm5'));
   });
 });

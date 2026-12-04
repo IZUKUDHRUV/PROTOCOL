@@ -1,6 +1,10 @@
 import React, { useRef, useState } from 'react';
 import {
   Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
   Eye,
   FileText,
   Globe,
@@ -51,12 +55,21 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLDivElement>(null);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [previewIdx, setPreviewIdx] = useState(0);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [newTag, setNewTag] = useState('');
 
   const activeImage = listing.images[activeImgIdx] || listing.images[0];
   const preset =
     MARKETPLACE_PRESETS.find((m) => m.id === listing.marketplace) ?? MARKETPLACE_PRESETS[0];
   const titleOver = listing.generatedTitle.length > preset.titleMaxLength;
+
+  const handleCopy = (label: string, text: string) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedField(label);
+    window.setTimeout(() => setCopiedField(null), 1500);
+  };
 
   const handleAddTag = () => {
     const cleaned = newTag.trim().toLowerCase();
@@ -103,7 +116,19 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2] disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
-            Re-draft Copy
+            Regenerate
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPreviewIdx(0);
+              setIsPreviewOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            Preview
           </button>
 
           <button
@@ -113,7 +138,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
           >
             <Save className="h-3.5 w-3.5" />
-            Save Draft
+            Save as Draft
           </button>
 
           <button
@@ -131,7 +156,10 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
       {/* 2-Column Builder */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left: Photos + Source Inputs */}
-        <div ref={photoRef} className="lg:col-span-5 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-5">
+        <div
+          ref={photoRef}
+          className="lg:col-span-5 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-5"
+        >
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-bold text-[#1C1917]">Product Photos</h2>
@@ -308,7 +336,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             </div>
             <div>
               <label htmlFor="builder-tone" className="mb-1 block text-xs font-semibold text-[#44403C]">
-                Copy Tone
+                Listing Style / Tone
               </label>
               <select
                 id="builder-tone"
@@ -333,7 +361,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] py-2.5 text-xs font-semibold text-white hover:bg-[#292524] disabled:opacity-60"
           >
             <FileText className="h-4 w-4" />
-            {isGenerating ? 'Drafting & Screening…' : 'Generate Listing & Screen Signals'}
+            {isGenerating ? 'Drafting & Screening…' : 'Generate Listing & Screen Authenticity'}
           </button>
         </div>
 
@@ -342,7 +370,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
           <section className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
             <div className="flex items-center justify-between border-b border-[#F0EDE8] pb-3">
               <div>
-                <h2 className="text-sm font-bold text-[#1C1917]">Listing Details</h2>
+                <h2 className="text-sm font-bold text-[#1C1917]">Generated Listing Fields</h2>
                 <p className="text-xs text-[#78716C]">
                   Format: {preset.name} • Suggested range: {listing.suggestedPriceRange}
                 </p>
@@ -353,9 +381,19 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             </div>
 
             <div>
-              <label htmlFor="edit-title" className="mb-1 block text-xs font-semibold text-[#44403C]">
-                Title
-              </label>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="edit-title" className="text-xs font-semibold text-[#44403C]">
+                  Title
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleCopy('title', listing.generatedTitle)}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#57534E] hover:text-[#1B4332]"
+                >
+                  {copiedField === 'title' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  {copiedField === 'title' ? 'Copied' : 'Copy'}
+                </button>
+              </div>
               <input
                 id="edit-title"
                 type="text"
@@ -381,9 +419,19 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             </div>
 
             <div>
-              <label htmlFor="edit-desc" className="mb-1 block text-xs font-semibold text-[#44403C]">
-                Description
-              </label>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="edit-desc" className="text-xs font-semibold text-[#44403C]">
+                  Description
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleCopy('desc', listing.generatedDescription)}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#57534E] hover:text-[#1B4332]"
+                >
+                  {copiedField === 'desc' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  {copiedField === 'desc' ? 'Copied' : 'Copy'}
+                </button>
+              </div>
               <textarea
                 id="edit-desc"
                 rows={5}
@@ -446,7 +494,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#44403C]">Attributes</span>
+                <span className="text-xs font-semibold text-[#44403C]">Suggested Product Attributes</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -457,7 +505,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                   }
                   className="inline-flex items-center gap-1 rounded border border-[#D6D3CD] px-2 py-1 text-xs font-semibold hover:bg-[#F7F6F2]"
                 >
-                  <Plus className="h-3 w-3" /> Add
+                  <Plus className="h-3 w-3" /> Add Attribute
                 </button>
               </div>
               <div className="space-y-2">
@@ -500,7 +548,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
           <section className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EDE8] pb-3">
               <div>
-                <h2 className="text-sm font-bold text-[#1C1917]">Authenticity Screening</h2>
+                <h2 className="text-sm font-bold text-[#1C1917]">Authenticity Assessment</h2>
                 <p className="text-xs text-[#78716C]">{listing.authenticity.confidenceNote}</p>
               </div>
               <StatusBadge status={listing.authenticity.status} />
@@ -522,17 +570,24 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                   </div>
                   <p className="font-semibold text-[#1C1917]">{sig.label}</p>
                   <p className="text-[#57534E]">{sig.detail}</p>
-                  {sig.photoIndex !== undefined && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveImgIdx(sig.photoIndex!);
-                        photoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      }}
-                      className="inline-flex items-center gap-1 pt-1 text-[11px] font-semibold text-[#1B4332] hover:underline"
-                    >
-                      <Eye className="h-3 w-3" /> Inspect Photo {sig.photoIndex + 1}
-                    </button>
+                  {(sig.recommendation || sig.photoIndex !== undefined) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#E5E2DC]">
+                      <span className="text-[11px] text-[#44403C]">
+                        {sig.recommendation ? `Next step: ${sig.recommendation}` : ''}
+                      </span>
+                      {sig.photoIndex !== undefined && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveImgIdx(sig.photoIndex!);
+                            photoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1B4332] hover:underline shrink-0"
+                        >
+                          <Eye className="h-3 w-3" /> Inspect Photo {sig.photoIndex + 1}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </li>
               ))}
@@ -542,12 +597,122 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
               <Info className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
                 <strong>Not a guarantee of authenticity:</strong> Automated screening highlights
-                possible inconsistencies and does not replace physical inspection.
+                potential inconsistencies from photos and notes and does not guarantee authenticity.
               </span>
             </div>
           </section>
         </div>
       </div>
+
+      {/* Preview Listing Modal */}
+      {isPreviewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-elevated">
+            <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-[#1C1917]">Listing Preview</span>
+                <span className="rounded border border-[#D6D3CD] bg-white px-2 py-0.5 text-[11px] font-medium text-[#57534E]">
+                  {preset.name}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPreviewOpen(false)}
+                aria-label="Close preview"
+                className="rounded p-1 text-[#57534E] hover:bg-[#E5E2DC]/60"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-6 grid grid-cols-1 gap-6 md:grid-cols-12">
+              <div className="md:col-span-5 space-y-2">
+                <div className="relative overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]">
+                  {listing.images[previewIdx] ? (
+                    <img
+                      src={listing.images[previewIdx].url}
+                      alt={listing.images[previewIdx].angleLabel}
+                      className="h-64 w-full object-contain p-2"
+                    />
+                  ) : (
+                    <div className="flex h-64 items-center justify-center text-xs text-[#A8A29E]">
+                      No photo
+                    </div>
+                  )}
+                  {listing.images.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewIdx(
+                            (p) => (p - 1 + listing.images.length) % listing.images.length
+                          )
+                        }
+                        className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full border border-[#E5E2DC] bg-white p-1 shadow-sm"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewIdx((p) => (p + 1) % listing.images.length)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-[#E5E2DC] bg-white p-1 shadow-sm"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="md:col-span-7 space-y-3">
+                <p className="text-xs text-[#78716C]">{listing.generatedCategory}</p>
+                <h3 className="text-lg font-bold text-[#1C1917]">{listing.generatedTitle}</h3>
+                <p className="font-mono text-xl font-bold text-[#1C1917]">
+                  {listing.askingPrice || listing.suggestedPriceRange}
+                </p>
+                <div className="whitespace-pre-line rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 text-xs leading-relaxed text-[#44403C]">
+                  {listing.generatedDescription}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {listing.attributes.map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex justify-between rounded border border-[#E5E2DC] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="text-[#78716C]">{a.key}</span>
+                      <span className="font-semibold text-[#1C1917]">{a.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#E5E2DC] bg-[#FAF9F6] px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setIsPreviewOpen(false)}
+                className="rounded-lg border border-[#D6D3CD] bg-white px-4 py-1.5 text-xs font-semibold"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onSave(false);
+                  setIsPreviewOpen(false);
+                }}
+                className="rounded-lg bg-[#1B4332] px-4 py-1.5 text-xs font-semibold text-white"
+              >
+                Save as Draft
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

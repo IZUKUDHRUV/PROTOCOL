@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { INITIAL_SAMPLE_PRODUCTS } from '../server/sampleCatalog.mjs';
 
 const COOKIE_NAME = 'cg_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -18,7 +19,7 @@ function emptyState() {
   return {
     nextUserId: 1,
     users: [],
-    products: [],
+    products: JSON.parse(JSON.stringify(INITIAL_SAMPLE_PRODUCTS)),
     orders: [],
   };
 }

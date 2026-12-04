@@ -110,11 +110,23 @@ export function App() {
   }
 
   if (!user) {
+    const initialPortal =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+        ? 'admin'
+        : 'user';
     return (
       <AuthScreen
+        initialPortal={initialPortal}
         onAuthenticated={(authedUser) => {
           setUser(authedUser);
           setAdminTab('overview');
+          if (typeof window !== 'undefined') {
+            window.history.replaceState(
+              null,
+              '',
+              authedUser.role === 'admin' ? '/admin' : '/'
+            );
+          }
         }}
       />
     );

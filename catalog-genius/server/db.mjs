@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { INITIAL_SAMPLE_PRODUCTS } from './sampleCatalog.mjs';
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -22,7 +23,7 @@ export function parsePriceToCents(priceStr) {
   return Math.round(num * 100);
 }
 
-export function createDatabase(dbPath) {
+export function createDatabase(dbPath, { seedProducts = true } = {}) {
   const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA foreign_keys = ON;');
 
@@ -78,6 +79,45 @@ export function createDatabase(dbPath) {
       created_at TEXT NOT NULL
     );
   `);
+
+  if (seedProducts) {
+    const productCount = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
+    if (productCount === 0) {
+      const insertProduct = db.prepare(`
+        INSERT INTO products (
+          id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
+          marketplace, tone, images_json, generated_title, generated_description,
+          generated_category, generated_tags_json, attributes_json, suggested_price_range,
+          authenticity_json, draft_status, is_published, is_edited, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+
+      for (const p of INITIAL_SAMPLE_PRODUCTS) {
+        insertProduct.run(
+          p.id,
+          p.productNameInput,
+          p.sellerNotes,
+          p.askingPrice,
+          p.priceCents ?? parsePriceToCents(p.askingPrice),
+          p.stockQty ?? 1,
+          p.marketplace,
+          p.tone,
+          JSON.stringify(p.images),
+          p.generatedTitle,
+          p.generatedDescription,
+          p.generatedCategory,
+          JSON.stringify(p.generatedTags),
+          JSON.stringify(p.attributes),
+          p.suggestedPriceRange,
+          JSON.stringify(p.authenticity),
+          p.draftStatus,
+          p.isPublished ? 1 : 0,
+          p.isEdited ? 1 : 0,
+          p.updatedAt
+        );
+      }
+    }
+  }
 
   return db;
 }

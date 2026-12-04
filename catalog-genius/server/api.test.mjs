@@ -24,7 +24,7 @@ async function api(path, options = {}) {
 
 describe('Catalog Genius Auth, RBAC & SQLite Database API', () => {
   before(async () => {
-    const db = createDatabase(':memory:');
+    const db = createDatabase(':memory:', { seedProducts: false });
     db.prepare(
       'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
     ).run('owner_admin', hashPassword('strongpassword'), 'Store Owner', 'admin', new Date().toISOString());
