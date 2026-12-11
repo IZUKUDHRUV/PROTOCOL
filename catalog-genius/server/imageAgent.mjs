@@ -1,5 +1,10 @@
 import { GoogleGenAI } from '@google/genai';
-import { getGeminiImageModel, normalizeGeminiError } from './studioGemini.mjs';
+import {
+  createStudioGeminiService,
+  getActiveImageProvider,
+  getGeminiImageModel,
+  normalizeGeminiError,
+} from './studioGemini.mjs';
 
 const SYSTEM_PROMPT = `You are Catalog Genius's Product Photography & Image Generation Agent for online sellers.
 Your job is to generate realistic, high-craft e-commerce product photographs based on the admin's detailed description.
@@ -31,6 +36,36 @@ export async function runImageGenerationAgent({
   const cleanPrompt = String(prompt || '').trim();
   if (!cleanPrompt) {
     throw Object.assign(new Error('Please enter a detailed product prompt.'), { statusCode: 400 });
+  }
+
+  if (getActiveImageProvider() === 'qwen') {
+    const refBuffers = (Array.isArray(referenceImages) ? referenceImages : [])
+      .map((img) => {
+        const parsed = img && typeof img.dataUrl === 'string' ? parseDataUrl(img.dataUrl) : null;
+        if (!parsed) return null;
+        return {
+          mimeType: parsed.mimeType,
+          buffer: Buffer.from(parsed.data, 'base64'),
+          isPrimary: Boolean(img.isPrimary),
+        };
+      })
+      .filter(Boolean);
+
+    const service = createStudioGeminiService();
+    const out = await service.generateStudioImage({
+      prompt: cleanPrompt,
+      referenceBuffers: refBuffers,
+      conversationHistory: history,
+    });
+    return {
+      model: out.model,
+      replyText: out.replyText,
+      images: out.images.map((img, idx) => ({
+        id: `gen-img-${Date.now()}-${idx}`,
+        mediaType: img.mimeType,
+        dataUrl: `data:${img.mimeType};base64,${img.buffer.toString('base64')}`,
+      })),
+    };
   }
 
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();

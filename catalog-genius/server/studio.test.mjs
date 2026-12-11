@@ -500,4 +500,78 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
       simulatedMode = 'ok';
     }
   });
+
+  it('supports Alibaba Cloud Qwen-Image-3.0 text-to-image and reference-image modification via DashScope', async () => {
+    const prevKey = process.env.DASHSCOPE_API_KEY;
+    const prevProvider = process.env.IMAGE_PROVIDER;
+    const qwenPayloads = [];
+    process.env.DASHSCOPE_API_KEY = 'sk-test-singapore-qwen';
+    process.env.IMAGE_PROVIDER = 'qwen';
+
+    try {
+      const qwenService = createStudioGeminiService({
+        fetchImpl: async (url, init) => {
+          if (String(url).includes('multimodal-generation')) {
+            qwenPayloads.push(JSON.parse(init.body));
+            return {
+              ok: true,
+              status: 200,
+              async json() {
+                return {
+                  output: {
+                    choices: [
+                      {
+                        message: {
+                          content: [{ image: 'https://dashscope-result.test/out.png' }],
+                        },
+                      },
+                    ],
+                  },
+                };
+              },
+            };
+          }
+          return {
+            ok: true,
+            status: 200,
+            headers: new Map([['content-type', 'image/png']]),
+            async arrayBuffer() {
+              return VALID_PNG_BYTES;
+            },
+          };
+        },
+      });
+
+      assert.equal(qwenService.getConfigSummary().provider, 'qwen');
+      assert.equal(qwenService.getConfigSummary().imageModel, 'qwen-image-3.0');
+      assert.equal(qwenService.getConfigSummary().configured, true);
+
+      // Text-to-image generation
+      const t2i = await qwenService.generateStudioImage({
+        prompt: 'Studio leather cardholder on pure white background',
+        viewType: 'white-background',
+        aspectRatio: '1:1',
+      });
+      assert.equal(t2i.model, 'qwen-image-3.0');
+      assert.equal(t2i.images.length, 1);
+      assert.equal(qwenPayloads[0].model, 'qwen-image-3.0');
+      assert.equal(qwenPayloads[0].parameters.n, 1);
+
+      // Reference-image edit/modification
+      const edit = await qwenService.generateStudioImage({
+        prompt: 'Place this exact cardholder on a warm walnut desk in morning light',
+        viewType: 'lifestyle',
+        referenceBuffers: [{ buffer: VALID_JPEG_BYTES, mimeType: 'image/jpeg', isPrimary: true }],
+        previousGenerated: { buffer: VALID_PNG_BYTES, mimeType: 'image/png' },
+      });
+      assert.equal(edit.images.length, 1);
+      const editImages = qwenPayloads[1].input.messages[0].content.filter((c) => c.image);
+      assert.equal(editImages.length, 2);
+    } finally {
+      if (prevKey === undefined) delete process.env.DASHSCOPE_API_KEY;
+      else process.env.DASHSCOPE_API_KEY = prevKey;
+      if (prevProvider === undefined) delete process.env.IMAGE_PROVIDER;
+      else process.env.IMAGE_PROVIDER = prevProvider;
+    }
+  });
 });

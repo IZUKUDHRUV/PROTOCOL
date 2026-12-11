@@ -75,7 +75,64 @@ const MODEL_CAPABILITIES = {
     supportsImageSize: true,
     supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
   },
+  'qwen-image-3.0': {
+    id: 'qwen-image-3.0',
+    label: 'Qwen Image 3.0 (Alibaba Cloud Singapore)',
+    maxReferenceImages: 3,
+    supportsImageSize: true,
+    supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2'],
+  },
+  'qwen-image-3.0-pro': {
+    id: 'qwen-image-3.0-pro',
+    label: 'Qwen Image 3.0 Pro (Alibaba Cloud Singapore)',
+    maxReferenceImages: 3,
+    supportsImageSize: true,
+    supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2'],
+  },
+  'qwen-image-2.1': {
+    id: 'qwen-image-2.1',
+    label: 'Qwen Image 2.1 (Alibaba Cloud Singapore)',
+    maxReferenceImages: 3,
+    supportsImageSize: true,
+    supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2'],
+  },
 };
+
+const QWEN_ASPECT_SIZES = {
+  '1:1': '1024*1024',
+  '3:4': '896*1152',
+  '4:3': '1152*896',
+  '16:9': '1344*768',
+  '9:16': '768*1344',
+  '2:3': '768*1152',
+  '3:2': '1152*768',
+};
+
+export function getDashScopeApiKey() {
+  return String(process.env.DASHSCOPE_API_KEY || process.env.QWEN_API_KEY || '').trim();
+}
+
+export function getQwenImageModel() {
+  return String(process.env.QWEN_IMAGE_MODEL || 'qwen-image-3.0').trim();
+}
+
+export function getDashScopeEndpoint() {
+  const custom = String(process.env.DASHSCOPE_BASE_URL || '').trim();
+  if (custom) return custom;
+  const workspaceId = String(process.env.DASHSCOPE_WORKSPACE_ID || '').trim();
+  if (workspaceId) {
+    return `https://${workspaceId}.ap-southeast-1.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation`;
+  }
+  return 'https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation';
+}
+
+export function getActiveImageProvider() {
+  const explicit = String(process.env.IMAGE_PROVIDER || '').trim().toLowerCase();
+  if (explicit === 'qwen' || explicit === 'dashscope') return 'qwen';
+  if (explicit === 'gemini') return 'gemini';
+  if (getDashScopeApiKey()) return 'qwen';
+  return 'gemini';
+}
 
 export function getGeminiImageModel() {
   return String(process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image').trim();
@@ -91,7 +148,7 @@ export function getGeminiReviewModel() {
   ).trim();
 }
 
-export function getImageModelCapabilities(modelId = getGeminiImageModel()) {
+export function getImageModelCapabilities(modelId = getActiveImageProvider() === 'qwen' ? getQwenImageModel() : getGeminiImageModel()) {
   return (
     MODEL_CAPABILITIES[modelId] || {
       id: modelId,
@@ -212,7 +269,10 @@ function defaultClientFactory() {
   return new GoogleGenAI({ apiKey });
 }
 
-export function createStudioGeminiService({ clientFactory = defaultClientFactory } = {}) {
+export function createStudioGeminiService(options = {}) {
+  const hasCustomClientFactory = typeof options.clientFactory === 'function';
+  const clientFactory = options.clientFactory || defaultClientFactory;
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
   const activeControllers = new Map();
 
   function registerRequestAbort(requestId) {
@@ -235,6 +295,217 @@ export function createStudioGeminiService({ clientFactory = defaultClientFactory
     return true;
   }
 
+  async function generateQwenStudioImage({
+    cleanPrompt,
+    productInfo = {},
+    viewType = 'white-background',
+    aspectRatio = '1:1',
+    referenceBuffers = [],
+    previousGenerated = null,
+    conversationHistory = [],
+    outputIndex = 0,
+    totalOutputs = 1,
+    requestId,
+  }) {
+    const apiKey = getDashScopeApiKey();
+    if (!apiKey) {
+      throw Object.assign(
+        new Error(
+          'DASHSCOPE_API_KEY is not configured on the server. Add your Singapore Alibaba Cloud Model Studio API key in server/.env or Vercel Environment Variables.'
+        ),
+        { statusCode: 503, code: 'DASHSCOPE_NOT_CONFIGURED' }
+      );
+    }
+
+    const modelId = getQwenImageModel();
+    const caps = getImageModelCapabilities(modelId);
+    const endpoint = getDashScopeEndpoint();
+    const workspaceId = String(process.env.DASHSCOPE_WORKSPACE_ID || '').trim();
+
+    const content = [];
+    const usableRefs = (Array.isArray(referenceBuffers) ? referenceBuffers : []).slice(
+      0,
+      previousGenerated?.buffer ? Math.max(1, caps.maxReferenceImages - 1) : caps.maxReferenceImages
+    );
+
+    // Attach reference product images first for visual identity consistency
+    for (const ref of usableRefs) {
+      content.push({
+        image: `data:${ref.mimeType};base64,${ref.buffer.toString('base64')}`,
+      });
+    }
+
+    // Attach previous generated output when performing conversational edit/refinement
+    if (previousGenerated && previousGenerated.buffer) {
+      content.push({
+        image: `data:${previousGenerated.mimeType};base64,${previousGenerated.buffer.toString('base64')}`,
+      });
+    }
+
+    const historyLines = (Array.isArray(conversationHistory) ? conversationHistory : [])
+      .slice(-6)
+      .map((m) => `${m.role === 'user' ? 'Admin' : 'Studio'}: ${sanitizeUntrustedText(m.text, 300)}`)
+      .filter(Boolean);
+
+    const promptChunks = [
+      buildProductSpecText(productInfo),
+      buildViewDirective(viewType, outputIndex, totalOutputs),
+      historyLines.length > 0 ? `Session context: ${historyLines.join(' | ')}` : '',
+      usableRefs.length > 0
+        ? `Preserve exact product silhouette, proportions, colors (${
+            sanitizeUntrustedText(productInfo.colour, 80) || 'as shown in reference'
+          }), materials (${
+            sanitizeUntrustedText(productInfo.material, 80) || 'as shown in reference'
+          }), logos, stitching, and printed text from the reference image(s).`
+        : '',
+      previousGenerated?.buffer
+        ? 'Modify the previously generated image strictly according to the requested scene, lighting, or angle change while keeping the core product unchanged.'
+        : '',
+      `Instruction: ${cleanPrompt}`,
+    ].filter(Boolean);
+
+    content.push({ text: promptChunks.join('\n\n').slice(0, 3800) });
+
+    const qwenSize = QWEN_ASPECT_SIZES[aspectRatio] || '1024*1024';
+    const { signal, cleanup } = registerRequestAbort(requestId);
+
+    try {
+      console.info('[studio-qwen] generateContent start', {
+        requestId: requestId || null,
+        model: modelId,
+        viewType,
+        refCount: usableRefs.length,
+        isEdit: Boolean(previousGenerated),
+      });
+
+      const res = await fetchImpl(endpoint, {
+        method: 'POST',
+        signal,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          ...(workspaceId ? { 'X-DashScope-WorkSpace': workspaceId } : {}),
+        },
+        body: JSON.stringify({
+          model: modelId,
+          input: {
+            messages: [{ role: 'user', content }],
+          },
+          parameters: {
+            n: 1,
+            size: qwenSize,
+            watermark: false,
+            prompt_extend: true,
+          },
+        }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const apiCode = String(payload?.code || '');
+        const apiMsg = String(payload?.message || payload?.error?.message || `HTTP ${res.status}`);
+        if (res.status === 401 || res.status === 403 || /InvalidApiKey|Unauthorized/i.test(apiCode + apiMsg)) {
+          throw Object.assign(
+            new Error(
+              'Alibaba Cloud Model Studio authentication failed. Verify DASHSCOPE_API_KEY is a valid Singapore-region Model Studio key.'
+            ),
+            { statusCode: 502, code: 'DASHSCOPE_AUTH_ERROR' }
+          );
+        }
+        if (res.status === 429 || /Quota|Throttling|Allocation/i.test(apiCode + apiMsg)) {
+          throw Object.assign(
+            new Error(
+              `Qwen Model Studio quota or rate limit reached (${apiMsg}). Check your Singapore Free Quota balance in Model Studio.`
+            ),
+            { statusCode: 429, code: 'QUOTA_EXHAUSTED' }
+          );
+        }
+        throw Object.assign(new Error(`Qwen API error (${res.status}): ${apiMsg}`), {
+          statusCode: res.status >= 400 && res.status < 600 ? res.status : 502,
+          code: 'QWEN_ERROR',
+        });
+      }
+
+      // Parse DashScope multimodal response OR OpenAI-compatible response
+      const choiceContents = payload?.output?.choices?.[0]?.message?.content || [];
+      const extractedRefs = [];
+      for (const item of choiceContents) {
+        if (item && typeof item.image === 'string' && item.image.trim()) {
+          extractedRefs.push(item.image.trim());
+        }
+      }
+      if (extractedRefs.length === 0 && Array.isArray(payload?.data)) {
+        for (const item of payload.data) {
+          if (item && typeof item.url === 'string' && item.url.trim()) {
+            extractedRefs.push(item.url.trim());
+          }
+        }
+      }
+
+      if (extractedRefs.length === 0) {
+        throw Object.assign(
+          new Error('Qwen Model Studio returned no generated image URL or binary.'),
+          { statusCode: 502, code: 'QWEN_EMPTY_OUTPUT' }
+        );
+      }
+
+      const extracted = [];
+      for (const imgRef of extractedRefs) {
+        if (imgRef.startsWith('data:image/')) {
+          const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(imgRef);
+          if (!match) {
+            throw Object.assign(new Error('Qwen returned unsupported base64 image format.'), {
+              statusCode: 502,
+              code: 'QWEN_INVALID_MIME',
+            });
+          }
+          const buf = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+          extracted.push(validateGeneratedImageBuffer(buf, match[1].toLowerCase()));
+        } else {
+          const imgRes = await fetchImpl(imgRef, { signal });
+          if (!imgRes.ok) {
+            throw Object.assign(
+              new Error(`Failed to download generated image from DashScope storage (${imgRes.status}).`),
+              { statusCode: 502, code: 'QWEN_DOWNLOAD_ERROR' }
+            );
+          }
+          const arrayBuf = await imgRes.arrayBuffer();
+          const mimeType =
+            imgRes.headers?.get?.('content-type')?.split(';')[0]?.trim() || 'image/png';
+          extracted.push(validateGeneratedImageBuffer(Buffer.from(arrayBuf), mimeType));
+        }
+      }
+
+      console.info('[studio-qwen] generateContent success', {
+        requestId: requestId || null,
+        model: modelId,
+        outputCount: extracted.length,
+      });
+
+      return {
+        model: modelId,
+        replyText: `Generated ${VIEW_TYPE_LABELS[viewType] || viewType} image using ${modelId} (Singapore Model Studio).`,
+        images: extracted,
+      };
+    } catch (err) {
+      if (err && (err.name === 'AbortError' || err.code === 'ABORT_ERR')) {
+        throw Object.assign(new Error('Generation canceled by admin.'), {
+          statusCode: 499,
+          code: 'CANCELED',
+        });
+      }
+      if (!err?.code && /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|fetch failed|network/i.test(String(err?.message || ''))) {
+        throw Object.assign(
+          new Error('Network error reaching Alibaba Cloud Model Studio. Please retry shortly.'),
+          { statusCode: 503, code: 'NETWORK_ERROR' }
+        );
+      }
+      throw err;
+    } finally {
+      cleanup();
+    }
+  }
+
   async function generateStudioImage({
     prompt,
     productInfo = {},
@@ -247,13 +518,29 @@ export function createStudioGeminiService({ clientFactory = defaultClientFactory
     totalOutputs = 1,
     requestId,
   }) {
-    const modelId = getGeminiImageModel();
-    const caps = getImageModelCapabilities(modelId);
     const cleanPrompt = sanitizeUntrustedText(prompt, 2500);
     if (!cleanPrompt) {
       throw Object.assign(new Error('Generation prompt is required.'), { statusCode: 400 });
     }
 
+    const useQwen = !hasCustomClientFactory && getActiveImageProvider() === 'qwen';
+    if (useQwen) {
+      return generateQwenStudioImage({
+        cleanPrompt,
+        productInfo,
+        viewType,
+        aspectRatio,
+        referenceBuffers,
+        previousGenerated,
+        conversationHistory,
+        outputIndex,
+        totalOutputs,
+        requestId,
+      });
+    }
+
+    const modelId = getGeminiImageModel();
+    const caps = getImageModelCapabilities(modelId);
     const ai = clientFactory();
     const usableRefs = (Array.isArray(referenceBuffers) ? referenceBuffers : []).slice(
       0,
@@ -554,11 +841,19 @@ Provide a concise, factual explanation suitable for a human admin reviewer.`,
     generateStudioImage,
     reviewProductFidelity,
     cancelRequest,
-    getConfigSummary: () => ({
-      configured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
-      imageModel: getGeminiImageModel(),
-      reviewModel: getGeminiReviewModel(),
-      capabilities: getImageModelCapabilities(),
-    }),
+    getConfigSummary: () => {
+      const provider = !hasCustomClientFactory ? getActiveImageProvider() : 'gemini';
+      const activeModel = provider === 'qwen' ? getQwenImageModel() : getGeminiImageModel();
+      return {
+        configured:
+          provider === 'qwen'
+            ? Boolean(getDashScopeApiKey())
+            : Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
+        provider,
+        imageModel: activeModel,
+        reviewModel: getGeminiReviewModel(),
+        capabilities: getImageModelCapabilities(activeModel),
+      };
+    },
   };
 }
