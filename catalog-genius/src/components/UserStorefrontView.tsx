@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -10,11 +10,12 @@ import {
   Search,
   ShoppingBag,
   ShoppingCart,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
 import { api, formatCents } from '../api/client';
-import { AuthUser, Order, ProductImage, ProductListing } from '../types/catalog';
+import { AuthUser, Order, ProductImage, ProductListing, ProductReview } from '../types/catalog';
 import { AssistantAction, CustomerAssistantWidget } from './CustomerAssistantWidget';
 import { ImageDisclosureBadge, resolveDisclosureStatus } from './ImageDisclosureBadge';
 import { ImageDisclosureModal } from './ImageDisclosureModal';
@@ -55,6 +56,54 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     productTitle: string;
     image: ProductImage;
   } | null>(null);
+  const [productReviews, setProductReviews] = useState<ProductReview[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+
+  useEffect(() => {
+    if (!selectedProduct) {
+      setProductReviews([]);
+      return;
+    }
+    let cancelled = false;
+    setReviewsLoading(true);
+    api
+      .listReviews(selectedProduct.id)
+      .then((list) => {
+        if (!cancelled) setProductReviews(list);
+      })
+      .catch(() => {
+        if (!cancelled) setProductReviews([]);
+      })
+      .finally(() => {
+        if (!cancelled) setReviewsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProduct]);
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProduct || !reviewComment.trim() || isSubmittingReview) return;
+    setIsSubmittingReview(true);
+    try {
+      const created = await api.createReview(selectedProduct.id, {
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+      setProductReviews((prev) => [created, ...prev]);
+      setReviewComment('');
+      setReviewRating(5);
+      onToast('Thank you! Your review has been published.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to submit review.');
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
 
   const visibleProducts = useMemo(() => {
     return products.filter((p) => {
@@ -583,6 +632,108 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       ? 'Add to Bag & Checkout'
                       : 'Currently Sold Out'}
                   </button>
+                </div>
+
+                {/* Customer Reviews Section */}
+                <div className="border-t border-[#E5E2DC] pt-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+                      Customer Reviews ({productReviews.length})
+                    </h3>
+                    {productReviews.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1C1917]">
+                        <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                        {(
+                          productReviews.reduce((s, r) => s + r.rating, 0) /
+                          productReviews.length
+                        ).toFixed(1)}{' '}
+                        / 5
+                      </span>
+                    )}
+                  </div>
+
+                  <form
+                    onSubmit={handleSubmitReview}
+                    className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-[#1C1917]">
+                        Leave a review
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setReviewRating(star)}
+                            aria-label={`Rate ${star} stars`}
+                            className="p-0.5"
+                          >
+                            <Star
+                              className={`h-4 w-4 ${
+                                star <= reviewRating
+                                  ? 'fill-[#F59E0B] text-[#F59E0B]'
+                                  : 'text-[#D6D3CD]'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        placeholder="Share feedback about product quality, sizing, or photos..."
+                        className="min-w-0 flex-1 rounded-md border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs focus:border-[#1B4332] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={reviewComment.trim().length < 3 || isSubmittingReview}
+                        className="rounded-md bg-[#1C1917] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#292524] disabled:opacity-40"
+                      >
+                        {isSubmittingReview ? 'Posting...' : 'Post'}
+                      </button>
+                    </div>
+                  </form>
+
+                  {reviewsLoading ? (
+                    <p className="text-[11px] text-[#78716C]">Loading customer reviews...</p>
+                  ) : productReviews.length === 0 ? (
+                    <p className="text-[11px] text-[#78716C]">
+                      No customer reviews yet. Be the first to review this item.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                      {productReviews.map((rev) => (
+                        <div
+                          key={rev.id}
+                          className="rounded-lg border border-[#E5E2DC] bg-white p-2.5 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-[#1C1917]">
+                              {rev.displayName}
+                              {rev.verifiedPurchase && (
+                                <span className="ml-1.5 rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold text-[#065F46]">
+                                  Verified Buyer
+                                </span>
+                              )}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#B45309]">
+                              {rev.rating}★
+                            </span>
+                          </div>
+                          <p className="text-[#44403C]">{rev.comment}</p>
+                          {rev.adminReply && (
+                            <p className="rounded bg-[#EFF6F2] px-2 py-1 text-[11px] text-[#1B4332]">
+                              <strong>Seller Reply:</strong> {rev.adminReply}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

@@ -151,6 +151,23 @@ export interface Order {
   createdAt: string;
 }
 
+export interface ProductReview {
+  id: string;
+  productId: string;
+  productTitle?: string;
+  userId: number;
+  username: string;
+  displayName: string;
+  rating: number;
+  comment: string;
+  verifiedPurchase: boolean;
+  adminReply: string | null;
+  adminRepliedAt: string | null;
+  status: 'published' | 'hidden';
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type StudioViewType =
   | 'white-background'
   | 'lifestyle'

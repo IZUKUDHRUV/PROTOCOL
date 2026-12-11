@@ -603,4 +603,63 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
       chatOrdersRes.data.suggestedActions.some((a) => a.type === 'open_cart')
     );
   });
+
+  it('supports product customer reviews, seller moderation/replies, and admin-only AI Review Copilot', async () => {
+    const revCreate = await api('/api/products/prod-mixed-1/reviews', shopperToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        rating: 2,
+        comment: 'Leather looks good, though one studio photo felt overly polished.',
+      }),
+    });
+    assert.equal(revCreate.status, 201);
+    const revId = revCreate.data.review.id;
+    assert.equal(revCreate.data.review.rating, 2);
+
+    // Shopper cannot call admin review-chat or reply endpoint
+    const shopperReviewChat = await api('/api/admin/review-chat', shopperToken, {
+      method: 'POST',
+      body: JSON.stringify({ message: 'Summarize all reviews' }),
+    });
+    assert.equal(shopperReviewChat.status, 403);
+
+    const shopperMod = await api(`/api/admin/reviews/${revId}`, shopperToken, {
+      method: 'PATCH',
+      body: JSON.stringify({ adminReply: 'Unauthorized reply' }),
+    });
+    assert.equal(shopperMod.status, 403);
+
+    // Admin review AI copilot returns grounded summary / draft reply
+    const adminChatRes = await api('/api/admin/review-chat', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({ message: 'Draft a reply to the latest customer review' }),
+    });
+    assert.equal(adminChatRes.status, 200);
+    assert.ok(typeof adminChatRes.data.reply === 'string' && adminChatRes.data.reply.length > 0);
+
+    // Admin saves reply and toggles hidden visibility
+    const replyRes = await api(`/api/admin/reviews/${revId}`, adminToken, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        adminReply: 'Thanks for flagging! Check the individual image badges for full origin info.',
+      }),
+    });
+    assert.equal(replyRes.status, 200);
+    assert.match(replyRes.data.review.adminReply, /individual image badges/i);
+
+    const hideRes = await api(`/api/admin/reviews/${revId}`, adminToken, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'hidden' }),
+    });
+    assert.equal(hideRes.status, 200);
+    assert.equal(hideRes.data.review.status, 'hidden');
+
+    const shopperList = await api('/api/reviews?productId=prod-mixed-1', shopperToken);
+    assert.equal(shopperList.status, 200);
+    assert.ok(!shopperList.data.reviews.some((r) => r.id === revId));
+
+    const adminList = await api('/api/reviews?productId=prod-mixed-1', adminToken);
+    assert.equal(adminList.status, 200);
+    assert.ok(adminList.data.reviews.some((r) => r.id === revId));
+  });
 });

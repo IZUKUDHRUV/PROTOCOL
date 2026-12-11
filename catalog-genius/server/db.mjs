@@ -183,6 +183,22 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
       snapshot_json TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS reviews (
+      id TEXT PRIMARY KEY,
+      product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      username TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      rating INTEGER NOT NULL CHECK(rating >= 1 AND rating <= 5),
+      comment TEXT NOT NULL,
+      verified_purchase INTEGER NOT NULL DEFAULT 0,
+      admin_reply TEXT,
+      admin_replied_at TEXT,
+      status TEXT NOT NULL DEFAULT 'published' CHECK(status IN ('published', 'hidden')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   if (seedProducts) {
@@ -263,5 +279,23 @@ export function rowToOrder(row) {
     shippingAddress: row.shipping_address,
     status: row.status,
     createdAt: row.created_at,
+  };
+}
+
+export function rowToReview(row) {
+  return {
+    id: row.id,
+    productId: row.product_id,
+    userId: row.user_id,
+    username: row.username,
+    displayName: row.display_name,
+    rating: row.rating,
+    comment: row.comment,
+    verifiedPurchase: Boolean(row.verified_purchase),
+    adminReply: row.admin_reply || null,
+    adminRepliedAt: row.admin_replied_at || null,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }

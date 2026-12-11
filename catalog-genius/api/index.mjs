@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { runCustomerSupportChat } from '../server/customerChat.mjs';
+import { runAdminReviewChat, runCustomerSupportChat } from '../server/customerChat.mjs';
 import { checkStudioRateLimit } from '../server/studioSecurity.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from '../server/disclosureRoutes.mjs';
 import { createStateDisclosureStore } from '../server/disclosureStore.mjs';
@@ -32,6 +32,7 @@ function emptyState() {
     users: [],
     products: JSON.parse(JSON.stringify(INITIAL_SAMPLE_PRODUCTS)),
     orders: [],
+    reviews: [],
   };
 }
 
@@ -408,11 +409,17 @@ export default async function handler(req, res) {
       const customerOrders = [...state.orders]
         .reverse()
         .filter((o) => o.userId === user.id);
+      const stateReviews = Array.isArray(state.reviews) ? state.reviews : [];
+      const pubIds = new Set(publishedProducts.map((p) => p.id));
+      const publishedReviews = [...stateReviews]
+        .reverse()
+        .filter((r) => pubIds.has(r.productId) && r.status === 'published');
       try {
         const out = await runCustomerSupportChat({
           message: body.message,
           history: body.history,
           publishedProducts,
+          publishedReviews,
           customerOrders,
           customerDisplayName: user.displayName,
         });
@@ -425,6 +432,170 @@ export default async function handler(req, res) {
         return sendJson(res, statusCode, {
           error: chatErr instanceof Error ? chatErr.message : 'Assistant request failed.',
         });
+      }
+    }
+
+    // ---- ADMIN CUSTOMER REVIEW AI COPILOT & REVIEWS ----
+    if (method === 'POST' && pathName === '/api/admin/review-chat') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const rate = checkStudioRateLimit(user.id, 'admin_review_chat');
+      if (!rate.allowed) {
+        return sendJson(
+          res,
+          429,
+          { error: `Too many chat messages. Try again in ${rate.retryAfterSec}s.` },
+          { 'Retry-After': String(rate.retryAfterSec) }
+        );
+      }
+      const body = await readJsonBody(req);
+      const products = await syncProductDisclosures({
+        store: disclosureStore,
+        products: [...state.products].reverse(),
+        actorUser: user,
+        mediaStorage: studioMediaStorage,
+      });
+      const reviews = Array.isArray(state.reviews) ? [...state.reviews].reverse() : [];
+      const orders = [...state.orders].reverse();
+      const disclosures = await disclosureStore.listDisclosures();
+      try {
+        const out = await runAdminReviewChat({
+          message: body.message,
+          history: body.history,
+          products,
+          reviews,
+          orders,
+          disclosures,
+          adminDisplayName: user.displayName,
+        });
+        return sendJson(res, 200, out);
+      } catch (chatErr) {
+        const statusCode =
+          chatErr && typeof chatErr === 'object' && 'statusCode' in chatErr
+            ? Number(chatErr.statusCode)
+            : 500;
+        return sendJson(res, statusCode, {
+          error: chatErr instanceof Error ? chatErr.message : 'Admin review chat failed.',
+        });
+      }
+    }
+
+    if (method === 'GET' && pathName === '/api/reviews') {
+      const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
+      const productIdFilter = String(urlObj.searchParams.get('productId') || '').trim();
+      const productMap = new Map(state.products.map((p) => [p.id, p]));
+      const allReviews = Array.isArray(state.reviews) ? [...state.reviews].reverse() : [];
+      const reviews = allReviews
+        .filter((r) => (!productIdFilter || r.productId === productIdFilter))
+        .filter((r) => {
+          const p = productMap.get(r.productId);
+          if (!p) return false;
+          if (user.role === 'admin') return true;
+          return Boolean(p.isPublished) && r.status === 'published';
+        })
+        .map((r) => {
+          const p = productMap.get(r.productId);
+          return {
+            ...r,
+            productTitle: p?.generatedTitle || p?.productNameInput || r.productId,
+          };
+        });
+      return sendJson(res, 200, { reviews });
+    }
+
+    const productReviewMatch = /^\/api\/products\/([^/]+)\/reviews$/.exec(pathName);
+    if (productReviewMatch && method === 'POST') {
+      const productId = decodeURIComponent(productReviewMatch[1]);
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod || (!prod.isPublished && user.role !== 'admin')) {
+        return sendJson(res, 404, { error: 'Product not found.' });
+      }
+      const body = await readJsonBody(req);
+      const rating = Math.round(Number(body.rating || 0));
+      const comment = String(body.comment || '').trim();
+      if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+        return sendJson(res, 400, { error: 'Rating must be between 1 and 5 stars.' });
+      }
+      if (comment.length < 3 || comment.length > 1200) {
+        return sendJson(res, 400, { error: 'Review comment must be between 3 and 1200 characters.' });
+      }
+      const verifiedPurchase = state.orders.some(
+        (o) => o.userId === user.id && Array.isArray(o.items) && o.items.some((i) => i.productId === productId)
+      );
+      const now = new Date().toISOString();
+      const review = {
+        id: `rev-${crypto.randomBytes(6).toString('hex')}`,
+        productId,
+        userId: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        rating,
+        comment,
+        verifiedPurchase,
+        adminReply: null,
+        adminRepliedAt: null,
+        status: 'published',
+        createdAt: now,
+        updatedAt: now,
+      };
+      if (!Array.isArray(state.reviews)) {
+        state.reviews = [];
+      }
+      state.reviews.push(review);
+      await saveState(state);
+      return sendJson(res, 201, {
+        review: {
+          ...review,
+          productTitle: prod.generatedTitle || prod.productNameInput,
+        },
+      });
+    }
+
+    if (pathName.startsWith('/api/admin/reviews/')) {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const reviewId = decodeURIComponent(pathName.slice('/api/admin/reviews/'.length));
+      const stateReviews = Array.isArray(state.reviews) ? state.reviews : [];
+      const idx = stateReviews.findIndex((r) => r.id === reviewId);
+      if (idx === -1) {
+        return sendJson(res, 404, { error: 'Review not found.' });
+      }
+      if (method === 'PATCH') {
+        const body = await readJsonBody(req);
+        const existing = stateReviews[idx];
+        const nextReply =
+          body.adminReply !== undefined
+            ? String(body.adminReply || '').trim().slice(0, 1200) || null
+            : existing.adminReply;
+        const nextStatus =
+          body.status === 'published' || body.status === 'hidden'
+            ? body.status
+            : existing.status;
+        const now = new Date().toISOString();
+        const updated = {
+          ...existing,
+          adminReply: nextReply,
+          adminRepliedAt:
+            body.adminReply !== undefined ? (nextReply ? now : null) : existing.adminRepliedAt,
+          status: nextStatus,
+          updatedAt: now,
+        };
+        stateReviews[idx] = updated;
+        await saveState(state);
+        const prod = state.products.find((p) => p.id === updated.productId);
+        return sendJson(res, 200, {
+          review: {
+            ...updated,
+            productTitle: prod?.generatedTitle || prod?.productNameInput || updated.productId,
+          },
+        });
+      }
+      if (method === 'DELETE') {
+        stateReviews.splice(idx, 1);
+        await saveState(state);
+        return sendJson(res, 200, { ok: true });
       }
     }
 

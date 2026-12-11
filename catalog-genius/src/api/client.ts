@@ -6,6 +6,7 @@ import {
   Order,
   OrderStatus,
   ProductListing,
+  ProductReview,
   PublicImageDisclosure,
   SellerDeclarationOption,
   StudioApprovalStatus,
@@ -439,6 +440,57 @@ export const api = {
     }>;
   }> {
     return request('/api/assistant/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // ---- CUSTOMER REVIEWS & ADMIN REVIEW AI COPILOT ----
+  async listReviews(productId?: string): Promise<ProductReview[]> {
+    const query = productId ? `?productId=${encodeURIComponent(productId)}` : '';
+    const res = await request<{ reviews: ProductReview[] }>(`/api/reviews${query}`);
+    return res.reviews;
+  },
+
+  async createReview(
+    productId: string,
+    payload: { rating: number; comment: string }
+  ): Promise<ProductReview> {
+    const res = await request<{ review: ProductReview }>(
+      `/api/products/${encodeURIComponent(productId)}/reviews`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.review;
+  },
+
+  async updateAdminReview(
+    reviewId: string,
+    payload: { adminReply?: string | null; status?: 'published' | 'hidden' }
+  ): Promise<ProductReview> {
+    const res = await request<{ review: ProductReview }>(
+      `/api/admin/reviews/${encodeURIComponent(reviewId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.review;
+  },
+
+  async deleteAdminReview(reviewId: string): Promise<void> {
+    await request(`/api/admin/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async adminReviewChat(payload: {
+    message: string;
+    history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }): Promise<{ reply: string; model: string }> {
+    return request('/api/admin/review-chat', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

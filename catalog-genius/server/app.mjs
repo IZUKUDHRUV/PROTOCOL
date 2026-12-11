@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
-import { runCustomerSupportChat } from './customerChat.mjs';
+import { runAdminReviewChat, runCustomerSupportChat } from './customerChat.mjs';
 import {
   hashPassword,
   parsePriceToCents,
   rowToOrder,
   rowToProduct,
+  rowToReview,
   verifyPassword,
 } from './db.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from './disclosureRoutes.mjs';
@@ -305,11 +306,18 @@ export function createRequestHandler(db, options = {}) {
         const orderRows = db
           .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC')
           .all(user.id);
+        const pubIds = new Set(publishedProducts.map((p) => p.id));
+        const publishedReviews = db
+          .prepare("SELECT * FROM reviews WHERE status = 'published' ORDER BY created_at DESC")
+          .all()
+          .map(rowToReview)
+          .filter((r) => pubIds.has(r.productId));
         try {
           const out = await runCustomerSupportChat({
             message: body.message,
             history: body.history,
             publishedProducts,
+            publishedReviews,
             customerOrders: orderRows.map(rowToOrder),
             customerDisplayName: user.displayName,
           });
@@ -322,6 +330,173 @@ export function createRequestHandler(db, options = {}) {
           return sendJson(res, statusCode, {
             error: chatErr instanceof Error ? chatErr.message : 'Assistant request failed.',
           });
+        }
+      }
+
+      // ---- ADMIN CUSTOMER REVIEW AI COPILOT & REVIEWS ----
+      if (method === 'POST' && path === '/api/admin/review-chat') {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const rate = checkStudioRateLimit(user.id, 'admin_review_chat');
+        if (!rate.allowed) {
+          return sendJson(
+            res,
+            429,
+            { error: `Too many chat messages. Try again in ${rate.retryAfterSec}s.` },
+            { 'Retry-After': String(rate.retryAfterSec) }
+          );
+        }
+        const body = await readJsonBody(req, 1024 * 1024);
+        const products = await syncProductDisclosures({
+          store: disclosureStore,
+          products: db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
+          actorUser: user,
+          customDetector,
+          mediaStorage: studioMediaStorage,
+        });
+        const reviews = db.prepare('SELECT * FROM reviews ORDER BY created_at DESC').all().map(rowToReview);
+        const orders = db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all().map(rowToOrder);
+        const disclosures = await disclosureStore.listDisclosures();
+        try {
+          const out = await runAdminReviewChat({
+            message: body.message,
+            history: body.history,
+            products,
+            reviews,
+            orders,
+            disclosures,
+            adminDisplayName: user.displayName,
+          });
+          return sendJson(res, 200, out);
+        } catch (chatErr) {
+          const statusCode =
+            chatErr && typeof chatErr === 'object' && 'statusCode' in chatErr
+              ? Number(chatErr.statusCode)
+              : 500;
+          return sendJson(res, statusCode, {
+            error: chatErr instanceof Error ? chatErr.message : 'Admin review chat failed.',
+          });
+        }
+      }
+
+      if (method === 'GET' && path === '/api/reviews') {
+        const productIdFilter = String(url.searchParams.get('productId') || '').trim();
+        const productRows = db.prepare('SELECT id, generated_title, product_name_input, is_published FROM products').all();
+        const productMap = new Map(productRows.map((r) => [r.id, r]));
+        const allRows = productIdFilter
+          ? db.prepare('SELECT * FROM reviews WHERE product_id = ? ORDER BY created_at DESC').all(productIdFilter)
+          : db.prepare('SELECT * FROM reviews ORDER BY created_at DESC').all();
+        const reviews = allRows
+          .map(rowToReview)
+          .filter((r) => {
+            const p = productMap.get(r.productId);
+            if (!p) return false;
+            if (user.role === 'admin') return true;
+            return Boolean(p.is_published) && r.status === 'published';
+          })
+          .map((r) => {
+            const p = productMap.get(r.productId);
+            return {
+              ...r,
+              productTitle: p?.generated_title || p?.product_name_input || r.productId,
+            };
+          });
+        return sendJson(res, 200, { reviews });
+      }
+
+      const productReviewMatch = /^\/api\/products\/([^/]+)\/reviews$/.exec(path);
+      if (productReviewMatch && method === 'POST') {
+        const productId = decodeURIComponent(productReviewMatch[1]);
+        const prodRow = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+        if (!prodRow || (!prodRow.is_published && user.role !== 'admin')) {
+          return sendJson(res, 404, { error: 'Product not found.' });
+        }
+        const body = await readJsonBody(req);
+        const rating = Math.round(Number(body.rating || 0));
+        const comment = String(body.comment || '').trim();
+        if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+          return sendJson(res, 400, { error: 'Rating must be between 1 and 5 stars.' });
+        }
+        if (comment.length < 3 || comment.length > 1200) {
+          return sendJson(res, 400, { error: 'Review comment must be between 3 and 1200 characters.' });
+        }
+        const userOrders = db
+          .prepare('SELECT items_json FROM orders WHERE user_id = ?')
+          .all(user.id)
+          .map((o) => JSON.parse(o.items_json));
+        const verifiedPurchase = userOrders.some((items) =>
+          Array.isArray(items) && items.some((i) => i.productId === productId)
+        );
+        const now = new Date().toISOString();
+        const id = `rev-${crypto.randomBytes(6).toString('hex')}`;
+        db.prepare(`
+          INSERT INTO reviews (
+            id, product_id, user_id, username, display_name, rating, comment,
+            verified_purchase, admin_reply, admin_replied_at, status, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'published', ?, ?)
+        `).run(
+          id,
+          productId,
+          user.id,
+          user.username,
+          user.displayName,
+          rating,
+          comment,
+          verifiedPurchase ? 1 : 0,
+          now,
+          now
+        );
+        const created = db.prepare('SELECT * FROM reviews WHERE id = ?').get(id);
+        return sendJson(res, 201, {
+          review: {
+            ...rowToReview(created),
+            productTitle: prodRow.generated_title || prodRow.product_name_input,
+          },
+        });
+      }
+
+      if (path.startsWith('/api/admin/reviews/')) {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const reviewId = decodeURIComponent(path.slice('/api/admin/reviews/'.length));
+        const existing = db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
+        if (!existing) {
+          return sendJson(res, 404, { error: 'Review not found.' });
+        }
+        if (method === 'PATCH') {
+          const body = await readJsonBody(req);
+          const nextReply =
+            body.adminReply !== undefined
+              ? String(body.adminReply || '').trim().slice(0, 1200) || null
+              : existing.admin_reply;
+          const nextStatus =
+            body.status === 'published' || body.status === 'hidden'
+              ? body.status
+              : existing.status;
+          const now = new Date().toISOString();
+          const repliedAt =
+            body.adminReply !== undefined
+              ? nextReply
+                ? now
+                : null
+              : existing.admin_replied_at;
+          db.prepare(
+            'UPDATE reviews SET admin_reply = ?, admin_replied_at = ?, status = ?, updated_at = ? WHERE id = ?'
+          ).run(nextReply, repliedAt, nextStatus, now, reviewId);
+          const updated = db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
+          const prod = db.prepare('SELECT generated_title, product_name_input FROM products WHERE id = ?').get(updated.product_id);
+          return sendJson(res, 200, {
+            review: {
+              ...rowToReview(updated),
+              productTitle: prod?.generated_title || prod?.product_name_input || updated.product_id,
+            },
+          });
+        }
+        if (method === 'DELETE') {
+          db.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
+          return sendJson(res, 200, { ok: true });
         }
       }
 

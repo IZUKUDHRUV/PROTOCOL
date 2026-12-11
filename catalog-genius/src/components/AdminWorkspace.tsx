@@ -8,6 +8,7 @@ import {
   EyeOff,
   FileEdit,
   LayoutGrid,
+  MessageSquareText,
   Package,
   Plus,
   Search,
@@ -31,6 +32,7 @@ import {
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminProductStudio } from './AdminProductStudio';
+import { AdminReviewChatPanel } from './AdminReviewChatPanel';
 import { AdminTransparencyPanel } from './AdminTransparencyPanel';
 import { ShopifyExportModal } from './ShopifyExportModal';
 import { AdminListingBuilder } from './AdminListingBuilder';
@@ -41,6 +43,7 @@ export type AdminTab =
   | 'builder'
   | 'product-studio'
   | 'transparency'
+  | 'review-chat'
   | 'orders'
   | 'storefront';
 
@@ -156,6 +159,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             { id: 'builder', label: 'Listing Builder', Icon: FileEdit },
             { id: 'product-studio', label: 'AI Product Studio', Icon: Camera },
             { id: 'transparency', label: 'AI Transparency', Icon: ShieldCheck },
+            { id: 'review-chat', label: 'Customer Review AI', Icon: MessageSquareText },
             { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
             { id: 'storefront', label: 'Storefront View', Icon: Store },
           ].map(({ id, label, Icon }) => {
@@ -587,6 +591,15 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {activeTab === 'transparency' && (
         <AdminTransparencyPanel
           onDisclosureUpdated={onRefreshDisclosures}
+          onToast={onToast}
+        />
+      )}
+
+      {/* CUSTOMER REVIEW AI CHATBOT */}
+      {activeTab === 'review-chat' && (
+        <AdminReviewChatPanel
+          products={products}
+          orders={orders}
           onToast={onToast}
         />
       )}
