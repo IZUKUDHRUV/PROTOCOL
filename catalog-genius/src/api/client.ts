@@ -365,6 +365,13 @@ export const api = {
     mimeType?: string;
     fileName?: string;
     modificationOperation?: string;
+    newImage?: {
+      name: string;
+      url: string;
+      angleLabel: string;
+      isPrimary: boolean;
+      dimensions?: string;
+    };
   }): Promise<{
     publicDisclosure: PublicImageDisclosure;
     product: ProductListing;
@@ -416,6 +423,25 @@ export const api = {
       }
     );
     return res.disclosure;
+  },
+
+  // ---- CUSTOMER SUPPORT AI CHATBOT ----
+  async customerChat(payload: {
+    message: string;
+    history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }): Promise<{
+    reply: string;
+    model: string;
+    suggestedActions?: Array<{
+      type: 'open_product' | 'open_cart' | 'open_orders';
+      label: string;
+      productId?: string;
+    }>;
+  }> {
+    return request('/api/assistant/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 };
 

@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { runCustomerSupportChat } from '../server/customerChat.mjs';
+import { checkStudioRateLimit } from '../server/studioSecurity.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from '../server/disclosureRoutes.mjs';
 import { createStateDisclosureStore } from '../server/disclosureStore.mjs';
 import { runImageGenerationAgent } from '../server/imageAgent.mjs';
@@ -385,6 +387,47 @@ export default async function handler(req, res) {
       if (handled) return;
     }
 
+    // ---- CUSTOMER AI SUPPORT ASSISTANT ----
+    if (method === 'POST' && pathName === '/api/assistant/chat') {
+      const rate = checkStudioRateLimit(user.id, 'customer_chat');
+      if (!rate.allowed) {
+        return sendJson(
+          res,
+          429,
+          { error: `Too many chat messages. Try again in ${rate.retryAfterSec}s.` },
+          { 'Retry-After': String(rate.retryAfterSec) }
+        );
+      }
+      const body = await readJsonBody(req);
+      const publishedProducts = await syncProductDisclosures({
+        store: disclosureStore,
+        products: [...state.products].reverse().filter((p) => Boolean(p.isPublished)),
+        actorUser: user,
+        mediaStorage: studioMediaStorage,
+      });
+      const customerOrders = [...state.orders]
+        .reverse()
+        .filter((o) => o.userId === user.id);
+      try {
+        const out = await runCustomerSupportChat({
+          message: body.message,
+          history: body.history,
+          publishedProducts,
+          customerOrders,
+          customerDisplayName: user.displayName,
+        });
+        return sendJson(res, 200, out);
+      } catch (chatErr) {
+        const statusCode =
+          chatErr && typeof chatErr === 'object' && 'statusCode' in chatErr
+            ? Number(chatErr.statusCode)
+            : 500;
+        return sendJson(res, statusCode, {
+          error: chatErr instanceof Error ? chatErr.message : 'Assistant request failed.',
+        });
+      }
+    }
+
     // ---- IMAGE TRANSPARENCY & DISCLOSURES ----
     if (pathName.startsWith('/api/disclosures') || pathName.startsWith('/api/admin/disclosures')) {
       const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
@@ -397,6 +440,7 @@ export default async function handler(req, res) {
         user,
         readBody: readJsonBody,
         store: disclosureStore,
+        mediaStorage: studioMediaStorage,
       });
       if (handled) return;
     }

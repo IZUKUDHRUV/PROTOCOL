@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api, formatCents } from '../api/client';
 import { AuthUser, Order, ProductImage, ProductListing } from '../types/catalog';
+import { AssistantAction, CustomerAssistantWidget } from './CustomerAssistantWidget';
 import { ImageDisclosureBadge, resolveDisclosureStatus } from './ImageDisclosureBadge';
 import { ImageDisclosureModal } from './ImageDisclosureModal';
 import { StatusBadge } from './StatusBadge';
@@ -760,6 +761,26 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         productId={disclosureTarget?.productId || ''}
         productTitle={disclosureTarget?.productTitle || ''}
         image={disclosureTarget?.image || null}
+      />
+
+      <CustomerAssistantWidget
+        onAction={(act: AssistantAction) => {
+          if (act.type === 'open_orders') {
+            setSelectedProduct(null);
+            setIsCartOpen(false);
+            setSubTab('orders');
+          } else if (act.type === 'open_cart') {
+            setSelectedProduct(null);
+            setIsCartOpen(true);
+          } else if (act.type === 'open_product' && act.productId) {
+            const found = visibleProducts.find((p) => p.id === act.productId);
+            if (found) {
+              setIsCartOpen(false);
+              setSelectedProduct(found);
+              setDetailPhotoIdx(0);
+            }
+          }
+        }}
       />
     </div>
   );

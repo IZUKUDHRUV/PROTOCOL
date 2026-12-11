@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   FileEdit,
-  ImagePlus,
   LayoutGrid,
   Package,
   Plus,
@@ -31,7 +30,6 @@ import {
   ProductListing,
   SellerDeclarationOption,
 } from '../types/catalog';
-import { AdminImageAgentPanel } from './AdminImageAgentPanel';
 import { AdminProductStudio } from './AdminProductStudio';
 import { AdminTransparencyPanel } from './AdminTransparencyPanel';
 import { ShopifyExportModal } from './ShopifyExportModal';
@@ -43,7 +41,6 @@ export type AdminTab =
   | 'builder'
   | 'product-studio'
   | 'transparency'
-  | 'image-agent'
   | 'orders'
   | 'storefront';
 
@@ -68,7 +65,6 @@ interface AdminWorkspaceProps {
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onUpdateUserRole: (userId: number, role: 'admin' | 'user') => void;
   onDeleteUser: (userId: number) => void;
-  onAttachImageToProduct: (productId: string, image: ProductImage) => void;
   onCreateProductWithImage: (promptText: string, image: ProductImage) => void;
   onProductUpdated: (product: ProductListing) => void;
   onRefreshDisclosures: () => void;
@@ -102,7 +98,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onUpdateOrderStatus,
   onUpdateUserRole,
   onDeleteUser,
-  onAttachImageToProduct,
   onCreateProductWithImage,
   onProductUpdated,
   onRefreshDisclosures,
@@ -161,7 +156,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             { id: 'builder', label: 'Listing Builder', Icon: FileEdit },
             { id: 'product-studio', label: 'AI Product Studio', Icon: Camera },
             { id: 'transparency', label: 'AI Transparency', Icon: ShieldCheck },
-            { id: 'image-agent', label: 'Image Agent', Icon: ImagePlus },
             { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
             { id: 'storefront', label: 'Storefront View', Icon: Store },
           ].map(({ id, label, Icon }) => {
@@ -578,12 +572,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         </>
       )}
 
-      {/* AI PRODUCT STUDIO */}
+      {/* AI PRODUCT STUDIO (Unified studio + conversational image generator) */}
       {activeTab === 'product-studio' && (
         <AdminProductStudio
           products={products}
           activeProductId={activeProductId}
           onProductUpdated={onProductUpdated}
+          onCreateProductWithImage={onCreateProductWithImage}
           onToast={onToast}
         />
       )}
@@ -593,15 +588,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         <AdminTransparencyPanel
           onDisclosureUpdated={onRefreshDisclosures}
           onToast={onToast}
-        />
-      )}
-
-      {/* IMAGE GENERATION AGENT */}
-      {activeTab === 'image-agent' && (
-        <AdminImageAgentPanel
-          products={products}
-          onAttachImageToProduct={onAttachImageToProduct}
-          onCreateProductWithImage={onCreateProductWithImage}
         />
       )}
 

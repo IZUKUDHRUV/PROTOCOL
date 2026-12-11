@@ -448,5 +448,159 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
     assert.equal(postReplaceHist.data.disclosure.imageVersion, 2);
     assert.equal(postReplaceHist.data.disclosure.adminDecision, null);
     assert.ok(postReplaceHist.data.history.some((h) => h.eventType === 'image_replaced'));
+
+    // 13. Atomic upload + declaration appends newImage cleanly without bogus legacy migration history
+    detectorMode = 'unavailable';
+    const atomicOriginal = await api('/api/disclosures/declare', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        productId: 'prod-mixed-1',
+        imageId: 'img-atomic-orig',
+        sellerDeclaration: 'original',
+        dataUrl: toDataUrl(VALID_JPEG_BYTES, 'image/jpeg'),
+        fileName: 'studio-detail.jpg',
+        newImage: {
+          id: 'img-atomic-orig',
+          name: 'studio-detail.jpg',
+          url: toDataUrl(VALID_JPEG_BYTES, 'image/jpeg'),
+          angleLabel: 'Detail Shot',
+          isPrimary: false,
+        },
+      }),
+    });
+    assert.equal(atomicOriginal.status, 200);
+    assert.equal(atomicOriginal.data.disclosure.disclosureStatus, 'SELLER_DECLARED_ORIGINAL');
+
+    const atomicOrigHist = await api(
+      '/api/admin/disclosures/prod-mixed-1/img-atomic-orig/history',
+      adminToken
+    );
+    assert.equal(atomicOrigHist.status, 200);
+    assert.ok(
+      !atomicOrigHist.data.history.some((h) => h.eventType === 'legacy_migrated'),
+      'Atomic upload + declaration must not record a spurious legacy_migrated entry'
+    );
+
+    // 14. Re-running AI detection promotes ORIGIN_UNVERIFIED -> AI_SUSPECTED and syncs to catalog product images
+    const atomicUnsure = await api('/api/disclosures/declare', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        productId: 'prod-mixed-1',
+        imageId: 'img-rerun-check',
+        sellerDeclaration: 'unsure',
+        dataUrl: toDataUrl(VALID_PNG_BYTES, 'image/png'),
+        fileName: 'neutral-check.png',
+        newImage: {
+          id: 'img-rerun-check',
+          name: 'neutral-check.png',
+          url: toDataUrl(VALID_PNG_BYTES, 'image/png'),
+          angleLabel: 'Uncertain Upload',
+          isPrimary: false,
+        },
+      }),
+    });
+    assert.equal(atomicUnsure.status, 200);
+    assert.equal(atomicUnsure.data.disclosure.disclosureStatus, 'ORIGIN_UNVERIFIED');
+
+    detectorMode = 'suspected';
+    const rerunRes = await api('/api/admin/disclosures/prod-mixed-1/img-rerun-check', adminToken, {
+      method: 'PATCH',
+      body: JSON.stringify({ action: 'rerun_detection' }),
+    });
+    assert.equal(rerunRes.status, 200);
+    assert.equal(rerunRes.data.disclosure.detectorResult, 'ai_likely');
+    assert.equal(rerunRes.data.disclosure.disclosureStatus, 'AI_SUSPECTED');
+    assert.equal(rerunRes.data.disclosure.automatedDecision.disclosureStatus, 'AI_SUSPECTED');
+
+    const refreshedProducts = await api('/api/products', shopperToken);
+    assert.equal(refreshedProducts.status, 200);
+    const updatedMixed = refreshedProducts.data.products.find((p) => p.id === 'prod-mixed-1');
+    const syncedImg = updatedMixed.images.find((i) => i.id === 'img-rerun-check');
+    assert.equal(syncedImg.disclosure.disclosureStatus, 'AI_SUSPECTED');
+
+    // Manual admin override must remain authoritative even after subsequent rerun_detection
+    const manualKeep = await api('/api/admin/disclosures/prod-mixed-1/img-rerun-check', adminToken, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        action: 'mark_origin_unverified',
+        reason: 'Verified studio fixture only; do not label suspected.',
+      }),
+    });
+    assert.equal(manualKeep.status, 200);
+    assert.equal(manualKeep.data.disclosure.disclosureStatus, 'ORIGIN_UNVERIFIED');
+
+    const rerunAfterOverride = await api(
+      '/api/admin/disclosures/prod-mixed-1/img-rerun-check',
+      adminToken,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'rerun_detection' }),
+      }
+    );
+    assert.equal(rerunAfterOverride.status, 200);
+    assert.equal(
+      rerunAfterOverride.data.disclosure.disclosureStatus,
+      'ORIGIN_UNVERIFIED',
+      'rerun_detection must preserve explicit adminDecision while refreshing automatedDecision'
+    );
+    assert.equal(
+      rerunAfterOverride.data.disclosure.automatedDecision.disclosureStatus,
+      'AI_SUSPECTED'
+    );
+  });
+
+  it('provides authenticated customer navigation chatbot grounded only in published products and caller orders', async () => {
+    const unauthChat = await api('/api/assistant/chat', null, {
+      method: 'POST',
+      body: JSON.stringify({ message: 'Hello?' }),
+    });
+    assert.equal(unauthChat.status, 401);
+
+    // Create an unpublished secret draft product and verify it is never surfaced to shopper assistant
+    const draftRes = await api('/api/products', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        id: 'prod-secret-draft',
+        productNameInput: 'Unreleased Phantom Prototype',
+        askingPrice: '$999.00',
+        generatedTitle: 'Unreleased Phantom Prototype',
+        isPublished: false,
+        draftStatus: 'draft',
+      }),
+    });
+    assert.equal(draftRes.status, 201);
+
+    const chatProductsRes = await api('/api/assistant/chat', shopperToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        message: 'Tell me about Heritage Leather Satchel and any phantom products or AI labels.',
+      }),
+    });
+    assert.equal(chatProductsRes.status, 200);
+    assert.ok(typeof chatProductsRes.data.reply === 'string' && chatProductsRes.data.reply.length > 0);
+    assert.ok(
+      !/Unreleased Phantom Prototype/i.test(chatProductsRes.data.reply),
+      'Customer assistant must not expose unpublished draft products'
+    );
+    assert.ok(
+      Array.isArray(chatProductsRes.data.suggestedActions) &&
+        chatProductsRes.data.suggestedActions.some(
+          (a) => a.type === 'open_product' && a.productId === 'prod-mixed-1'
+        )
+    );
+
+    const chatOrdersRes = await api('/api/assistant/chat', shopperToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        message: 'How do I check my orders and shopping bag?',
+      }),
+    });
+    assert.equal(chatOrdersRes.status, 200);
+    assert.ok(
+      chatOrdersRes.data.suggestedActions.some((a) => a.type === 'open_orders')
+    );
+    assert.ok(
+      chatOrdersRes.data.suggestedActions.some((a) => a.type === 'open_cart')
+    );
   });
 });

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import {
+  ProductImage,
   ProductListing,
   StudioApprovalStatus,
   StudioConfig,
@@ -39,8 +40,15 @@ interface AdminProductStudioProps {
   products: ProductListing[];
   activeProductId: string;
   onProductUpdated: (product: ProductListing) => void;
+  onCreateProductWithImage?: (promptText: string, image: ProductImage) => void;
   onToast: (message: string) => void;
 }
+
+const PROMPT_SUGGESTIONS = [
+  'Clean white-background studio packshot, soft diffused key light, crisp shadows, preserving exact proportions and markings',
+  'Editorial lifestyle photograph in natural window light, keeping product silhouette, colour, and branding unchanged',
+  'Macro close-up angle highlighting stitching, material grain, seams, and hardware details in sharp daylight',
+];
 
 const VIEW_OPTIONS: Array<{ id: StudioViewType; label: string; shortLabel: string }> = [
   { id: 'white-background', label: 'White-background packshot', shortLabel: 'White BG' },
@@ -112,6 +120,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
   products,
   activeProductId,
   onProductUpdated,
+  onCreateProductWithImage,
   onToast,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -342,6 +351,48 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
       onToast('Removed reference image.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete reference image.');
+    }
+  };
+
+  const handleUseCatalogPhotoAsRef = async (img: ProductImage) => {
+    if (!activeData || isUploadingRef) return;
+    setIsUploadingRef(true);
+    setError(null);
+    try {
+      const rasterDataUrl = await new Promise<string>((resolve, reject) => {
+        const probe = new Image();
+        probe.crossOrigin = 'anonymous';
+        probe.onload = () => {
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, 1024 / Math.max(probe.width || 1024, probe.height || 1024));
+          canvas.width = Math.max(1, Math.round((probe.width || 600) * scale));
+          canvas.height = Math.max(1, Math.round((probe.height || 450) * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Canvas context unavailable'));
+            return;
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(probe, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        probe.onerror = () => reject(new Error('Could not load catalog photo'));
+        probe.src = img.url;
+      });
+      const res = await api.uploadStudioReferences(activeData.session.id, [
+        {
+          dataUrl: rasterDataUrl,
+          mimeType: 'image/png',
+          fileName: img.name || 'catalog-ref.png',
+        },
+      ]);
+      setActiveData((prev) => (prev ? { ...prev, references: res.references } : prev));
+      onToast(`Added "${img.name}" as reference image.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not attach catalog reference.');
+    } finally {
+      setIsUploadingRef(false);
     }
   };
 
@@ -855,6 +906,33 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 </div>
               )}
             </div>
+
+            {selectedProductId &&
+              (() => {
+                const linkedProd = products.find((p) => p.id === selectedProductId);
+                if (!linkedProd || linkedProd.images.length === 0) return null;
+                return (
+                  <div className="pt-1">
+                    <p className="mb-1.5 text-[11px] font-medium text-[#78716C]">
+                      Or reuse a photo from "{linkedProd.generatedTitle.slice(0, 28)}":
+                    </p>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {linkedProd.images.map((img) => (
+                        <button
+                          key={img.id}
+                          type="button"
+                          disabled={isUploadingRef}
+                          onClick={() => handleUseCatalogPhotoAsRef(img)}
+                          title={`Use ${img.name} as reference`}
+                          className="overflow-hidden rounded border border-[#E5E2DC] bg-[#FAF9F6] hover:border-[#1B4332]"
+                        >
+                          <img src={img.url} alt={img.name} className="h-12 w-full object-contain" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
           </section>
 
           {/* C & D. GENERATION INSTRUCTIONS, VIEW OPTIONS & CONTROLS */}
@@ -949,6 +1027,19 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
               />
             </label>
 
+            <div className="flex flex-wrap gap-1.5">
+              {PROMPT_SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setPrompt((prev) => (prev ? `${prev}. ${s}` : s))}
+                  className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-[10px] font-medium text-[#57534E] hover:border-[#1B4332] hover:text-[#1B4332] text-left"
+                >
+                  + {s.slice(0, 48)}…
+                </button>
+              ))}
+            </div>
+
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -986,6 +1077,33 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 </button>
               )}
             </div>
+
+            {selectedProductId &&
+              (() => {
+                const linkedProd = products.find((p) => p.id === selectedProductId);
+                if (!linkedProd || linkedProd.images.length === 0) return null;
+                return (
+                  <div className="pt-1">
+                    <p className="mb-1.5 text-[11px] font-medium text-[#78716C]">
+                      Or reuse a photo from "{linkedProd.generatedTitle.slice(0, 28)}":
+                    </p>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {linkedProd.images.map((img) => (
+                        <button
+                          key={img.id}
+                          type="button"
+                          disabled={isUploadingRef}
+                          onClick={() => handleUseCatalogPhotoAsRef(img)}
+                          title={`Use ${img.name} as reference`}
+                          className="overflow-hidden rounded border border-[#E5E2DC] bg-[#FAF9F6] hover:border-[#1B4332]"
+                        >
+                          <img src={img.url} alt={img.name} className="h-12 w-full object-contain" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
           </section>
         </div>
 
@@ -1137,6 +1255,43 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                       </>
                     )}
                   </button>
+
+                  {onCreateProductWithImage && selectedImage.approvalStatus !== 'rejected' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onCreateProductWithImage(selectedImage.prompt, {
+                          id: `studio-gallery-${selectedImage.id}`,
+                          name: `${selectedImage.viewType}-${selectedImage.id}.png`,
+                          url: selectedImage.publicUrl,
+                          angleLabel: selectedImage.viewType,
+                          isPrimary: true,
+                          originType: 'ai-generated',
+                          originConfidence: selectedImage.modelUsed,
+                          originReason:
+                            selectedImage.fidelityReview?.explanation ||
+                            'Generated in AI Product Studio.',
+                          disclosure: {
+                            disclosureStatus: 'AI_GENERATED',
+                            customerLabel: 'AI-generated image',
+                            evidenceBasis: 'Internal generation record',
+                            hasGenerationRecord: true,
+                            provenanceVerified: false,
+                            detectorPerformed: false,
+                            determinationSummary:
+                              'This image was generated using Catalog Genius AI Product Studio. The original generation record is available.',
+                            limitation:
+                              'This disclosure identifies how the image was created. It does not guarantee that the image perfectly represents the physical product.',
+                            assignedAt: selectedImage.createdAt,
+                            reviewStatus: 'auto_assigned',
+                          },
+                        })
+                      }
+                      className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+                    >
+                      New Product Draft
+                    </button>
+                  )}
 
                   <a
                     href={selectedImage.publicUrl}

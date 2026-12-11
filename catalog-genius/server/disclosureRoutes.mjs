@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   buildCompactProductImageDisclosure,
   computeImageHash,
+  determineDisclosureDecision,
   DISCLOSURE_METADATA,
   DISCLOSURE_STATUSES,
   evaluateImageDisclosure,
@@ -164,6 +165,7 @@ export async function handleDisclosureRoute({
   readBody,
   store,
   customDetector,
+  mediaStorage = null,
 }) {
   try {
     // ---- PUBLIC CUSTOMER-FACING DISCLOSURE INFO ----
@@ -279,10 +281,30 @@ export async function handleDisclosureRoute({
         customDetector,
       });
 
-      const targetImg = product.images.find((i) => i.id === imageId);
+      let currentImages = Array.isArray(product.images) ? [...product.images] : [];
+      if (!currentImages.some((i) => i.id === imageId) && body.newImage) {
+        const ni = body.newImage;
+        currentImages.push({
+          id: imageId,
+          name: sanitizeFilename(ni.name || body.fileName || 'uploaded-image.png'),
+          url: String(ni.url || body.dataUrl || body.imageUrl || ''),
+          angleLabel: String(ni.angleLabel || 'Uploaded Photo').slice(0, 80),
+          isPrimary: Boolean(ni.isPrimary) || currentImages.length === 0,
+          dimensions: ni.dimensions ? String(ni.dimensions).slice(0, 40) : undefined,
+          originType:
+            record.disclosureStatus === DISCLOSURE_STATUSES.AI_GENERATED ||
+            record.disclosureStatus === DISCLOSURE_STATUSES.AI_MODIFIED ||
+            record.disclosureStatus === DISCLOSURE_STATUSES.AI_SUSPECTED
+              ? 'ai-generated'
+              : 'original',
+          disclosure: buildCompactProductImageDisclosure(record),
+        });
+      }
+
+      const targetImg = currentImages.find((i) => i.id === imageId);
       let updatedProduct = product;
       if (targetImg) {
-        const nextImages = product.images.map((i) =>
+        const nextImages = currentImages.map((i) =>
           i.id === imageId
             ? {
                 ...i,
@@ -400,21 +422,85 @@ export async function handleDisclosureRoute({
       if (action === 'rerun_detection') {
         const product = await store.getProduct(productId);
         const img = product?.images?.find((i) => i.id === imageId);
+
+        let detBuffer;
+        let detMime;
+        if (mediaStorage && img?.url?.startsWith('/api/studio/media/')) {
+          const studioMatch = /^studio-gallery-(.+)$/.exec(String(img.id || ''));
+          const studioRecord = studioMatch
+            ? await store.getStudioImageRecord(studioMatch[1])
+            : null;
+          if (studioRecord) {
+            const loaded = await mediaStorage
+              .readImage({
+                mediaId: studioRecord.id,
+                storagePath: studioRecord.generatedPath,
+                mimeType: studioRecord.mimeType,
+              })
+              .catch(() => null);
+            if (loaded) {
+              detBuffer = loaded.buffer;
+              detMime = loaded.mimeType;
+            }
+          }
+        }
+
         const detector = await runDedicatedDetector({
+          buffer: detBuffer,
+          mimeType: detMime,
           dataUrl: img?.url?.startsWith('data:') ? img.url : undefined,
           fileName: img?.name || imageId,
           customDetector,
         });
+
+        const reDecision = determineDisclosureDecision({
+          generationRecord: existing.generationRecordId
+            ? {
+                id: existing.generationRecordId,
+                modelUsed: existing.generationModel,
+                createdAt: existing.generationTimestamp,
+              }
+            : null,
+          sellerDeclaration: existing.sellerDeclaration,
+          provenance: existing.provenance,
+          detector,
+        });
+
+        const nextStatus = existing.adminDecision
+          ? existing.adminDecision.disclosureStatus
+          : reDecision.disclosureStatus;
+        const nextMeta =
+          DISCLOSURE_METADATA[nextStatus] || DISCLOSURE_METADATA.ORIGIN_UNVERIFIED;
         const now = new Date().toISOString();
+
         const updated = await store.upsertDisclosure({
           ...existing,
+          disclosureStatus: nextStatus,
+          customerLabel: nextMeta.customerLabel,
+          description: nextMeta.summary,
+          evidenceSource: existing.adminDecision
+            ? existing.evidenceSource
+            : reDecision.evidenceSource,
+          reviewStatus: existing.adminDecision
+            ? existing.reviewStatus
+            : reDecision.reviewStatus,
           detectorResult: detector.detectorResult,
           detectorModel: detector.detectorModel,
           detectorScore: detector.detectorScore,
           calibrationStatus: detector.calibrationStatus,
           detectorExplanation: detector.explanation,
+          automatedDecision: {
+            disclosureStatus: reDecision.disclosureStatus,
+            evidenceSource: reDecision.evidenceSource,
+            detectorResult: detector.detectorResult,
+            provenanceStatus: existing.provenanceStatus,
+            explanationDetail: reDecision.explanationDetail,
+            assignedAt: reDecision.assignedAt,
+          },
+          assignedAt: existing.adminDecision ? existing.assignedAt : reDecision.assignedAt,
           updatedAt: now,
         });
+
         await store.addDisclosureHistory({
           id: `dhist-${crypto.randomUUID().slice(0, 12)}`,
           disclosureId: updated.id,
@@ -431,6 +517,25 @@ export async function handleDisclosureRoute({
           snapshot: updated,
           createdAt: now,
         });
+
+        if (product) {
+          const nextImages = product.images.map((i) =>
+            i.id === imageId
+              ? {
+                  ...i,
+                  originType:
+                    updated.disclosureStatus === DISCLOSURE_STATUSES.AI_GENERATED ||
+                    updated.disclosureStatus === DISCLOSURE_STATUSES.AI_MODIFIED ||
+                    updated.disclosureStatus === DISCLOSURE_STATUSES.AI_SUSPECTED
+                      ? 'ai-generated'
+                      : 'original',
+                  disclosure: buildCompactProductImageDisclosure(updated),
+                }
+              : i
+          );
+          await store.updateProductImages(productId, nextImages, 'Just now');
+        }
+
         return sendJson(res, 200, { disclosure: updated });
       }
 

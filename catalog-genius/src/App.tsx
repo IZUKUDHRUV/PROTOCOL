@@ -317,14 +317,8 @@ export function App() {
           })
       )
     ).then(async (entries) => {
-      const uploadedImages = entries.map((e) => e.image);
-      const nextImages = [...activeListing.images, ...uploadedImages];
       try {
-        const persisted = await api.updateProduct(activeListing.id, {
-          images: nextImages,
-          updatedAt: 'Just now',
-        });
-        let latestProduct = persisted;
+        let latestProduct = activeListing;
         for (const entry of entries) {
           const declRes = await api.declareImageOrigin({
             productId: activeListing.id,
@@ -333,6 +327,13 @@ export function App() {
             dataUrl: entry.rawUrl,
             mimeType: entry.file.type,
             fileName: entry.file.name,
+            newImage: {
+              name: entry.image.name,
+              url: entry.rawUrl,
+              angleLabel: entry.image.angleLabel,
+              isPrimary: entry.image.isPrimary,
+              dimensions: entry.image.dimensions,
+            },
           });
           latestProduct = declRes.product || latestProduct;
         }
@@ -480,18 +481,6 @@ export function App() {
     }
   };
 
-  const handleAttachImageToProduct = async (productId: string, image: ProductImage) => {
-    const target = products.find((p) => p.id === productId);
-    if (!target) return;
-    const isFirst = target.images.length === 0;
-    const updatedImages = [...target.images, { ...image, isPrimary: isFirst }];
-    await handleQuickUpdateProduct(
-      productId,
-      { images: updatedImages },
-      'Generated image added to product gallery.'
-    );
-  };
-
   const handleCreateProductWithImage = async (promptText: string, image: ProductImage) => {
     const shortName =
       promptText.trim().split(/[.!?\n]/)[0].slice(0, 60).trim() || 'Generated Product';
@@ -592,7 +581,6 @@ export function App() {
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateUserRole={handleUpdateUserRole}
             onDeleteUser={handleDeleteUser}
-            onAttachImageToProduct={handleAttachImageToProduct}
             onCreateProductWithImage={handleCreateProductWithImage}
             onProductUpdated={(updated) =>
               setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))

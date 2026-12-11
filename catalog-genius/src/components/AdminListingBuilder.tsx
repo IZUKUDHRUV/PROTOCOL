@@ -99,29 +99,59 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
     if (!activeImage || isClassifyingImg) return;
     setIsClassifyingImg(true);
     try {
-      const res = await api.classifyImageOrigin({
-        dataUrl: activeImage.url,
-        fileName: activeImage.name,
+      const updated = await api.updateAdminDisclosure(listing.id, activeImage.id, {
+        action: 'rerun_detection',
       });
-      let nextUrl = activeImage.url;
-      let nextWatermarked = Boolean(activeImage.isWatermarked);
-      if (res.originType === 'ai-generated' && !nextWatermarked) {
-        nextUrl = await applyAiWatermarkToDataUrl(activeImage.url).catch(() => activeImage.url);
-        nextWatermarked = true;
-      }
       const nextImages = listing.images.map((img) =>
         img.id === activeImage.id
           ? {
               ...img,
-              url: nextUrl,
-              originType: res.originType,
-              originConfidence: res.confidence,
-              originReason: res.reason,
-              isWatermarked: nextWatermarked,
+              originType:
+                updated.disclosureStatus === 'AI_GENERATED' ||
+                updated.disclosureStatus === 'AI_MODIFIED' ||
+                updated.disclosureStatus === 'AI_SUSPECTED'
+                  ? ('ai-generated' as const)
+                  : ('original' as const),
+              originConfidence: updated.detectorResult,
+              originReason: updated.detectorExplanation || updated.description,
+              disclosure: {
+                disclosureStatus: updated.disclosureStatus,
+                customerLabel: updated.customerLabel,
+                evidenceBasis: updated.evidenceSource,
+                hasGenerationRecord: Boolean(updated.generationRecordId),
+                provenanceVerified: updated.provenanceStatus.startsWith('c2pa_verified'),
+                detectorPerformed: updated.detectorResult !== 'unavailable',
+                determinationSummary: updated.description,
+                limitation: '',
+                assignedAt: updated.assignedAt,
+                reviewStatus: updated.reviewStatus,
+                imageVersion: updated.imageVersion,
+              },
             }
           : img
       );
       onChangeField('images', nextImages);
+    } catch {
+      // Fallback to basic classifier endpoint if record wasn't persisted yet
+      const res = await api
+        .classifyImageOrigin({
+          dataUrl: activeImage.url,
+          fileName: activeImage.name,
+        })
+        .catch(() => null);
+      if (res) {
+        const nextImages = listing.images.map((img) =>
+          img.id === activeImage.id
+            ? {
+                ...img,
+                originType: res.originType,
+                originConfidence: res.confidence,
+                originReason: res.reason,
+              }
+            : img
+        );
+        onChangeField('images', nextImages);
+      }
     } finally {
       setIsClassifyingImg(false);
     }

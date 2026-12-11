@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { runCustomerSupportChat } from './customerChat.mjs';
 import {
   hashPassword,
   parsePriceToCents,
@@ -14,6 +15,7 @@ import { exportProductsToShopify } from './shopifyExport.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
 import { handleStudioRoute } from './studioRoutes.mjs';
+import { checkStudioRateLimit } from './studioSecurity.mjs';
 import { createSqliteStudioStore } from './studioStore.mjs';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -278,6 +280,51 @@ export function createRequestHandler(db, options = {}) {
         if (handled) return;
       }
 
+      // ---- CUSTOMER AI SUPPORT ASSISTANT ----
+      if (method === 'POST' && path === '/api/assistant/chat') {
+        const rate = checkStudioRateLimit(user.id, 'customer_chat');
+        if (!rate.allowed) {
+          return sendJson(
+            res,
+            429,
+            { error: `Too many chat messages. Try again in ${rate.retryAfterSec}s.` },
+            { 'Retry-After': String(rate.retryAfterSec) }
+          );
+        }
+        const body = await readJsonBody(req, 1024 * 1024);
+        const pubRows = db
+          .prepare('SELECT * FROM products WHERE is_published = 1 ORDER BY rowid DESC')
+          .all();
+        const publishedProducts = await syncProductDisclosures({
+          store: disclosureStore,
+          products: pubRows.map(rowToProduct),
+          actorUser: user,
+          customDetector,
+          mediaStorage: studioMediaStorage,
+        });
+        const orderRows = db
+          .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC')
+          .all(user.id);
+        try {
+          const out = await runCustomerSupportChat({
+            message: body.message,
+            history: body.history,
+            publishedProducts,
+            customerOrders: orderRows.map(rowToOrder),
+            customerDisplayName: user.displayName,
+          });
+          return sendJson(res, 200, out);
+        } catch (chatErr) {
+          const statusCode =
+            chatErr && typeof chatErr === 'object' && 'statusCode' in chatErr
+              ? Number(chatErr.statusCode)
+              : 500;
+          return sendJson(res, statusCode, {
+            error: chatErr instanceof Error ? chatErr.message : 'Assistant request failed.',
+          });
+        }
+      }
+
       // ---- IMAGE TRANSPARENCY & DISCLOSURES ----
       if (path.startsWith('/api/disclosures') || path.startsWith('/api/admin/disclosures')) {
         const handled = await handleDisclosureRoute({
@@ -290,6 +337,7 @@ export function createRequestHandler(db, options = {}) {
           readBody: readJsonBody,
           store: disclosureStore,
           customDetector,
+          mediaStorage: studioMediaStorage,
         });
         if (handled) return;
       }
