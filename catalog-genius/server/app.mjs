@@ -82,12 +82,19 @@ function getSessionToken(req) {
   return cookies[COOKIE_NAME] || null;
 }
 
-function createSessionCookie(token, clear = false) {
+function isHttpsRequest(req) {
+  if (!req) return false;
+  const proto = String(req.headers?.['x-forwarded-proto'] || '').toLowerCase();
+  return proto === 'https' || Boolean(req.socket?.encrypted);
+}
+
+function createSessionCookie(token, clear = false, req = null) {
+  const securePart = isHttpsRequest(req) ? '; Secure' : '';
   if (clear) {
-    return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+    return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${securePart}`;
   }
   const maxAge = Math.floor(SESSION_TTL_MS / 1000);
-  return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+  return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${securePart}`;
 }
 
 export function createRequestHandler(db, options = {}) {
@@ -194,7 +201,7 @@ export function createRequestHandler(db, options = {}) {
           res,
           201,
           { user, token },
-          { 'Set-Cookie': createSessionCookie(token) }
+          { 'Set-Cookie': createSessionCookie(token, false, req) }
         );
       }
 
@@ -227,7 +234,7 @@ export function createRequestHandler(db, options = {}) {
           res,
           200,
           { user, token },
-          { 'Set-Cookie': createSessionCookie(token) }
+          { 'Set-Cookie': createSessionCookie(token, false, req) }
         );
       }
 
@@ -240,7 +247,7 @@ export function createRequestHandler(db, options = {}) {
           res,
           200,
           { ok: true },
-          { 'Set-Cookie': createSessionCookie('', true) }
+          { 'Set-Cookie': createSessionCookie('', true, req) }
         );
       }
 

@@ -6,12 +6,34 @@
   html {
     font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     background-color: #f7f6f2;
     color: #1c1917;
+    overflow-x: clip;
+    min-height: 100dvh;
   }
+
+  /* Prevent automatic viewport zoom on iOS/Android mobile browsers when focusing inputs */
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 ::-webkit-scrollbar {

@@ -17,7 +17,7 @@ function start(name, cmd, args) {
 }
 
 start('api', 'node', ['server/index.mjs']);
-start('web', 'npx', ['vite', '--host', '127.0.0.1', '--port', '5174']);
+start('web', 'npx', ['vite', '--host', '0.0.0.0', '--port', '5174']);
 
 function shutdown() {
   for (const c of children) {

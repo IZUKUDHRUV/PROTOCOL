@@ -206,7 +206,7 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
       {/* Main Split Workspace */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* LEFT COLUMN: CUSTOMER REVIEWS FEED */}
-        <section className="lg:col-span-5 rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card flex flex-col max-h-[680px]">
+        <section className="lg:col-span-5 rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card flex flex-col max-h-[460px] lg:max-h-[680px]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EDE8] pb-3">
             <div>
               <h2 className="text-sm font-bold text-[#1C1917]">Customer Reviews Queue</h2>
@@ -385,7 +385,7 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
         </section>
 
         {/* RIGHT COLUMN: DEDICATED AI REVIEW & SUPPORT CHATBOT */}
-        <section className="lg:col-span-7 rounded-xl border border-[#E5E2DC] bg-white shadow-card flex flex-col h-[680px] overflow-hidden">
+        <section className="lg:col-span-7 rounded-xl border border-[#E5E2DC] bg-white shadow-card flex flex-col h-[min(74dvh,560px)] lg:h-[680px] overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#1B4332] px-5 py-3.5 text-white">
             <div className="flex items-center gap-2.5">
               <MessageSquareText className="h-5 w-5 shrink-0" aria-hidden="true" />

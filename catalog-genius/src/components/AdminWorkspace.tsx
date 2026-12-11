@@ -152,8 +152,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   return (
     <div className="space-y-6">
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] pb-3">
-        <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[#E5E2DC] pb-3">
+        <div className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
           {[
             { id: 'overview', label: 'Admin Panel', Icon: LayoutGrid },
             { id: 'builder', label: 'Listing Builder', Icon: FileEdit },
@@ -169,33 +169,33 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 key={id}
                 type="button"
                 onClick={() => onChangeTab(id as AdminTab)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
                   active
                     ? 'bg-[#1C1917] text-white'
                     : 'text-[#57534E] hover:bg-white hover:text-[#1C1917]'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {label}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setIsExportOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
           >
             Export to Shopify
           </button>
           <button
             type="button"
             onClick={onCreateProduct}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             New Product
           </button>
         </div>

@@ -136,38 +136,38 @@ export function App() {
   // ---- SHOPPER AREA (Read-only catalog + Purchase only) ----
   if (user.role !== 'admin') {
     return (
-      <div className="min-h-screen bg-[#F7F6F2] text-[#1C1917]">
+      <div className="min-h-[100dvh] bg-[#F7F6F2] text-[#1C1917] pb-20 sm:pb-6">
         <header className="sticky top-0 z-30 border-b border-[#E5E2DC] bg-white">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B4332] text-white">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1B4332] text-white">
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               </div>
-              <div>
-                <span className="text-base font-bold tracking-tight text-[#1C1917]">
+              <div className="min-w-0">
+                <span className="block truncate text-sm sm:text-base font-bold tracking-tight text-[#1C1917]">
                   Catalog Genius
                 </span>
                 <p className="text-[11px] text-[#78716C]">Storefront</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="rounded border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium text-[#44403C]">
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="max-w-[110px] sm:max-w-none truncate rounded border border-[#E5E2DC] bg-[#FAF9F6] px-2 sm:px-2.5 py-1 text-xs font-medium text-[#44403C]">
                 {user.displayName}
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                Sign Out
+                <span className="hidden xs:inline sm:inline">Sign Out</span>
               </button>
             </div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
           {dataLoading ? (
             <div className="rounded-xl border border-[#E5E2DC] bg-white py-16 text-center text-sm text-[#78716C]">
               Loading products…
@@ -515,39 +515,41 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#1C1917]">
+    <div className="min-h-[100dvh] bg-[#F7F6F2] text-[#1C1917] pb-6">
       <header className="sticky top-0 z-30 border-b border-[#E5E2DC] bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B4332] text-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1B4332] text-white">
               <Package className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-bold tracking-tight text-[#1C1917]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="truncate text-sm sm:text-base font-bold tracking-tight text-[#1C1917]">
                 Catalog Genius
               </span>
-              <span className="inline-flex items-center gap-1 rounded border border-[#C2DDD0] bg-[#EFF6F2] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1B4332]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#C2DDD0] bg-[#EFF6F2] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1B4332]">
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                 Admin
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-medium text-[#57534E]">{user.displayName}</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:inline text-xs font-medium text-[#57534E]">
+              {user.displayName}
+            </span>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              Sign Out
+              <span className="hidden xs:inline sm:inline">Sign Out</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
         {storageMode === 'ephemeral-tmp' && (
           <div className="mb-5 rounded-lg border border-[#F3D3A3] bg-[#FEF7EC] px-4 py-2.5 text-xs text-[#92400E]">
             <strong>Temporary Cloud Storage:</strong> Vercel `/tmp` resets on cold starts. Connect{' '}

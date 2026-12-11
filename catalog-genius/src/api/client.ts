@@ -21,16 +21,32 @@ import {
 } from '../types/catalog';
 
 const TOKEN_STORAGE_KEY = 'catalog_genius_token';
+let inMemoryToken: string | null = null;
 
 export function getStoredToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
+    const local = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (local) {
+      inMemoryToken = local;
+      return local;
+    }
   } catch {
-    return null;
+    // Ignore storage errors (e.g. strict mobile private browsing / WebViews)
   }
+  try {
+    const sess = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    if (sess) {
+      inMemoryToken = sess;
+      return sess;
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+  return inMemoryToken;
 }
 
 export function setStoredToken(token: string | null) {
+  inMemoryToken = token;
   try {
     if (token) {
       localStorage.setItem(TOKEN_STORAGE_KEY, token);
@@ -38,7 +54,16 @@ export function setStoredToken(token: string | null) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
     }
   } catch {
-    // Ignore storage errors
+    // Fallback handled below
+  }
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // In-memory token remains active for current tab session
   }
 }
 
@@ -52,11 +77,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, {
-    ...options,
-    credentials: 'include',
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      ...options,
+      credentials: 'include',
+      headers,
+    });
+  } catch (networkErr) {
+    if (networkErr instanceof DOMException && networkErr.name === 'AbortError') {
+      throw networkErr;
+    }
+    throw new Error('Network error reaching Catalog Genius. Please check your connection and retry.');
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

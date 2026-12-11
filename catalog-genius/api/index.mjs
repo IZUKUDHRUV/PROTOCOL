@@ -182,12 +182,19 @@ function getSessionToken(req) {
   return cookies[COOKIE_NAME] || null;
 }
 
-function createSessionCookie(token, clear = false) {
+function isHttpsRequest(req) {
+  if (!req) return false;
+  const proto = String(req.headers?.['x-forwarded-proto'] || '').toLowerCase();
+  return proto === 'https' || Boolean(req.socket?.encrypted);
+}
+
+function createSessionCookie(token, clear = false, req = null) {
+  const securePart = isHttpsRequest(req) ? '; Secure' : '';
   if (clear) {
-    return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+    return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${securePart}`;
   }
   const maxAge = Math.floor(SESSION_TTL_MS / 1000);
-  return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+  return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${securePart}`;
 }
 
 function sendJson(res, status, data, extraHeaders = {}) {
@@ -327,7 +334,12 @@ export default async function handler(req, res) {
 
       const user = sanitizeUser(newUser);
       const token = signToken(user);
-      return sendJson(res, 201, { user, token }, { 'Set-Cookie': createSessionCookie(token) });
+      return sendJson(
+        res,
+        201,
+        { user, token },
+        { 'Set-Cookie': createSessionCookie(token, false, req) }
+      );
     }
 
     if (method === 'POST' && pathName === '/api/auth/login') {
@@ -346,11 +358,21 @@ export default async function handler(req, res) {
 
       const user = sanitizeUser(found);
       const token = signToken(user);
-      return sendJson(res, 200, { user, token }, { 'Set-Cookie': createSessionCookie(token) });
+      return sendJson(
+        res,
+        200,
+        { user, token },
+        { 'Set-Cookie': createSessionCookie(token, false, req) }
+      );
     }
 
     if (method === 'POST' && pathName === '/api/auth/logout') {
-      return sendJson(res, 200, { ok: true }, { 'Set-Cookie': createSessionCookie('', true) });
+      return sendJson(
+        res,
+        200,
+        { ok: true },
+        { 'Set-Cookie': createSessionCookie('', true, req) }
+      );
     }
 
     if (method === 'GET' && pathName === '/api/auth/me') {

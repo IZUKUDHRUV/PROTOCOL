@@ -94,13 +94,13 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40">
+    <div className="fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] right-3 sm:bottom-5 sm:right-5 z-40">
       {!isOpen ? (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open Catalog Genius customer assistant"
-          className="inline-flex items-center gap-2 rounded-full bg-[#1B4332] px-4 py-3 text-xs font-semibold text-white shadow-elevated transition hover:bg-[#143628]"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#1B4332] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated transition hover:bg-[#143628]"
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
           Catalog Assistant
@@ -109,7 +109,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
         <div
           role="dialog"
           aria-label="Catalog Genius customer assistant"
-          className="flex h-[480px] max-h-[80vh] w-[calc(100vw-2.5rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white shadow-elevated"
+          className="fixed bottom-3 left-3 right-3 sm:static flex h-[min(78dvh,500px)] sm:w-[380px] flex-col overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white shadow-elevated"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#1B4332] px-4 py-3 text-white">

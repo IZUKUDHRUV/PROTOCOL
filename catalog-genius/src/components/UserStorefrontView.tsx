@@ -198,12 +198,12 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 w-full sm:w-auto">
           <div className="flex rounded-lg border border-[#E5E2DC] bg-white p-0.5">
             <button
               type="button"
               onClick={() => setSubTab('shop')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                 subTab === 'shop'
                   ? 'bg-[#1C1917] text-white'
                   : 'text-[#57534E] hover:text-[#1C1917]'
@@ -215,7 +215,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             <button
               type="button"
               onClick={() => setSubTab('orders')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                 subTab === 'orders'
                   ? 'bg-[#1C1917] text-white'
                   : 'text-[#57534E] hover:text-[#1C1917]'
@@ -229,7 +229,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
           >
             <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
             Bag ({cartCount})
@@ -454,12 +454,12 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       {/* Read-Only Product Detail Modal */}
       {selectedProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/50 p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1C1917]/50 p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-elevated">
-            <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-3">
+          <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl sm:rounded-xl border border-[#E5E2DC] bg-white shadow-elevated">
+            <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-4 sm:px-5 py-3">
               <span className="text-xs font-medium text-[#57534E] truncate">
                 {selectedProduct.generatedCategory}
               </span>
@@ -467,13 +467,13 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                 type="button"
                 onClick={() => setSelectedProduct(null)}
                 aria-label="Close product details"
-                className="rounded p-1 text-[#57534E] hover:bg-[#E5E2DC]/60"
+                className="flex h-9 w-9 items-center justify-center rounded-md text-[#57534E] hover:bg-[#E5E2DC]/60"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="overflow-y-auto p-6 grid grid-cols-1 gap-6 md:grid-cols-12">
+            <div className="overflow-y-auto p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-12">
               <div className="md:col-span-5 space-y-3">
                 <div className="relative overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]">
                   {selectedProduct.images[detailPhotoIdx] ? (
@@ -886,7 +886,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             </div>
 
             {cart.length > 0 && (
-              <div className="border-t border-[#E5E2DC] bg-[#FAF9F6] p-5 space-y-3">
+              <div className="border-t border-[#E5E2DC] bg-[#FAF9F6] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3">
                 <div className="flex items-center justify-between text-sm font-bold text-[#1C1917]">
                   <span>Total</span>
                   <span className="font-mono">{formatCents(cartTotalCents)}</span>
@@ -895,7 +895,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   type="submit"
                   form="checkout-form"
                   disabled={isCheckingOut}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#143628] disabled:opacity-60"
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#143628] disabled:opacity-60"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   {isCheckingOut ? 'Placing Order…' : 'Complete Purchase'}
