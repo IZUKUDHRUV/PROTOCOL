@@ -1,8 +1,12 @@
 import {
+  ActivityLogRecord,
   AdminImageDisclosureRecord,
   AdminUserRecord,
   AuthUser,
+  BatchJobRecord,
   DisclosureHistoryEntry,
+  ForensicsReport,
+  GeneratedAiListingResult,
   ImageProcessingAnalysis,
   Order,
   OrderStatus,
@@ -10,6 +14,8 @@ import {
   ProductReview,
   PublicImageDisclosure,
   SellerDeclarationOption,
+  StoreIntegrationSummary,
+  StoreSettings,
   StudioApprovalStatus,
   StudioConfig,
   StudioGeneratedImage,
@@ -460,10 +466,11 @@ export const api = {
     return res.disclosure;
   },
 
-  // ---- CUSTOMER SUPPORT AI CHATBOT ----
+  // ---- CUSTOMER SUPPORT & MERCHANT ASSISTANT CHATBOT ----
   async customerChat(payload: {
     message: string;
     history: Array<{ role: 'user' | 'assistant'; text: string }>;
+    pageContext?: { area?: string; productTitle?: string; role?: string };
   }): Promise<{
     reply: string;
     model: string;
@@ -542,6 +549,185 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  // ---- CATALOG GENIUS 2.0 SAAS WORKFLOWS ----
+  async bulkDeleteProducts(ids: string[]): Promise<{ deletedCount: number }> {
+    return request('/api/admin/products/bulk-delete', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    });
+  },
+
+  async duplicateProduct(id: string): Promise<ProductListing> {
+    const res = await request<{ product: ProductListing }>(
+      `/api/admin/products/${encodeURIComponent(id)}/duplicate`,
+      { method: 'POST' }
+    );
+    return res.product;
+  },
+
+  async generateAiListing(payload: {
+    productName: string;
+    sellerNotes?: string;
+    brand?: string;
+    category?: string;
+    material?: string;
+    color?: string;
+    size?: string;
+    dimensions?: string;
+    weightGrams?: string;
+    price?: string;
+    marketplace?: string;
+    tone?: string;
+    language?: string;
+    section?: string;
+  }): Promise<GeneratedAiListingResult> {
+    const res = await request<{ listing: GeneratedAiListingResult }>(
+      '/api/admin/generate-listing',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.listing;
+  },
+
+  async listForensicsReports(): Promise<ForensicsReport[]> {
+    const res = await request<{ reports: ForensicsReport[] }>('/api/admin/forensics/reports');
+    return res.reports;
+  },
+
+  async analyzeForensics(payload: {
+    dataUrl?: string;
+    imageUrl?: string;
+    mimeType?: string;
+    fileName?: string;
+    productId?: string;
+    imageId?: string;
+  }): Promise<ForensicsReport> {
+    const res = await request<{ report: ForensicsReport }>('/api/admin/forensics/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.report;
+  },
+
+  async listIntegrations(): Promise<{
+    shopify: StoreIntegrationSummary | null;
+    woocommerce: StoreIntegrationSummary | null;
+  }> {
+    return request('/api/admin/integrations');
+  },
+
+  async connectShopify(payload: {
+    storeDomain: string;
+    accessToken: string;
+  }): Promise<StoreIntegrationSummary> {
+    const res = await request<{ integration: StoreIntegrationSummary }>(
+      '/api/admin/integrations/shopify/connect',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.integration;
+  },
+
+  async importShopifyProducts(): Promise<{ importedCount: number; products: ProductListing[] }> {
+    return request('/api/admin/integrations/shopify/import', { method: 'POST' });
+  },
+
+  async exportShopifyConnected(payload: {
+    productIds?: string[];
+    publishStatus?: 'active' | 'draft';
+    storeDomain?: string;
+    accessToken?: string;
+  }): Promise<{
+    exported: Array<{ productId: string; shopifyProductId: number; title: string; adminUrl: string }>;
+    errors: Array<{ productId: string; title: string; error: string }>;
+  }> {
+    return request('/api/admin/integrations/shopify/export', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async disconnectShopify(): Promise<void> {
+    await request('/api/admin/integrations/shopify', { method: 'DELETE' });
+  },
+
+  async connectWooCommerce(payload: {
+    storeUrl: string;
+    consumerKey: string;
+    consumerSecret: string;
+  }): Promise<StoreIntegrationSummary> {
+    const res = await request<{ integration: StoreIntegrationSummary }>(
+      '/api/admin/integrations/woocommerce/connect',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.integration;
+  },
+
+  async exportWooCommerceConnected(payload: {
+    productIds?: string[];
+    publishStatus?: 'publish' | 'draft';
+  }): Promise<{
+    exported: Array<{ productId: string; wooProductId: number; title: string; permalink: string }>;
+    errors: Array<{ productId: string; title: string; error: string }>;
+  }> {
+    return request('/api/admin/integrations/woocommerce/export', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async disconnectWooCommerce(): Promise<void> {
+    await request('/api/admin/integrations/woocommerce', { method: 'DELETE' });
+  },
+
+  async listBatches(): Promise<BatchJobRecord[]> {
+    const res = await request<{ batches: BatchJobRecord[] }>('/api/admin/batches');
+    return res.batches;
+  },
+
+  async createBatchJob(payload: {
+    csvText: string;
+    fileName?: string;
+    marketplace?: string;
+    language?: string;
+  }): Promise<{ batch: BatchJobRecord; products: ProductListing[] }> {
+    return request('/api/admin/batches', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async listActivity(): Promise<ActivityLogRecord[]> {
+    const res = await request<{ activities: ActivityLogRecord[] }>('/api/admin/activity');
+    return res.activities;
+  },
+
+  async getSettings(): Promise<{
+    settings: StoreSettings;
+    credentials: {
+      geminiConfigured: boolean;
+      dashscopeConfigured: boolean;
+      stockSearchConfigured: boolean;
+    };
+  }> {
+    return request('/api/admin/settings');
+  },
+
+  async saveSettings(settings: Partial<StoreSettings>): Promise<StoreSettings> {
+    const res = await request<{ settings: StoreSettings }>('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
+    return res.settings;
   },
 };
 

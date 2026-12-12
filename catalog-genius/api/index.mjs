@@ -8,6 +8,8 @@ import { createStateDisclosureStore } from '../server/disclosureStore.mjs';
 import { runImageGenerationAgent } from '../server/imageAgent.mjs';
 import { classifyImageOrigin } from '../server/imageClassifier.mjs';
 import { analyzeImageForProcessing } from '../server/imageProcessor.mjs';
+import { handleSaasRoute } from '../server/saasRoutes.mjs';
+import { createStateSaasStore } from '../server/saasStore.mjs';
 import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from '../server/sampleCatalog.mjs';
 import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
@@ -411,9 +413,10 @@ export default async function handler(req, res) {
 
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
     const disclosureStore = createStateDisclosureStore(state, () => saveState(state));
+    const saasStore = createStateSaasStore(state, () => saveState(state));
+    const studioStore = createStateStudioStore(state, () => saveState(state));
     const studioMediaStorage = createStudioMediaStorage();
     if (pathName.startsWith('/api/studio/')) {
-      const studioStore = createStateStudioStore(state, () => saveState(state));
       const studioGeminiService = createStudioGeminiService();
       const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
       const handled = await handleStudioRoute({
@@ -466,6 +469,7 @@ export default async function handler(req, res) {
           publishedReviews,
           customerOrders,
           customerDisplayName: user.displayName,
+          pageContext: body.pageContext || null,
         });
         return sendJson(res, 200, out);
       } catch (chatErr) {
@@ -641,6 +645,24 @@ export default async function handler(req, res) {
         await saveState(state);
         return sendJson(res, 200, { ok: true });
       }
+    }
+
+    // ---- SAAS WORKFLOWS (Forensics, AI Listing, Integrations, Batch, Activity, Settings) ----
+    if (
+      await handleSaasRoute({
+        method,
+        pathName,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        saasStore,
+        studioStore,
+        mediaStorage: studioMediaStorage,
+        disclosureStore,
+      })
+    ) {
+      return;
     }
 
     // ---- IMAGE TRANSPARENCY & DISCLOSURES ----

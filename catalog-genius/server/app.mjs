@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { runAdminReviewChat, runCustomerSupportChat } from './customerChat.mjs';
 import {
+  extractProductExtras,
   hashPassword,
   parsePriceToCents,
   rowToOrder,
@@ -13,6 +14,8 @@ import { createSqliteDisclosureStore } from './disclosureStore.mjs';
 import { runImageGenerationAgent } from './imageAgent.mjs';
 import { classifyImageOrigin } from './imageClassifier.mjs';
 import { analyzeImageForProcessing } from './imageProcessor.mjs';
+import { handleSaasRoute } from './saasRoutes.mjs';
+import { createSqliteSaasStore } from './saasStore.mjs';
 import { exportProductsToShopify } from './shopifyExport.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
@@ -101,6 +104,7 @@ function createSessionCookie(token, clear = false, req = null) {
 export function createRequestHandler(db, options = {}) {
   const studioStore = createSqliteStudioStore(db);
   const disclosureStore = createSqliteDisclosureStore(db);
+  const saasStore = createSqliteSaasStore(db);
   const studioMediaStorage = options.studioMediaStorage || createStudioMediaStorage();
   const studioGeminiService = options.studioGeminiService || createStudioGeminiService();
   const customDetector = options.disclosureDetector;
@@ -328,6 +332,7 @@ export function createRequestHandler(db, options = {}) {
             publishedReviews,
             customerOrders: orderRows.map(rowToOrder),
             customerDisplayName: user.displayName,
+            pageContext: body.pageContext || null,
           });
           return sendJson(res, 200, out);
         } catch (chatErr) {
@@ -508,6 +513,25 @@ export function createRequestHandler(db, options = {}) {
         }
       }
 
+      // ---- SAAS WORKFLOWS (Forensics, AI Listing, Integrations, Batch, Activity, Settings) ----
+      if (
+        await handleSaasRoute({
+          method,
+          pathName: path,
+          req,
+          res,
+          user,
+          readBody: readJsonBody,
+          saasStore,
+          studioStore,
+          mediaStorage: studioMediaStorage,
+          disclosureStore,
+          customDetector,
+        })
+      ) {
+        return;
+      }
+
       // ---- IMAGE TRANSPARENCY & DISCLOSURES ----
       if (path.startsWith('/api/disclosures') || path.startsWith('/api/admin/disclosures')) {
         const handled = await handleDisclosureRoute({
@@ -555,14 +579,15 @@ export function createRequestHandler(db, options = {}) {
             : parsePriceToCents(p.askingPrice);
         const stockQty =
           typeof p.stockQty === 'number' && p.stockQty >= 0 ? Math.floor(p.stockQty) : 1;
+        const extras = extractProductExtras(p);
 
         db.prepare(`
           INSERT INTO products (
             id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
             marketplace, tone, images_json, generated_title, generated_description,
             generated_category, generated_tags_json, attributes_json, suggested_price_range,
-            authenticity_json, draft_status, is_published, is_edited, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            authenticity_json, extra_json, draft_status, is_published, is_edited, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           id,
           String(p.productNameInput || 'New Product'),
@@ -580,11 +605,21 @@ export function createRequestHandler(db, options = {}) {
           JSON.stringify(Array.isArray(p.attributes) ? p.attributes : []),
           String(p.suggestedPriceRange || '₹3,800 – ₹7,999'),
           JSON.stringify(p.authenticity || {}),
+          JSON.stringify(extras),
           String(p.draftStatus || 'draft'),
           p.isPublished ? 1 : 0,
           p.isEdited ? 1 : 0,
           String(p.updatedAt || 'Just now')
         );
+
+        await saasStore.logActivity({
+          actorUserId: user.id,
+          actorUsername: user.username,
+          actionType: 'product_created',
+          entityType: 'product',
+          entityId: id,
+          summary: `Created product "${String(p.generatedTitle || p.productNameInput || id)}"`,
+        });
 
         const created = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
         const [hydratedCreated] = await syncProductDisclosures({
@@ -622,6 +657,14 @@ export function createRequestHandler(db, options = {}) {
               ? Math.floor(p.stockQty)
               : existing.stock_qty;
 
+          let existingExtras = {};
+          try {
+            existingExtras = existing.extra_json ? JSON.parse(existing.extra_json) : {};
+          } catch {
+            existingExtras = {};
+          }
+          const nextExtras = extractProductExtras(p, existingExtras);
+
           db.prepare(`
             UPDATE products SET
               product_name_input = ?,
@@ -639,6 +682,7 @@ export function createRequestHandler(db, options = {}) {
               attributes_json = ?,
               suggested_price_range = ?,
               authenticity_json = ?,
+              extra_json = ?,
               draft_status = ?,
               is_published = ?,
               is_edited = ?,
@@ -660,12 +704,22 @@ export function createRequestHandler(db, options = {}) {
             p.attributes !== undefined ? JSON.stringify(p.attributes) : existing.attributes_json,
             p.suggestedPriceRange !== undefined ? String(p.suggestedPriceRange) : existing.suggested_price_range,
             p.authenticity !== undefined ? JSON.stringify(p.authenticity) : existing.authenticity_json,
+            JSON.stringify(nextExtras),
             p.draftStatus !== undefined ? String(p.draftStatus) : existing.draft_status,
             p.isPublished !== undefined ? (p.isPublished ? 1 : 0) : existing.is_published,
             p.isEdited !== undefined ? (p.isEdited ? 1 : 0) : existing.is_edited,
             p.updatedAt !== undefined ? String(p.updatedAt) : 'Just now',
             productId
           );
+
+          await saasStore.logActivity({
+            actorUserId: user.id,
+            actorUsername: user.username,
+            actionType: 'product_updated',
+            entityType: 'product',
+            entityId: productId,
+            summary: `Updated product "${p.generatedTitle || existing.generated_title}"`,
+          });
 
           const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
           const [hydratedUpdated] = await syncProductDisclosures({
