@@ -7,7 +7,7 @@ import { handleDisclosureRoute, syncProductDisclosures } from '../server/disclos
 import { createStateDisclosureStore } from '../server/disclosureStore.mjs';
 import { runImageGenerationAgent } from '../server/imageAgent.mjs';
 import { classifyImageOrigin } from '../server/imageClassifier.mjs';
-import { INITIAL_SAMPLE_PRODUCTS } from '../server/sampleCatalog.mjs';
+import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from '../server/sampleCatalog.mjs';
 import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
@@ -33,6 +33,7 @@ function emptyState() {
     products: JSON.parse(JSON.stringify(INITIAL_SAMPLE_PRODUCTS)),
     orders: [],
     reviews: [],
+    inrMigrated: true,
   };
 }
 
@@ -45,6 +46,25 @@ function getKvConfig() {
   return null;
 }
 
+async function migrateLoadedState(state) {
+  if (!state || state.inrMigrated || !Array.isArray(state.products)) return state;
+  let dirty = false;
+  state.products = state.products.map((p) => {
+    const { changed, product } = migrateProductToInr(p);
+    if (changed) dirty = true;
+    return product;
+  });
+  state.inrMigrated = true;
+  if (dirty) {
+    try {
+      await saveState(state);
+    } catch {
+      // Persist best-effort
+    }
+  }
+  return state;
+}
+
 async function loadState() {
   const kv = getKvConfig();
   if (kv) {
@@ -55,18 +75,19 @@ async function loadState() {
       const payload = await res.json();
       if (payload && typeof payload.result === 'string' && payload.result) {
         const parsed = JSON.parse(payload.result);
-        return typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
+        const stateObj = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
+        return await migrateLoadedState(stateObj);
       }
     }
     return emptyState();
   }
 
-  if (memoryState) return memoryState;
+  if (memoryState) return await migrateLoadedState(memoryState);
   try {
     if (fs.existsSync(TMP_FILE)) {
       const raw = fs.readFileSync(TMP_FILE, 'utf8');
       memoryState = JSON.parse(raw);
-      return memoryState;
+      return await migrateLoadedState(memoryState);
     }
   } catch {
     // Ignore read errors
@@ -662,7 +683,7 @@ export default async function handler(req, res) {
         id: String(p.id || `product-${Date.now()}`),
         productNameInput: String(p.productNameInput || 'New Product'),
         sellerNotes: String(p.sellerNotes || ''),
-        askingPrice: String(p.askingPrice || '$0.00'),
+        askingPrice: String(p.askingPrice || '₹0.00'),
         priceCents:
           typeof p.priceCents === 'number' && p.priceCents >= 0
             ? Math.round(p.priceCents)
@@ -676,7 +697,7 @@ export default async function handler(req, res) {
         generatedCategory: String(p.generatedCategory || 'Featured Catalog'),
         generatedTags: Array.isArray(p.generatedTags) ? p.generatedTags : [],
         attributes: Array.isArray(p.attributes) ? p.attributes : [],
-        suggestedPriceRange: String(p.suggestedPriceRange || '$45 – $95'),
+        suggestedPriceRange: String(p.suggestedPriceRange || '₹3,800 – ₹7,999'),
         authenticity: p.authenticity || {},
         draftStatus: String(p.draftStatus || 'draft'),
         isPublished: Boolean(p.isPublished),

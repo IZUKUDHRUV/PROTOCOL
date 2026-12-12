@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { formatCents } from '../api/client';
 import { SAMPLE_PRODUCTS } from '../data/sampleProducts';
 import { generateListingFromInput } from './aiCatalogEngine';
 
 describe('Catalog Genius AI engine', () => {
+  it('uses INR pricing across sample products and formats paise cleanly', () => {
+    expect(SAMPLE_PRODUCTS.every((p) => p.askingPrice.startsWith('₹'))).toBe(true);
+    expect(formatCents(2199900)).toBe('₹21,999.00');
+  });
+
   it('includes realistic sample products covering all three authenticity statuses', () => {
     const statuses = new Set(SAMPLE_PRODUCTS.map((p) => p.authenticity.status));
     expect(statuses.has('No obvious concerns')).toBe(true);

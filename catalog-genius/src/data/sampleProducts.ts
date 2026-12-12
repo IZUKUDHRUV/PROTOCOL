@@ -60,7 +60,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
     productNameInput: 'Sony WH-1000XM5 Wireless Headphones Midnight Blue',
     sellerNotes:
       'Open-box condition, tested once at desk. Includes original retail box, carrying case, USB-C cable, and 3.5mm audio cord. Purchased from authorized retailer; serial S01-6049218-B matches box sticker.',
-    askingPrice: '$259.00',
+    askingPrice: '₹21,999.00',
     marketplace: 'ebay',
     tone: 'balanced',
     images: [
@@ -108,7 +108,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
       { id: 'attr-5', key: 'Connectivity', value: 'Bluetooth 5.2, 3.5mm Wired, USB-C', source: 'ai' },
       { id: 'attr-6', key: 'Serial / Identifier', value: 'S01-6049218-B (Box & Label)', source: 'ai' },
     ],
-    suggestedPriceRange: '$245 – $280',
+    suggestedPriceRange: '₹20,500 – ₹23,999',
     authenticity: {
       status: 'No obvious concerns',
       summary:
@@ -159,7 +159,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
     productNameInput: 'Vintage Silk Scarf Brides de Gala 90cm',
     sellerNotes:
       'Estate find, 100% silk twill 90cm square with hand-rolled edges. No original orange box or receipt. Care label photo is slightly dim.',
-    askingPrice: '$310.00',
+    askingPrice: '₹26,499.00',
     marketplace: 'etsy',
     tone: 'storytelling',
     images: [
@@ -207,7 +207,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
       { id: 'attr-s5', key: 'Edge Finish', value: 'Hand-rolled hem (Roulotté)', source: 'ai' },
       { id: 'attr-s6', key: 'Included Packaging', value: 'Scarf only (no box/receipt)', source: 'user' },
     ],
-    suggestedPriceRange: '$280 – $395',
+    suggestedPriceRange: '₹24,000 – ₹33,500',
     authenticity: {
       status: 'Needs review',
       summary:
@@ -244,7 +244,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
         {
           id: 'sig-sc-4',
           category: 'Seller Notes & Pricing',
-          label: 'Asking price ($310) aligns with unboxed vintage comps',
+          label: 'Asking price (₹26,499) aligns with unboxed vintage comps',
           severity: 'pass',
           detail: 'Price falls within typical secondary-market range for pre-owned unboxed Brides de Gala scarves.',
         },
@@ -258,8 +258,8 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
     id: 'sample-luxury-bag',
     productNameInput: 'Maison Luxe Black Quilted Crossbody Bag Gold Clasp',
     sellerNotes:
-      'Brand new gift from overseas relative, no dustbag or receipt. Selling quick for $165.',
-    askingPrice: '$165.00',
+      'Brand new gift from overseas relative, no dustbag or receipt. Selling quick for ₹13,999.',
+    askingPrice: '₹13,999.00',
     marketplace: 'poshmark',
     tone: 'concise',
     images: [
@@ -332,7 +332,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
         {
           id: 'sig-bag-3',
           category: 'Seller Notes & Pricing',
-          label: 'Price ($165) is >80% below typical luxury resale floor',
+          label: 'Price (₹13,999) is >80% below typical luxury resale floor',
           severity: 'flag',
           detail: '"Gift with no receipt" paired with steep under-market pricing is a common counterfeit/dispute pattern.',
         },
@@ -355,7 +355,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
     productNameInput: 'Patagonia Better Sweater Quarter Zip Stonewash Men L',
     sellerNotes:
       'Gently worn twice, smoke-free home. Style tag STY25522FA23 legible inside.',
-    askingPrice: '$78.00',
+    askingPrice: '₹6,499.00',
     marketplace: 'shopify',
     tone: 'balanced',
     images: [
@@ -402,7 +402,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
       { id: 'attr-p5', key: 'Material', value: '100% Recycled Polyester Fleece', source: 'ai' },
       { id: 'attr-p6', key: 'RN Number', value: 'RN#51884', source: 'ai' },
     ],
-    suggestedPriceRange: '$70 – $92',
+    suggestedPriceRange: '₹5,900 – ₹7,800',
     authenticity: {
       status: 'No obvious concerns',
       summary:
@@ -429,7 +429,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
         {
           id: 'sig-p-3',
           category: 'Seller Notes & Pricing',
-          label: 'Fair resale price ($78) consistent with lightly worn comps',
+          label: 'Fair resale price (₹6,499) consistent with lightly worn comps',
           severity: 'pass',
           detail: 'Pricing and condition description are internally consistent.',
         },
@@ -443,7 +443,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
     id: 'sample-airpods-box',
     productNameInput: 'Apple AirPods Pro 2nd Generation USB-C Sealed',
     sellerNotes: 'Factory sealed box bought second-hand locally. Shrink-wrap still intact.',
-    askingPrice: '$175.00',
+    askingPrice: '₹14,999.00',
     marketplace: 'amazon',
     tone: 'technical',
     images: [
@@ -476,7 +476,7 @@ export const SAMPLE_PRODUCTS: ProductListing[] = [
       { id: 'attr-a3', key: 'Connectivity', value: 'Bluetooth 5.3 / USB-C', source: 'ai' },
       { id: 'attr-a4', key: 'Condition', value: 'Sealed (Needs Serial & Seal Check)', source: 'user' },
     ],
-    suggestedPriceRange: '$170 – $199',
+    suggestedPriceRange: '₹14,500 – ₹16,999',
     authenticity: {
       status: 'Needs review',
       summary:

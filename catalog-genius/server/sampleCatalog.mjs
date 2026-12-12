@@ -152,8 +152,8 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     productNameInput: 'Sony WH-1000XM5 Wireless Headphones Midnight Blue',
     sellerNotes:
       'Open-box condition, tested once at desk. Includes original retail box, carrying case, USB-C cable, and 3.5mm audio cord. Purchased from authorized retailer; serial S01-6049218-B matches box sticker.',
-    askingPrice: '$259.00',
-    priceCents: 25900,
+    askingPrice: '₹21,999.00',
+    priceCents: 2199900,
     stockQty: 4,
     marketplace: 'ebay',
     tone: 'balanced',
@@ -196,7 +196,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
       { id: 'attr-5', key: 'Connectivity', value: 'Bluetooth 5.2, 3.5mm Wired, USB-C', source: 'ai' },
       { id: 'attr-6', key: 'Serial / Identifier', value: 'S01-6049218-B (Box & Label)', source: 'ai' },
     ],
-    suggestedPriceRange: '$245 – $280',
+    suggestedPriceRange: '₹20,500 – ₹23,999',
     authenticity: {
       status: 'No obvious concerns',
       summary:
@@ -248,8 +248,8 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     productNameInput: 'Vintage Silk Scarf Brides de Gala 90cm',
     sellerNotes:
       'Estate find, 100% silk twill 90cm square with hand-rolled edges. No original orange box or receipt. Care label photo is slightly dim.',
-    askingPrice: '$310.00',
-    priceCents: 31000,
+    askingPrice: '₹26,499.00',
+    priceCents: 2649900,
     stockQty: 1,
     marketplace: 'etsy',
     tone: 'storytelling',
@@ -292,7 +292,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
       { id: 'attr-s5', key: 'Edge Finish', value: 'Hand-rolled hem (Roulotté)', source: 'ai' },
       { id: 'attr-s6', key: 'Included Packaging', value: 'Scarf only (no box/receipt)', source: 'user' },
     ],
-    suggestedPriceRange: '$280 – $395',
+    suggestedPriceRange: '₹24,000 – ₹33,500',
     authenticity: {
       status: 'Needs review',
       summary:
@@ -329,7 +329,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
         {
           id: 'sig-sc-4',
           category: 'Seller Notes & Pricing',
-          label: 'Asking price ($310) aligns with unboxed vintage comps',
+          label: 'Asking price (₹26,499) aligns with unboxed vintage comps',
           severity: 'pass',
           detail: 'Price falls within typical secondary-market range for pre-owned unboxed Brides de Gala scarves.',
         },
@@ -344,9 +344,9 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     id: 'sample-luxury-bag',
     productNameInput: 'Maison Luxe Black Quilted Crossbody Bag Gold Clasp',
     sellerNotes:
-      'Brand new gift from overseas relative, no dustbag or receipt. Selling quick for $165.',
-    askingPrice: '$165.00',
-    priceCents: 16500,
+      'Brand new gift from overseas relative, no dustbag or receipt. Selling quick for ₹13,999.',
+    askingPrice: '₹13,999.00',
+    priceCents: 1399900,
     stockQty: 1,
     marketplace: 'poshmark',
     tone: 'concise',
@@ -416,7 +416,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
         {
           id: 'sig-bag-3',
           category: 'Seller Notes & Pricing',
-          label: 'Price ($165) is >80% below typical luxury resale floor',
+          label: 'Price (₹13,999) is >80% below typical luxury resale floor',
           severity: 'flag',
           detail: '"Gift with no receipt" paired with steep under-market pricing is a common counterfeit/dispute pattern.',
         },
@@ -440,8 +440,8 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     productNameInput: 'Patagonia Better Sweater Quarter Zip Stonewash Men L',
     sellerNotes:
       'Gently worn twice, smoke-free home. Style tag STY25522FA23 legible inside.',
-    askingPrice: '$78.00',
-    priceCents: 7800,
+    askingPrice: '₹6,499.00',
+    priceCents: 649900,
     stockQty: 3,
     marketplace: 'shopify',
     tone: 'balanced',
@@ -484,7 +484,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
       { id: 'attr-p5', key: 'Material', value: '100% Recycled Polyester Fleece', source: 'ai' },
       { id: 'attr-p6', key: 'RN Number', value: 'RN#51884', source: 'ai' },
     ],
-    suggestedPriceRange: '$70 – $92',
+    suggestedPriceRange: '₹5,900 – ₹7,800',
     authenticity: {
       status: 'No obvious concerns',
       summary:
@@ -511,7 +511,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
         {
           id: 'sig-p-3',
           category: 'Seller Notes & Pricing',
-          label: 'Fair resale price ($78) consistent with lightly worn comps',
+          label: 'Fair resale price (₹6,499) consistent with lightly worn comps',
           severity: 'pass',
           detail: 'Pricing and condition description are internally consistent.',
         },
@@ -526,8 +526,8 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     id: 'sample-airpods-box',
     productNameInput: 'Apple AirPods Pro 2nd Generation USB-C Sealed',
     sellerNotes: 'Factory sealed box bought second-hand locally. Shrink-wrap still intact.',
-    askingPrice: '$175.00',
-    priceCents: 17500,
+    askingPrice: '₹14,999.00',
+    priceCents: 1499900,
     stockQty: 2,
     marketplace: 'amazon',
     tone: 'technical',
@@ -558,7 +558,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
       { id: 'attr-a3', key: 'Connectivity', value: 'Bluetooth 5.3 / USB-C', source: 'ai' },
       { id: 'attr-a4', key: 'Condition', value: 'Sealed (Needs Serial & Seal Check)', source: 'user' },
     ],
-    suggestedPriceRange: '$170 – $199',
+    suggestedPriceRange: '₹14,500 – ₹16,999',
     authenticity: {
       status: 'Needs review',
       summary:
@@ -591,3 +591,65 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     updatedAt: 'Yesterday, 2:05 PM',
   },
 ];
+
+const USD_TO_INR_RATE = 85;
+const SAMPLE_BY_ID = new Map(INITIAL_SAMPLE_PRODUCTS.map((p) => [p.id, p]));
+
+export function migrateProductToInr(product) {
+  if (!product || typeof product !== 'object') {
+    return { changed: false, product };
+  }
+  const priceStr = String(product.askingPrice || '').trim();
+  if (!priceStr.startsWith('$')) {
+    return { changed: false, product };
+  }
+
+  const sampleMatch = SAMPLE_BY_ID.get(product.id);
+  if (sampleMatch) {
+    return {
+      changed: true,
+      product: {
+        ...product,
+        askingPrice: sampleMatch.askingPrice,
+        priceCents: sampleMatch.priceCents,
+        suggestedPriceRange: sampleMatch.suggestedPriceRange,
+        sellerNotes: String(product.sellerNotes || '').includes('$')
+          ? sampleMatch.sellerNotes
+          : product.sellerNotes,
+        authenticity:
+          product.authenticity && Array.isArray(product.authenticity.signals)
+            ? {
+                ...product.authenticity,
+                signals: product.authenticity.signals.map((sig, i) =>
+                  sampleMatch.authenticity?.signals?.[i]?.label?.includes('₹') &&
+                  String(sig.label || '').includes('$')
+                    ? { ...sig, label: sampleMatch.authenticity.signals[i].label }
+                    : sig
+                ),
+              }
+            : product.authenticity,
+      },
+    };
+  }
+
+  const numericUsd = Number(priceStr.replace(/[^0-9.]/g, ''));
+  const inrWhole = Number.isFinite(numericUsd) && numericUsd > 0 ? Math.round(numericUsd * USD_TO_INR_RATE) : 0;
+  const formattedInr = `₹${inrWhole.toLocaleString('en-IN')}.00`;
+  const rangeStr = String(product.suggestedPriceRange || '');
+  const nextRange = rangeStr.includes('$')
+    ? rangeStr.replace(/\$([0-9,.]+)/g, (_, n) => {
+        const val = Math.round(Number(String(n).replace(/,/g, '')) * USD_TO_INR_RATE);
+        return Number.isFinite(val) ? `₹${val.toLocaleString('en-IN')}` : `₹0`;
+      })
+    : rangeStr;
+
+  return {
+    changed: true,
+    product: {
+      ...product,
+      askingPrice: formattedInr,
+      priceCents: inrWhole * 100,
+      suggestedPriceRange: nextRange,
+    },
+  };
+}

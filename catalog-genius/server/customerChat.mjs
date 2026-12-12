@@ -105,9 +105,9 @@ function buildOfflineFallbackReply(question, publishedProducts, customerOrders) 
       return 'You have not placed any orders yet. Add any in-stock item to your Shopping Bag and complete checkout to track your order in the **My Orders** tab.';
     }
     const latest = customerOrders[0];
-    return `Your most recent order is **${latest.id}** (status: **${latest.status}**, total: $${(
+    return `Your most recent order is **${latest.id}** (status: **${latest.status}**, total: ₹${(
       latest.totalCents / 100
-    ).toFixed(2)}). Open the **My Orders** tab to view all order updates.`;
+    ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}). Open the **My Orders** tab to view all order updates.`;
   }
 
   if (/(stock|price|product|item|available|catalog|find|recommend)/.test(q)) {

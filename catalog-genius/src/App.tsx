@@ -228,7 +228,7 @@ export function App() {
     const generated = generateListingFromInput({
       productNameInput: 'New Product Listing',
       sellerNotes: '',
-      askingPrice: '$49.00',
+      askingPrice: '₹3,999.00',
       marketplace: 'shopify',
       tone: 'balanced',
       images: [],
@@ -488,7 +488,7 @@ export function App() {
     const generated = generateListingFromInput({
       productNameInput: shortName,
       sellerNotes: promptText.trim(),
-      askingPrice: '$49.00',
+      askingPrice: '₹3,999.00',
       marketplace: 'shopify',
       tone: 'balanced',
       images: [primaryImg],

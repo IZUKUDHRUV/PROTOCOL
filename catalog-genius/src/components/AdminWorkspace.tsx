@@ -3,10 +3,10 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Camera,
-  DollarSign,
   Eye,
   EyeOff,
   FileEdit,
+  IndianRupee,
   LayoutGrid,
   MessageSquareText,
   Package,
@@ -241,7 +241,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
               <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
                 <span>Revenue</span>
-                <DollarSign className="h-4 w-4 text-[#1B4332]" />
+                <IndianRupee className="h-4 w-4 text-[#1B4332]" />
               </div>
               <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">
                 {formatCents(metrics.revenueCents)}

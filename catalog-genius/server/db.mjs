@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { INITIAL_SAMPLE_PRODUCTS } from './sampleCatalog.mjs';
+import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from './sampleCatalog.mjs';
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -235,6 +235,27 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
           p.isPublished ? 1 : 0,
           p.isEdited ? 1 : 0,
           p.updatedAt
+        );
+      }
+    }
+  }
+
+  // Idempotently convert any previously persisted USD ('$') catalog rows to INR ('₹')
+  const usdRows = db.prepare("SELECT * FROM products WHERE asking_price LIKE '$%'").all();
+  if (usdRows.length > 0) {
+    const updateStmt = db.prepare(
+      'UPDATE products SET asking_price = ?, price_cents = ?, suggested_price_range = ?, seller_notes = ?, authenticity_json = ? WHERE id = ?'
+    );
+    for (const row of usdRows) {
+      const { changed, product } = migrateProductToInr(rowToProduct(row));
+      if (changed) {
+        updateStmt.run(
+          product.askingPrice,
+          product.priceCents,
+          product.suggestedPriceRange,
+          product.sellerNotes,
+          JSON.stringify(product.authenticity || {}),
+          product.id
         );
       }
     }

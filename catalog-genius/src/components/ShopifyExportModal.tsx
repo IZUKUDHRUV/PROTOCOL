@@ -238,7 +238,7 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
                             {product.generatedTitle || product.productNameInput}
                           </div>
                           <div className="text-[11px] text-[#78716C]">
-                            ${formatShopifyPrice(product.askingPrice, product.priceCents)} •{' '}
+                            ₹{formatShopifyPrice(product.askingPrice, product.priceCents)} •{' '}
                             {product.images.length} photo(s)
                             {aiCount > 0 ? ` (${aiCount} AI-watermarked)` : ''}
                           </div>

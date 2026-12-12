@@ -79,7 +79,7 @@ function inferDomainProfile(name: string, notes: string): DomainProfile {
     return {
       brand: detectedBrand,
       isHighRiskCategory: isLuxuryOrHighTarget,
-      defaultPriceRange: '$145 – $265',
+      defaultPriceRange: '₹12,500 – ₹22,500',
       baseTags: ['tested electronics', 'wireless audio', 'original accessories', 'fast dispatch'],
       categoryMap: {
         shopify: 'Audio & Tech > Wireless Headphones & Personal Audio',
@@ -101,7 +101,7 @@ function inferDomainProfile(name: string, notes: string): DomainProfile {
     return {
       brand: detectedBrand,
       isHighRiskCategory: isLuxuryOrHighTarget,
-      defaultPriceRange: '$180 – $360',
+      defaultPriceRange: '₹15,500 – ₹30,500',
       baseTags: ['structured bag', 'statement accessory', 'everyday carry', 'curated wardrobe'],
       categoryMap: {
         shopify: 'Accessories > Bags & Silk Goods',
@@ -123,7 +123,7 @@ function inferDomainProfile(name: string, notes: string): DomainProfile {
     return {
       brand: detectedBrand,
       isHighRiskCategory: isLuxuryOrHighTarget,
-      defaultPriceRange: '$65 – $135',
+      defaultPriceRange: '₹5,500 – ₹11,500',
       baseTags: ['menswear', 'outdoor layer', 'clean pre-owned', 'everyday staple'],
       categoryMap: {
         shopify: 'Apparel > Outerwear & Knitwear',
@@ -144,7 +144,7 @@ function inferDomainProfile(name: string, notes: string): DomainProfile {
   return {
     brand: detectedBrand,
     isHighRiskCategory: isLuxuryOrHighTarget,
-    defaultPriceRange: '$45 – $95',
+    defaultPriceRange: '₹3,800 – ₹7,999',
     baseTags: ['curated find', 'ready to ship', 'verified photos', 'small batch'],
     categoryMap: {
       shopify: 'Featured Catalog > Curated Everyday Goods',
@@ -271,8 +271,9 @@ function runAuthenticityScreening(
   const hasPositiveProvenance = /(serial|sty\d+|rn#?\d+|receipt|authorized|invoice|barcode|upc|warranty)/.test(combined);
 
   const numericPrice = Number(askingPrice.replace(/[^0-9.]/g, ''));
+  const luxuryFloor = askingPrice.includes('$') ? 190 : 16000;
   const suspiciouslyLowLuxuryPrice =
-    profile.isHighRiskCategory && Number.isFinite(numericPrice) && numericPrice > 0 && numericPrice < 190;
+    profile.isHighRiskCategory && Number.isFinite(numericPrice) && numericPrice > 0 && numericPrice < luxuryFloor;
 
   if (hasHighRiskWords) {
     signals.push({
