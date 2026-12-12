@@ -13,6 +13,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Store,
   Trash2,
   Truck,
@@ -31,6 +32,7 @@ import {
   ProductListing,
   SellerDeclarationOption,
 } from '../types/catalog';
+import { AdminImageProcessingPanel } from './AdminImageProcessingPanel';
 import { AdminProductStudio } from './AdminProductStudio';
 import { AdminReviewChatPanel } from './AdminReviewChatPanel';
 import { AdminTransparencyPanel } from './AdminTransparencyPanel';
@@ -43,6 +45,7 @@ export type AdminTab =
   | 'builder'
   | 'product-studio'
   | 'transparency'
+  | 'image-processing'
   | 'review-chat'
   | 'orders'
   | 'storefront';
@@ -159,6 +162,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             { id: 'builder', label: 'Listing Builder', Icon: FileEdit },
             { id: 'product-studio', label: 'AI Product Studio', Icon: Camera },
             { id: 'transparency', label: 'AI Transparency', Icon: ShieldCheck },
+            { id: 'image-processing', label: 'Image Processing', Icon: SlidersHorizontal },
             { id: 'review-chat', label: 'Customer Review AI', Icon: MessageSquareText },
             { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
             { id: 'storefront', label: 'Storefront View', Icon: Store },
@@ -591,6 +595,15 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {activeTab === 'transparency' && (
         <AdminTransparencyPanel
           onDisclosureUpdated={onRefreshDisclosures}
+          onToast={onToast}
+        />
+      )}
+
+      {/* GEMINI IMAGE PROCESSING PANEL */}
+      {activeTab === 'image-processing' && (
+        <AdminImageProcessingPanel
+          products={products}
+          onProductUpdated={onProductUpdated}
           onToast={onToast}
         />
       )}

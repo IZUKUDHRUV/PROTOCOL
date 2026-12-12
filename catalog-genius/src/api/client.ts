@@ -3,6 +3,7 @@ import {
   AdminUserRecord,
   AuthUser,
   DisclosureHistoryEntry,
+  ImageProcessingAnalysis,
   Order,
   OrderStatus,
   ProductListing,
@@ -524,6 +525,20 @@ export const api = {
     history: Array<{ role: 'user' | 'assistant'; text: string }>;
   }): Promise<{ reply: string; model: string }> {
     return request('/api/admin/review-chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // ---- GEMINI IMAGE PROCESSING ----
+  async processImageWithGemini(payload: {
+    dataUrl?: string;
+    imageUrl?: string;
+    fileName?: string;
+    goal?: string;
+    productContext?: string;
+  }): Promise<{ analysis: ImageProcessingAnalysis }> {
+    return request('/api/admin/image-process', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

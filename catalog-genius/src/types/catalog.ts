@@ -168,6 +168,31 @@ export interface ProductReview {
   updatedAt: string;
 }
 
+export interface ImageProcessingAnalysis {
+  model: string;
+  analyzedAt: string;
+  qualityScore: number;
+  readinessStatus: 'ready' | 'needs_cleanup' | 'needs_reshoot';
+  lightingAssessment: string;
+  backgroundAssessment: string;
+  detectedAttributes: {
+    category: string;
+    primaryColor: string;
+    material: string;
+    conditionNote: string;
+  };
+  recommendedAdjustments: {
+    brightness: number;
+    contrast: number;
+    saturation: number;
+    padToSquareWhite: boolean;
+    targetWidth: number;
+  };
+  suggestedAltText: string;
+  processingSteps: string[];
+  warnings: string[];
+}
+
 export type StudioViewType =
   | 'white-background'
   | 'lifestyle'

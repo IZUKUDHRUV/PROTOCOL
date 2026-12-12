@@ -7,6 +7,7 @@ import { handleDisclosureRoute, syncProductDisclosures } from '../server/disclos
 import { createStateDisclosureStore } from '../server/disclosureStore.mjs';
 import { runImageGenerationAgent } from '../server/imageAgent.mjs';
 import { classifyImageOrigin } from '../server/imageClassifier.mjs';
+import { analyzeImageForProcessing } from '../server/imageProcessor.mjs';
 import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from '../server/sampleCatalog.mjs';
 import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
@@ -945,6 +946,44 @@ export default async function handler(req, res) {
             : 502;
         return sendJson(res, statusCode, {
           error: agentErr instanceof Error ? agentErr.message : 'Image generation failed.',
+        });
+      }
+    }
+
+    // ---- ADMIN GEMINI IMAGE PROCESSING ----
+    if (method === 'POST' && pathName === '/api/admin/image-process') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const rate = checkStudioRateLimit(user.id, 'image_process');
+      if (!rate.allowed) {
+        return sendJson(
+          res,
+          429,
+          { error: `Too many image processing requests. Retry in ${rate.retryAfterSec}s.` },
+          { 'Retry-After': String(rate.retryAfterSec) }
+        );
+      }
+      const body = await readJsonBody(req);
+      const studioStore = createStateStudioStore(state, () => saveState(state));
+      try {
+        const analysis = await analyzeImageForProcessing({
+          dataUrl: body.dataUrl,
+          imageUrl: body.imageUrl,
+          fileName: body.fileName,
+          goal: body.goal,
+          productContext: body.productContext,
+          studioStore,
+          mediaStorage: studioMediaStorage,
+        });
+        return sendJson(res, 200, { analysis });
+      } catch (procErr) {
+        const statusCode =
+          procErr && typeof procErr === 'object' && 'statusCode' in procErr
+            ? Number(procErr.statusCode)
+            : 502;
+        return sendJson(res, statusCode, {
+          error: procErr instanceof Error ? procErr.message : 'Image processing failed.',
         });
       }
     }

@@ -3,6 +3,7 @@ import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
 import { createRequestHandler } from './app.mjs';
 import { createDatabase, hashPassword } from './db.mjs';
+import { analyzeImageForProcessing } from './imageProcessor.mjs';
 
 let server;
 let baseUrl;
@@ -269,5 +270,88 @@ describe('Catalog Genius Auth, RBAC & SQLite Database API', () => {
       }),
     });
     assert.equal(missingToken.status, 400);
+  });
+
+  it('restricts Gemini Image Processing endpoint to admins and returns structured analysis', async () => {
+    const validPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+
+    const unauth = await api('/api/admin/image-process', {
+      method: 'POST',
+      body: JSON.stringify({ dataUrl: validPng }),
+    });
+    assert.equal(unauth.status, 401);
+
+    const regShopper = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'shopper_proc',
+        password: 'password123',
+        displayName: 'Shopper Proc',
+      }),
+    });
+    assert.equal(regShopper.status, 201);
+
+    const shopper = await api('/api/admin/image-process', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${regShopper.data.token}` },
+      body: JSON.stringify({ dataUrl: validPng }),
+    });
+    assert.equal(shopper.status, 403);
+
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const noKey = await api('/api/admin/image-process', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ dataUrl: validPng }),
+      });
+      assert.equal(noKey.status, 503);
+      assert.match(noKey.data.error, /GEMINI_API_KEY/i);
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    }
+
+    const analysis = await analyzeImageForProcessing({
+      dataUrl: validPng,
+      fileName: 'wallet.png',
+      goal: 'Prepare 1:1 white packshot',
+      clientFactory: () => ({
+        models: {
+          async generateContent() {
+            return {
+              text: JSON.stringify({
+                qualityScore: 88,
+                readinessStatus: 'ready',
+                lightingAssessment: 'Even studio daylight.',
+                backgroundAssessment: 'Clean neutral backdrop.',
+                detectedAttributes: {
+                  category: 'Wallets',
+                  primaryColor: 'Black',
+                  material: 'Leather',
+                  conditionNote: 'Clean surface grain.',
+                },
+                recommendedAdjustments: {
+                  brightness: 105,
+                  contrast: 108,
+                  saturation: 102,
+                  padToSquareWhite: true,
+                  targetWidth: 1024,
+                },
+                suggestedAltText: 'Black leather bifold wallet studio shot',
+                processingSteps: ['Apply slight contrast boost (+8%)'],
+                warnings: [],
+              }),
+            };
+          },
+        },
+      }),
+    });
+
+    assert.equal(analysis.qualityScore, 88);
+    assert.equal(analysis.readinessStatus, 'ready');
+    assert.equal(analysis.recommendedAdjustments.padToSquareWhite, true);
+    assert.equal(analysis.recommendedAdjustments.targetWidth, 1024);
   });
 });
