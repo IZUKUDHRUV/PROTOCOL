@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Camera,
   Check,
   ChevronLeft,
@@ -10,10 +11,14 @@ import {
   Globe,
   ImagePlus,
   Info,
+  Languages,
+  Loader2,
   Plus,
   RefreshCw,
   Save,
   ScanSearch,
+  ShieldAlert,
+  Sparkles,
   Star,
   Tag,
   Trash2,
@@ -28,8 +33,10 @@ import {
   ProductAttribute,
   ProductImage,
   ProductListing,
+  ProductVariant,
   SellerDeclarationOption,
 } from '../types/catalog';
+import { evaluateMarketplaceCompliance } from '../utils/complianceChecker';
 import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
 import { ImageDisclosureBadge } from './ImageDisclosureBadge';
 import { SeverityPill, StatusBadge } from './StatusBadge';
@@ -91,6 +98,95 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isClassifyingImg, setIsClassifyingImg] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [aiLanguage, setAiLanguage] = useState<'en' | 'hi' | 'ta' | 'bn' | 'mr'>('en');
+  const [isAiListingBusy, setIsAiListingBusy] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  const compliance = evaluateMarketplaceCompliance(listing);
+
+  const handleAiGenerateSection = async (section: 'all' | 'title' | 'description' | 'seo' | 'translate') => {
+    if (isAiListingBusy) return;
+    setIsAiListingBusy(true);
+    try {
+      const res = await api.generateAiListing({
+        productName: listing.productNameInput || listing.generatedTitle,
+        sellerNotes: listing.sellerNotes,
+        brand: listing.brand,
+        category: listing.generatedCategory,
+        material: listing.material,
+        color: listing.color,
+        size: listing.size,
+        dimensions: listing.dimensions,
+        weightGrams: listing.weightGrams ? String(listing.weightGrams) : undefined,
+        price: listing.askingPrice,
+        marketplace: listing.marketplace,
+        tone: listing.tone,
+        language: aiLanguage,
+        section,
+      });
+
+      if (section === 'translate' && aiLanguage !== 'en') {
+        const nextTranslations = {
+          ...(listing.translations || {}),
+          [aiLanguage]: {
+            title: res.seoTitle,
+            shortDescription: res.shortDescription,
+            detailedDescription: res.detailedDescription,
+          },
+        };
+        onChangeField('translations', nextTranslations);
+        onChangeField('generatedTitle', res.seoTitle);
+        onChangeField('shortDescription', res.shortDescription);
+        onChangeField('generatedDescription', res.detailedDescription);
+      } else {
+        if (section === 'all' || section === 'title') {
+          onChangeField('generatedTitle', res.seoTitle);
+        }
+        if (section === 'all' || section === 'description') {
+          onChangeField('shortDescription', res.shortDescription);
+          onChangeField('generatedDescription', res.detailedDescription);
+          onChangeField('keySellingPoints', res.keySellingPoints);
+          onChangeField('highlights', res.highlights);
+        }
+        if (section === 'all' || section === 'seo') {
+          onChangeField('seoTitle', res.seoTitle);
+          onChangeField('seoDescription', res.seoDescription);
+          onChangeField('searchKeywords', res.searchKeywords);
+          onChangeField('generatedTags', res.tags);
+        }
+        if (section === 'all') {
+          onChangeField('generatedCategory', res.category);
+          onChangeField('inferredFields', res.inferredFields);
+        }
+      }
+      setActionNotice(
+        `AI listing ${section === 'all' ? 'content' : section} updated (${res.provider}, ${aiLanguage.toUpperCase()}).${
+          res.inferredFields.length > 0
+            ? ` Review inferred fields: ${res.inferredFields.join(', ')}.`
+            : ''
+        }`
+      );
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : 'AI listing generation failed.');
+    } finally {
+      setIsAiListingBusy(false);
+    }
+  };
+
+  const handleAddVariant = () => {
+    const next: ProductVariant[] = [
+      ...(listing.variants || []),
+      {
+        id: `var-${Date.now()}`,
+        option1Name: 'Size',
+        option1Value: 'Standard',
+        sku: `${listing.sku || listing.id}-V${(listing.variants?.length || 0) + 1}`,
+        price: listing.askingPrice.replace(/[^0-9.]/g, '') || '999.00',
+        inventoryQty: listing.stockQty ?? 1,
+      },
+    ];
+    onChangeField('variants', next);
+  };
   const [newTag, setNewTag] = useState('');
   const [pendingUploadFiles, setPendingUploadFiles] = useState<FileList | null>(null);
   const [pendingDeclaration, setPendingDeclaration] = useState<SellerDeclarationOption | ''>('');
@@ -206,6 +302,21 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
 
   return (
     <div className="space-y-5">
+      {actionNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] px-4 py-2.5 text-xs text-[#111827]"
+        >
+          <span>{actionNotice}</span>
+          <button
+            type="button"
+            onClick={() => setActionNotice(null)}
+            className="font-semibold text-[#6B7280] hover:text-[#111827]"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white px-5 py-3.5 shadow-card">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -467,6 +578,91 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             />
           </div>
 
+          {/* Extended E-Commerce Specs (Non-mandatory; AI infers missing items for review) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 border-t border-[#F0EDE8] pt-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">Brand</label>
+              <input
+                type="text"
+                value={listing.brand || ''}
+                onChange={(e) => onChangeField('brand', e.target.value)}
+                placeholder="e.g. Sony"
+                className="w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">SKU</label>
+              <input
+                type="text"
+                value={listing.sku || ''}
+                onChange={(e) => onChangeField('sku', e.target.value)}
+                placeholder="e.g. SKU-104"
+                className="w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 font-mono text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">Colour</label>
+              <input
+                type="text"
+                value={listing.color || ''}
+                onChange={(e) => onChangeField('color', e.target.value)}
+                placeholder="Midnight Black"
+                className="w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">Material</label>
+              <input
+                type="text"
+                value={listing.material || ''}
+                onChange={(e) => onChangeField('material', e.target.value)}
+                placeholder="Leather / Cotton"
+                className="w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">Product Type</label>
+              <input
+                type="text"
+                value={listing.productType || ''}
+                onChange={(e) => onChangeField('productType', e.target.value)}
+                placeholder="Over-Ear Audio"
+                className="w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">Size</label>
+              <input
+                type="text"
+                value={listing.size || ''}
+                onChange={(e) => onChangeField('size', e.target.value)}
+                placeholder="M / 90cm"
+                className="w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">Dimensions</label>
+              <input
+                type="text"
+                value={listing.dimensions || ''}
+                onChange={(e) => onChangeField('dimensions', e.target.value)}
+                placeholder="20×15×8 cm"
+                className="w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">Weight (g)</label>
+              <input
+                type="number"
+                min={0}
+                value={listing.weightGrams || ''}
+                onChange={(e) => onChangeField('weightGrams', Number(e.target.value) || undefined)}
+                placeholder="450"
+                className="w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 font-mono text-xs"
+              />
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="builder-mkt" className="mb-1 block text-xs font-semibold text-[#44403C]">
@@ -507,15 +703,57 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={isGenerating}
-            onClick={() => onRegenerate()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] py-2.5 text-xs font-semibold text-white hover:bg-[#292524] disabled:opacity-60"
-          >
-            <FileText className="h-4 w-4" />
-            {isGenerating ? 'Drafting & Screening…' : 'Generate Listing & Screen Authenticity'}
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={isGenerating}
+              onClick={() => onRegenerate()}
+              className="flex items-center justify-center gap-2 rounded-lg bg-[#111827] py-2.5 px-3 text-xs font-semibold text-white hover:bg-[#1F2937] disabled:opacity-60"
+            >
+              <FileText className="h-4 w-4" />
+              {isGenerating ? 'Drafting…' : 'Rule Listing + Screen'}
+            </button>
+            <button
+              type="button"
+              disabled={isAiListingBusy}
+              onClick={() => void handleAiGenerateSection('all')}
+              className="flex items-center justify-center gap-2 rounded-lg bg-[#DC2626] py-2.5 px-3 text-xs font-semibold text-white hover:bg-[#B91C1C] disabled:opacity-60"
+            >
+              {isAiListingBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              AI Copy + SEO ({aiLanguage.toUpperCase()})
+            </button>
+          </div>
+
+          {/* Multilingual & Section Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-2.5">
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3F3F46]">
+              <Languages className="h-3.5 w-3.5 text-[#DC2626]" />
+              Language:
+              <select
+                value={aiLanguage}
+                onChange={(e) => setAiLanguage(e.target.value as 'en' | 'hi' | 'ta' | 'bn' | 'mr')}
+                className="rounded border border-[#D4D4D8] bg-white px-2 py-1 text-xs"
+              >
+                <option value="en">English</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="ta">Tamil (தமிழ்)</option>
+                <option value="bn">Bengali (বাংলা)</option>
+                <option value="mr">Marathi (मराठी)</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={isAiListingBusy}
+              onClick={() => void handleAiGenerateSection('translate')}
+              className="rounded border border-[#D4D4D8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111827] hover:bg-[#F4F4F5] disabled:opacity-50"
+            >
+              Translate Copy
+            </button>
+          </div>
         </div>
 
         {/* Right: Editable Fields + Authenticity Screening */}
@@ -538,14 +776,24 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                 <label htmlFor="edit-title" className="text-xs font-semibold text-[#44403C]">
                   Title
                 </label>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('title', listing.generatedTitle)}
-                  className="inline-flex items-center gap-1 text-[11px] text-[#57534E] hover:text-[#1B4332]"
-                >
-                  {copiedField === 'title' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                  {copiedField === 'title' ? 'Copied' : 'Copy'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isAiListingBusy}
+                    onClick={() => void handleAiGenerateSection('title')}
+                    className="text-[11px] font-semibold text-[#DC2626] hover:underline"
+                  >
+                    Regenerate Title
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('title', listing.generatedTitle)}
+                    className="inline-flex items-center gap-1 text-[11px] text-[#57534E] hover:text-[#1B4332]"
+                  >
+                    {copiedField === 'title' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    {copiedField === 'title' ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
               </div>
               <input
                 id="edit-title"
@@ -576,14 +824,24 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                 <label htmlFor="edit-desc" className="text-xs font-semibold text-[#44403C]">
                   Description
                 </label>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('desc', listing.generatedDescription)}
-                  className="inline-flex items-center gap-1 text-[11px] text-[#57534E] hover:text-[#1B4332]"
-                >
-                  {copiedField === 'desc' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                  {copiedField === 'desc' ? 'Copied' : 'Copy'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isAiListingBusy}
+                    onClick={() => void handleAiGenerateSection('description')}
+                    className="text-[11px] font-semibold text-[#DC2626] hover:underline"
+                  >
+                    Regenerate Body
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('desc', listing.generatedDescription)}
+                    className="inline-flex items-center gap-1 text-[11px] text-[#57534E] hover:text-[#1B4332]"
+                  >
+                    {copiedField === 'desc' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    {copiedField === 'desc' ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
               </div>
               <textarea
                 id="edit-desc"
@@ -694,6 +952,161 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* SEO & Variants + Compliance */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-[#F0EDE8] pt-3">
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-[#52525B]">SEO Title</label>
+                  <button
+                    type="button"
+                    disabled={isAiListingBusy}
+                    onClick={() => void handleAiGenerateSection('seo')}
+                    className="text-[10px] font-semibold text-[#DC2626] hover:underline"
+                  >
+                    Regenerate SEO
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={listing.seoTitle || listing.generatedTitle.slice(0, 70)}
+                  onChange={(e) => onChangeField('seoTitle', e.target.value)}
+                  className="w-full rounded-lg border border-[#D4D4D8] px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-[#52525B]">
+                  SEO Meta Description
+                </label>
+                <input
+                  type="text"
+                  value={listing.seoDescription || ''}
+                  onChange={(e) => onChangeField('seoDescription', e.target.value)}
+                  placeholder="<= 160 chars search preview"
+                  className="w-full rounded-lg border border-[#D4D4D8] px-2.5 py-1.5 text-xs"
+                />
+              </div>
+            </div>
+
+            {listing.inferredFields && listing.inferredFields.length > 0 && (
+              <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#92400E] flex items-start gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                <span>
+                  <strong>AI Inferred Fields (Review Required):</strong>{' '}
+                  {listing.inferredFields.join(', ')}. Confirm physical accuracy before publishing.
+                </span>
+              </div>
+            )}
+
+            {/* Variants Manager */}
+            <div className="border-t border-[#F0EDE8] pt-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#44403C]">
+                  Product Variants ({listing.variants?.length || 0})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddVariant}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#111827] hover:text-[#DC2626]"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Variant
+                </button>
+              </div>
+              {(listing.variants || []).map((v) => (
+                <div key={v.id} className="grid grid-cols-12 gap-1.5 items-center text-xs">
+                  <input
+                    type="text"
+                    value={v.option1Value || ''}
+                    onChange={(e) =>
+                      onChangeField(
+                        'variants',
+                        (listing.variants || []).map((x) =>
+                          x.id === v.id ? { ...x, option1Value: e.target.value } : x
+                        )
+                      )
+                    }
+                    placeholder="Value (e.g. Black)"
+                    className="col-span-4 rounded border border-[#D4D4D8] px-2 py-1"
+                  />
+                  <input
+                    type="text"
+                    value={v.sku || ''}
+                    onChange={(e) =>
+                      onChangeField(
+                        'variants',
+                        (listing.variants || []).map((x) =>
+                          x.id === v.id ? { ...x, sku: e.target.value } : x
+                        )
+                      )
+                    }
+                    placeholder="Variant SKU"
+                    className="col-span-4 rounded border border-[#D4D4D8] px-2 py-1 font-mono"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={v.inventoryQty ?? 1}
+                    onChange={(e) =>
+                      onChangeField(
+                        'variants',
+                        (listing.variants || []).map((x) =>
+                          x.id === v.id ? { ...x, inventoryQty: Number(e.target.value) || 0 } : x
+                        )
+                      )
+                    }
+                    className="col-span-3 rounded border border-[#D4D4D8] px-2 py-1 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeField(
+                        'variants',
+                        (listing.variants || []).filter((x) => x.id !== v.id)
+                      )
+                    }
+                    className="col-span-1 flex justify-center text-[#A1A1AA] hover:text-[#DC2626]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Marketplace Guideline Compliance Checker */}
+          <section className="rounded-xl border border-[#E4E4E7] bg-white p-4 shadow-card space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-[#111827]" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#52525B]">
+                  Marketplace Guideline Compliance
+                </h2>
+              </div>
+              <span className="font-mono text-xs font-bold text-[#111827]">
+                {compliance.score}% Ready ({compliance.enforcedErrors} errors •{' '}
+                {compliance.warningsCount} warnings)
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {compliance.rules.map((r) => (
+                <div
+                  key={r.id}
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                    r.passed
+                      ? 'border-[#D1FAE5] bg-[#ECFDF5]/60 text-[#065F46]'
+                      : r.level === 'enforced'
+                      ? 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+                      : 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
+                  }`}
+                >
+                  <p className="font-semibold">
+                    {r.passed ? '✓' : r.level === 'enforced' ? '✕ Enforced:' : '! Warning:'}{' '}
+                    {r.rule}
+                  </p>
+                  <p className="opacity-85">{r.detail}</p>
+                </div>
+              ))}
             </div>
           </section>
 

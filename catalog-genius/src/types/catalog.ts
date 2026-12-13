@@ -94,6 +94,28 @@ export interface ProductImage {
   disclosure?: PublicImageDisclosure;
 }
 
+export interface ProductVariant {
+  id: string;
+  option1Name?: string;
+  option1Value?: string;
+  option2Name?: string;
+  option2Value?: string;
+  option3Name?: string;
+  option3Value?: string;
+  sku?: string;
+  barcode?: string;
+  price?: string;
+  compareAtPrice?: string;
+  grams?: number;
+  inventoryQty?: number;
+}
+
+export interface ProductTranslation {
+  title: string;
+  shortDescription: string;
+  detailedDescription: string;
+}
+
 export interface ProductListing {
   id: string;
   productNameInput: string;
@@ -101,6 +123,23 @@ export interface ProductListing {
   askingPrice: string;
   priceCents?: number;
   stockQty?: number;
+  sku?: string;
+  brand?: string;
+  productType?: string;
+  color?: string;
+  material?: string;
+  size?: string;
+  dimensions?: string;
+  weightGrams?: number;
+  variants?: ProductVariant[];
+  shortDescription?: string;
+  keySellingPoints?: string[];
+  highlights?: string[];
+  searchKeywords?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  inferredFields?: string[];
+  translations?: Record<string, ProductTranslation>;
   marketplace: MarketplaceStyleId;
   tone: ListingTone;
   images: ProductImage[];
@@ -387,4 +426,123 @@ export interface DisclosureHistoryEntry {
   actorRole: string | null;
   reason: string | null;
   createdAt: string;
+}
+
+export interface ForensicsReport {
+  id: string;
+  productId: string | null;
+  imageId: string | null;
+  imageName: string;
+  imageUrl: string;
+  perceptualHash: string;
+  sha256?: string;
+  overallStatus: string;
+  confidenceScore: number | null;
+  modelUsed: string | null;
+  originAssessment: {
+    classification: string;
+    confidenceScore: number | null;
+    manipulationRisk: string;
+    visualEvidence: string[];
+    suspiciousRegions: string[];
+    explanation: string;
+    limitations: string;
+  };
+  stockAssessment: {
+    status: string;
+    matchedProviders: string[];
+    externalLookupConfigured: boolean;
+    detail: string;
+  };
+  provenance: {
+    status: string;
+    c2paPresent: boolean;
+    signatureStatus: string;
+    claimGenerator: string | null;
+    digitalSourceType: string | null;
+    editActions: string[];
+    hasExif: boolean;
+    notes: string;
+  };
+  exif: {
+    structure?: { format?: string; width?: number | null; height?: number | null };
+    hasExif: boolean;
+    cameraMake: string | null;
+    software: string | null;
+    captureTimestamp: string | null;
+    copyrightNotice: string | null;
+    hasEditingSoftwareMarker: boolean;
+    hasAiGeneratorChunk: boolean;
+    embeddedStockCredits: string[];
+    byteSize?: number;
+    shannonEntropy?: number;
+    structuralHash?: string;
+  };
+  disclaimer?: string;
+  createdAt: string;
+}
+
+export interface StoreIntegrationSummary {
+  provider: 'shopify' | 'woocommerce';
+  storeUrl: string;
+  connected: boolean;
+  storeName: string | null;
+  lastTestedAt: string | null;
+  lastExportAt: string | null;
+  lastError: string | null;
+  maskedCredential: string;
+  updatedAt: string;
+}
+
+export interface BatchJobRecord {
+  id: string;
+  adminUserId: number;
+  fileName: string;
+  status: 'queued' | 'processing' | 'completed' | 'failed';
+  totalCount: number;
+  processedCount: number;
+  successCount: number;
+  failedCount: number;
+  results: Array<{ id: string; title: string; sku: string }>;
+  errors: Array<{ rowIndex: number; sku: string; error: string }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ActivityLogRecord {
+  id: string;
+  actorUserId: number | null;
+  actorUsername: string;
+  actionType: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface StoreSettings {
+  merchantName: string;
+  defaultCurrency: 'INR';
+  defaultMarketplace: MarketplaceStyleId;
+  defaultImageRatio: string;
+  defaultExportFormat: 'shopify-csv' | 'woocommerce-csv' | 'zip';
+  defaultLanguage: string;
+}
+
+export interface GeneratedAiListingResult {
+  provider: string;
+  language: string;
+  marketplace: string;
+  seoTitle: string;
+  shortDescription: string;
+  detailedDescription: string;
+  keySellingPoints: string[];
+  highlights: string[];
+  category: string;
+  tags: string[];
+  searchKeywords: string[];
+  seoDescription: string;
+  imageAltText: string;
+  inferredFields: string[];
 }

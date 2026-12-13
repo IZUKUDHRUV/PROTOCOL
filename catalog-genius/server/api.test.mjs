@@ -354,4 +354,126 @@ describe('Catalog Genius Auth, RBAC & SQLite Database API', () => {
     assert.equal(analysis.recommendedAdjustments.padToSquareWhite, true);
     assert.equal(analysis.recommendedAdjustments.targetWidth, 1024);
   });
+
+  it('runs real image forensics, bulk delete/duplicate, multilingual listing gen, 52-row batch CSV, integrations, activity & settings', async () => {
+    const validPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+
+    // 1. Forensics RBAC + real analysis (missing metadata must yield Inconclusive / Unknown, never false AI-generated)
+    const unauthForensics = await api('/api/admin/forensics/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ dataUrl: validPng, fileName: 'studio-sample.png' }),
+    });
+    assert.equal(unauthForensics.status, 401);
+
+    const forensicsRes = await api('/api/admin/forensics/analyze', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        dataUrl: validPng,
+        mimeType: 'image/png',
+        fileName: 'clean-packshot.png',
+        productId: publishedProductId,
+      }),
+    });
+    assert.equal(forensicsRes.status, 200);
+    assert.equal(forensicsRes.data.report.exif.structure.format, 'PNG');
+    assert.equal(forensicsRes.data.report.exif.structure.width, 1);
+    assert.equal(typeof forensicsRes.data.report.perceptualHash, 'string');
+    assert.equal(forensicsRes.data.report.perceptualHash.length, 16);
+    assert.equal(forensicsRes.data.report.overallStatus, 'Inconclusive');
+    assert.equal(forensicsRes.data.report.stockAssessment.externalLookupConfigured, false);
+
+    const listForensics = await api('/api/admin/forensics/reports', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(listForensics.status, 200);
+    assert.ok(listForensics.data.reports.length >= 1);
+
+    // 2. Multilingual structured listing generation (fallback deterministic structured generation when GEMINI_API_KEY absent or offline)
+    const genRes = await api('/api/admin/generate-listing', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        productName: 'Artisan Terracotta Vase',
+        category: 'Home Decor',
+        brand: 'KoraLiving',
+        color: 'Terracotta',
+        marketplace: 'shopify',
+        language: 'hi',
+      }),
+    });
+    assert.equal(genRes.status, 200);
+    assert.equal(genRes.data.listing.language, 'hi');
+    assert.ok(genRes.data.listing.seoTitle.length > 0);
+    assert.ok(Array.isArray(genRes.data.listing.inferredFields));
+    assert.ok(genRes.data.listing.inferredFields.includes('material'));
+
+    // 3. Batch job with 52 CSV rows
+    const csvLines = ['title,sku,category,brand,priceInr,stock,description'];
+    for (let i = 1; i <= 52; i += 1) {
+      csvLines.push(`"Batch Item ${i}","BATCH-${i}","Electronics","CatalogCo",${499 + i},5,"Compact electronic unit #${i}"`);
+    }
+    const batchRes = await api('/api/admin/batches', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        csvText: csvLines.join('\n'),
+        fileName: 'test-52-items.csv',
+        marketplace: 'shopify',
+        language: 'en',
+      }),
+    });
+    assert.equal(batchRes.status, 201);
+    assert.equal(batchRes.data.batch.totalCount, 52);
+    assert.equal(batchRes.data.batch.successCount, 52);
+    assert.equal(batchRes.data.batch.status, 'completed');
+
+    // 4. Duplicate & bulk delete products
+    const dupRes = await api(`/api/admin/products/${publishedProductId}/duplicate`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(dupRes.status, 201);
+    const clonedId = dupRes.data.product.id;
+    const dupTitle = dupRes.data.product.generatedTitle || dupRes.data.product.productNameInput;
+    assert.ok(dupTitle.includes('(Copy)'));
+
+    const bulkDelRes = await api('/api/admin/products/bulk-delete', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ ids: [clonedId] }),
+    });
+    assert.equal(bulkDelRes.status, 200);
+    assert.equal(bulkDelRes.data.deletedCount, 1);
+
+    // 5. Integration validation (reject bad domain, never fake connected state)
+    const badShopify = await api('/api/admin/integrations/shopify/connect', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ storeDomain: 'bad-domain.example.com', accessToken: 'shpat_123' }),
+    });
+    assert.equal(badShopify.status, 400);
+
+    // 6. Settings & Activity History persistence
+    const saveSettingsRes = await api('/api/admin/settings', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        merchantName: 'Jaipur Craft Co',
+        defaultMarketplace: 'shopify',
+        defaultImageRatio: '1:1',
+        defaultExportFormat: 'shopify-csv',
+        defaultLanguage: 'en',
+      }),
+    });
+    assert.equal(saveSettingsRes.status, 200);
+    assert.equal(saveSettingsRes.data.settings.merchantName, 'Jaipur Craft Co');
+
+    const activityRes = await api('/api/admin/activity', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(activityRes.status, 200);
+    assert.ok(activityRes.data.activities.length >= 3);
+  });
 });

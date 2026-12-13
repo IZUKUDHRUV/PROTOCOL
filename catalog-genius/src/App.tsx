@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, LogOut, Package, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { CheckCircle2, LogOut, ShoppingBag } from 'lucide-react';
 import { api } from './api/client';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
@@ -190,7 +190,7 @@ export function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg border border-[#292524] bg-[#1C1917] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated"
+            className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-lg border border-[#292524] bg-[#1C1917] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated"
           >
             <CheckCircle2 className="h-4 w-4 text-[#86EFAC] shrink-0" aria-hidden="true" />
             <span>{toast}</span>
@@ -451,6 +451,31 @@ export function App() {
     }
   };
 
+  const handleBulkDeleteProducts = async (ids: string[]) => {
+    try {
+      await api.bulkDeleteProducts(ids);
+      setProducts((prev) => {
+        const next = prev.filter((p) => !ids.includes(p.id));
+        if (ids.includes(activeProductId) && next.length > 0) setActiveProductId(next[0].id);
+        return next;
+      });
+      showToast(`Deleted ${ids.length} product(s).`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Bulk delete failed.');
+    }
+  };
+
+  const handleDuplicateProduct = async (id: string) => {
+    try {
+      const cloned = await api.duplicateProduct(id);
+      setProducts((prev) => [cloned, ...prev]);
+      setActiveProductId(cloned.id);
+      showToast(`Duplicated "${cloned.generatedTitle || cloned.productNameInput}".`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Duplicate failed.');
+    }
+  };
+
   const handleUpdateOrderStatus = async (orderId: string, status: OrderStatus) => {
     try {
       const updated = await api.updateOrderStatus(orderId, status);
@@ -515,95 +540,57 @@ export function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F6F2] text-[#1C1917] pb-6">
-      <header className="sticky top-0 z-30 border-b border-[#E5E2DC] bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1B4332] text-white">
-              <Package className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="truncate text-sm sm:text-base font-bold tracking-tight text-[#1C1917]">
-                Catalog Genius
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#C2DDD0] bg-[#EFF6F2] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1B4332]">
-                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                Admin
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline text-xs font-medium text-[#57534E]">
-              {user.displayName}
-            </span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden xs:inline sm:inline">Sign Out</span>
-            </button>
-          </div>
+    <div className="min-h-[100dvh] bg-[#F8F7F4] text-[#111827]">
+      {dataLoading ? (
+        <div className="flex min-h-[100dvh] items-center justify-center text-sm text-[#6B7280]">
+          Loading merchant workspace…
         </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
-        {storageMode === 'ephemeral-tmp' && (
-          <div className="mb-5 rounded-lg border border-[#F3D3A3] bg-[#FEF7EC] px-4 py-2.5 text-xs text-[#92400E]">
-            <strong>Temporary Cloud Storage:</strong> Vercel `/tmp` resets on cold starts. Connect{' '}
-            <strong>Upstash Redis / Vercel KV</strong> in Vercel Storage for permanent persistence.
-          </div>
-        )}
-
-        {dataLoading ? (
-          <div className="rounded-xl border border-[#E5E2DC] bg-white py-16 text-center text-sm text-[#78716C]">
-            Loading workspace…
-          </div>
-        ) : (
-          <AdminWorkspace
-            currentUser={user}
-            activeTab={adminTab}
-            onChangeTab={setAdminTab}
-            products={products}
-            orders={orders}
-            users={adminUsers}
-            activeProductId={activeProductId}
-            onSelectProduct={setActiveProductId}
-            onCreateProduct={handleCreateProduct}
-            onChangeField={handleChangeField}
-            onAddImages={handleAddImages}
-            onRemoveImage={handleRemoveImage}
-            onSetPrimaryImage={handleSetPrimaryImage}
-            onRegenerate={handleRegenerate}
-            onSaveBuilder={handleSaveBuilder}
-            onQuickUpdateProduct={handleQuickUpdateProduct}
-            onDeleteProduct={handleDeleteProduct}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
-            onUpdateUserRole={handleUpdateUserRole}
-            onDeleteUser={handleDeleteUser}
-            onCreateProductWithImage={handleCreateProductWithImage}
-            onProductUpdated={(updated) =>
-              setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
-            }
-            onRefreshDisclosures={() => loadWorkspaceData(user.role)}
-            onOrderPlaced={(newOrder) => {
-              setOrders((prev) => [newOrder, ...prev]);
-              loadStorefrontRefresh();
-            }}
-            onToast={showToast}
-            isGenerating={isGenerating}
-            isSaving={isSaving}
-          />
-        )}
-      </main>
+      ) : (
+        <AdminWorkspace
+          currentUser={user}
+          storageMode={storageMode}
+          activeTab={adminTab}
+          onChangeTab={setAdminTab}
+          products={products}
+          orders={orders}
+          users={adminUsers}
+          activeProductId={activeProductId}
+          onSelectProduct={setActiveProductId}
+          onCreateProduct={handleCreateProduct}
+          onChangeField={handleChangeField}
+          onAddImages={handleAddImages}
+          onRemoveImage={handleRemoveImage}
+          onSetPrimaryImage={handleSetPrimaryImage}
+          onRegenerate={handleRegenerate}
+          onSaveBuilder={handleSaveBuilder}
+          onQuickUpdateProduct={handleQuickUpdateProduct}
+          onDeleteProduct={handleDeleteProduct}
+          onBulkDeleteProducts={handleBulkDeleteProducts}
+          onDuplicateProduct={handleDuplicateProduct}
+          onUpdateOrderStatus={handleUpdateOrderStatus}
+          onUpdateUserRole={handleUpdateUserRole}
+          onDeleteUser={handleDeleteUser}
+          onCreateProductWithImage={handleCreateProductWithImage}
+          onProductUpdated={(updated) =>
+            setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+          }
+          onRefreshDisclosures={() => loadWorkspaceData(user.role)}
+          onOrderPlaced={(newOrder) => {
+            setOrders((prev) => [newOrder, ...prev]);
+            loadStorefrontRefresh();
+          }}
+          onLogout={handleLogout}
+          onToast={showToast}
+          isGenerating={isGenerating}
+          isSaving={isSaving}
+        />
+      )}
 
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg border border-[#292524] bg-[#1C1917] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated"
+          className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-lg border border-[#292524] bg-[#111827] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated"
         >
           <CheckCircle2 className="h-4 w-4 text-[#86EFAC] shrink-0" aria-hidden="true" />
           <span>{toast}</span>
