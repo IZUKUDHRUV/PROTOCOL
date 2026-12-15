@@ -60,6 +60,15 @@ export const ImageDisclosureModal: React.FC<ImageDisclosureModalProps> = ({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
     if (!isOpen || !image) {
       setDetail(null);
       return;

@@ -83,7 +83,12 @@ export const ImageDisclosureBadge: React.FC<ImageDisclosureBadgeProps> = ({
     );
     if (!onClick) return content;
     return (
-      <button type="button" onClick={onClick} className="text-left focus:outline-none">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={`Image transparency disclosure: ${label}. Click for details.`}
+        className="rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4332]"
+      >
         {content}
       </button>
     );
@@ -105,7 +110,7 @@ export const ImageDisclosureBadge: React.FC<ImageDisclosureBadgeProps> = ({
       type="button"
       onClick={onClick}
       aria-label={`Image transparency disclosure: ${label}. Click for details.`}
-      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold shadow-sm transition focus:outline-none focus:ring-2 focus:ring-[#1B4332]/40 ${meta.style} ${className}`}
+      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4332] ${meta.style} ${className}`}
     >
       <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span>{label}</span>

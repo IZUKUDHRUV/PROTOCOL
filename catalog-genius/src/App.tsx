@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, LogOut, Package, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { api } from './api/client';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
@@ -27,6 +27,7 @@ export function App() {
   const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [activeProductId, setActiveProductId] = useState('');
   const [dataLoading, setDataLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [variationSeed, setVariationSeed] = useState(0);
@@ -42,6 +43,7 @@ export function App() {
   const loadWorkspaceData = useCallback(
     async (role?: string) => {
       setDataLoading(true);
+      setLoadError(null);
       try {
         const [productsRes, ordersRes, usersRes] = await Promise.all([
           api.listProducts(),
@@ -57,7 +59,9 @@ export function App() {
           );
         }
       } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Failed to load catalog data.');
+        const message = err instanceof Error ? err.message : 'Failed to load catalog data.';
+        setLoadError(message);
+        showToast(message);
       } finally {
         setDataLoading(false);
       }
@@ -104,8 +108,19 @@ export function App() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F2] text-sm font-medium text-[#57534E]">
-        Loading…
+      <div className="min-h-screen bg-[#F7F6F2] px-4 py-8" aria-busy="true" aria-label="Loading application">
+        <div className="mx-auto max-w-7xl space-y-6">
+          <div className="h-14 animate-pulse rounded-xl border border-[#E5E2DC] bg-white" />
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-72 animate-pulse rounded-xl border border-[#E5E2DC] bg-white p-4 space-y-3">
+                <div className="h-40 rounded-lg bg-[#EFECE6]" />
+                <div className="h-4 w-2/3 rounded bg-[#EFECE6]" />
+                <div className="h-3 w-1/3 rounded bg-[#EFECE6]" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -168,9 +183,38 @@ export function App() {
         </header>
 
         <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
-          {dataLoading ? (
-            <div className="rounded-xl border border-[#E5E2DC] bg-white py-16 text-center text-sm text-[#78716C]">
-              Loading products…
+          {loadError ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-[#F3C5C5] bg-white p-8 text-center shadow-card space-y-3"
+            >
+              <AlertCircle className="mx-auto h-8 w-8 text-[#991B1B]" aria-hidden="true" />
+              <p className="text-sm font-bold text-[#1C1917]">Unable to load products</p>
+              <p className="text-xs text-[#57534E]">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => loadWorkspaceData(user.role)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry
+              </button>
+            </div>
+          ) : dataLoading ? (
+            <div className="space-y-4" aria-busy="true" aria-label="Loading storefront products">
+              <div className="h-10 max-w-md animate-pulse rounded-lg border border-[#E5E2DC] bg-white" />
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div
+                    key={i}
+                    className="h-80 animate-pulse rounded-xl border border-[#E5E2DC] bg-white p-4 space-y-3"
+                  >
+                    <div className="h-44 rounded-lg bg-[#EFECE6]" />
+                    <div className="h-4 w-3/4 rounded bg-[#EFECE6]" />
+                    <div className="h-3 w-1/2 rounded bg-[#EFECE6]" />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             <UserStorefrontView
@@ -190,7 +234,7 @@ export function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg border border-[#292524] bg-[#1C1917] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated"
+            className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-lg border border-[#292524] bg-[#1C1917] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated"
           >
             <CheckCircle2 className="h-4 w-4 text-[#86EFAC] shrink-0" aria-hidden="true" />
             <span>{toast}</span>
@@ -557,9 +601,34 @@ export function App() {
           </div>
         )}
 
-        {dataLoading ? (
-          <div className="rounded-xl border border-[#E5E2DC] bg-white py-16 text-center text-sm text-[#78716C]">
-            Loading workspace…
+        {loadError ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-[#F3C5C5] bg-white p-10 text-center shadow-card space-y-3"
+          >
+            <AlertCircle className="mx-auto h-8 w-8 text-[#991B1B]" aria-hidden="true" />
+            <p className="text-sm font-bold text-[#1C1917]">Failed to load workspace data</p>
+            <p className="text-xs text-[#57534E]">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => loadWorkspaceData(user.role)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry
+            </button>
+          </div>
+        ) : dataLoading ? (
+          <div className="space-y-5" aria-busy="true" aria-label="Loading admin workspace">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-24 animate-pulse rounded-xl border border-[#E5E2DC] bg-white p-4 space-y-2">
+                  <div className="h-3 w-1/2 rounded bg-[#EFECE6]" />
+                  <div className="h-6 w-1/3 rounded bg-[#EFECE6]" />
+                </div>
+              ))}
+            </div>
+            <div className="h-72 animate-pulse rounded-xl border border-[#E5E2DC] bg-white" />
           </div>
         ) : (
           <AdminWorkspace
