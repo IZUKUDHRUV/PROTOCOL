@@ -4,15 +4,15 @@
 
 @layer base {
   html {
-    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: #f7f6f2;
-    color: #1c1917;
+    background-color: #f8f7f3;
+    color: #191919;
     overflow-x: clip;
     min-height: 100dvh;
   }
@@ -24,7 +24,7 @@
   textarea:focus-visible,
   [role='button']:focus-visible,
   [tabindex]:not([tabindex='-1']):focus-visible {
-    outline: 2px solid #1b4332;
+    outline: 2px solid #a85d35;
     outline-offset: 2px;
   }
 
@@ -71,10 +71,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d6d3cd;
+  background: #d5d0c7;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a29e;
+  background: #a85d35;
 }

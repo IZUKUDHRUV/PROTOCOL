@@ -99,20 +99,20 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          aria-label="Open Catalog Genius customer assistant"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#1B4332] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated transition hover:bg-[#143628]"
+          aria-label="Open Catalog Genius shopping assistant"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#191919] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated transition hover:bg-[#A85D35]"
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
-          Catalog Assistant
+          Shopping Assistant
         </button>
       ) : (
         <div
           role="dialog"
-          aria-label="Catalog Genius customer assistant"
-          className="fixed bottom-3 left-3 right-3 sm:static flex h-[min(78dvh,500px)] sm:w-[380px] flex-col overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white shadow-elevated"
+          aria-label="Catalog Genius shopping assistant"
+          className="fixed bottom-3 left-3 right-3 sm:static flex h-[min(78dvh,500px)] sm:w-[380px] flex-col overflow-hidden rounded-2xl border border-[#E4E0D8] bg-white shadow-elevated"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#1B4332] px-4 py-3 text-white">
+          <div className="flex items-center justify-between border-b border-[#E4E0D8] bg-[#191919] px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
@@ -133,7 +133,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
           </div>
 
           {/* Messages */}
-          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAF9F6] p-3.5 text-xs">
+          <div className="flex-1 space-y-3 overflow-y-auto bg-[#F8F7F3] p-3.5 text-xs">
             {turns.map((t) => (
               <div
                 key={t.id}
@@ -144,8 +144,8 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                 <div
                   className={`max-w-[85%] rounded-xl border px-3 py-2 leading-relaxed whitespace-pre-line ${
                     t.role === 'user'
-                      ? 'border-[#C2DDD0] bg-[#EFF6F2] text-[#1C1917]'
-                      : 'border-[#E5E2DC] bg-white text-[#1C1917]'
+                      ? 'border-[#E4E0D8] bg-[#EEECE5] text-[#191919]'
+                      : 'border-[#E4E0D8] bg-white text-[#191919]'
                   }`}
                 >
                   {t.text}
@@ -157,7 +157,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                         key={idx}
                         type="button"
                         onClick={() => onAction(act)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#C2DDD0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B4332] hover:bg-[#EFF6F2]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E4E0D8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#A85D35] hover:bg-[#EEECE5]"
                       >
                         {act.label}
                         <ArrowRight className="h-3 w-3" />
@@ -215,7 +215,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
               type="submit"
               disabled={isSending || !input.trim()}
               aria-label="Send message"
-              className="inline-flex items-center justify-center rounded-lg bg-[#1B4332] p-2 text-white hover:bg-[#143628] disabled:opacity-50"
+              className="inline-flex items-center justify-center rounded-lg bg-[#191919] p-2 text-white hover:bg-[#A85D35] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

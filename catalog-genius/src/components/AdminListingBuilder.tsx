@@ -204,8 +204,45 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
     onChangeField('attributes', next);
   };
 
+  const stepUploadDone = listing.images.length > 0;
+  const stepGenerateDone = Boolean(listing.generatedTitle?.trim() && listing.generatedDescription?.trim());
+  const stepReviewDone = listing.authenticity.status === 'No obvious concerns' && listing.images.every((i) => i.originReason || i.disclosure);
+  const stepPublishDone = Boolean(listing.isPublished);
+
+  const referenceCandidate = listing.images.find((i) => i.originType !== 'ai-generated');
+  const generatedCandidate = listing.images.find(
+    (i) => i.originType === 'ai-generated' || i.isWatermarked || i.disclosure?.disclosureStatus === 'AI_GENERATED'
+  );
+
   return (
     <div className="space-y-5">
+      {/* 4-Step Listing Workflow Progress */}
+      <div className="rounded-xl border border-[#E4E0D8] bg-white px-5 py-3.5 shadow-card">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+          {[
+            { num: '1', label: 'Upload Photos', done: stepUploadDone },
+            { num: '2', label: 'Generate Copy', done: stepGenerateDone },
+            { num: '3', label: 'Review Origin', done: stepReviewDone },
+            { num: '4', label: 'Publish Live', done: stepPublishDone },
+          ].map((s) => (
+            <div key={s.num} className="flex items-center gap-2.5">
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                  s.done
+                    ? 'bg-[#38845A] text-white'
+                    : 'border border-[#E4E0D8] bg-[#F8F7F3] text-[#77736D]'
+                }`}
+              >
+                {s.num}
+              </span>
+              <span className={s.done ? 'font-semibold text-[#191919]' : 'text-[#77736D]'}>
+                {s.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white px-5 py-3.5 shadow-card">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -409,6 +446,45 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
               Add
             </button>
           </div>
+
+          {/* Side-by-Side Reference vs Generated Comparison */}
+          {(referenceCandidate || generatedCandidate) && (
+            <div className="rounded-lg border border-[#E4E0D8] bg-[#F8F7F3] p-3 space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#77736D]">
+                Reference vs Generated Comparison
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded border border-[#E4E0D8] bg-white p-2 text-center space-y-1">
+                  <span className="block text-[10px] font-semibold text-[#191919]">Reference Photo</span>
+                  {referenceCandidate ? (
+                    <img
+                      src={referenceCandidate.url}
+                      alt={referenceCandidate.angleLabel}
+                      className="h-20 w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-20 items-center justify-center text-[10px] text-[#77736D]">
+                      No reference uploaded
+                    </div>
+                  )}
+                </div>
+                <div className="rounded border border-[#E4E0D8] bg-white p-2 text-center space-y-1">
+                  <span className="block text-[10px] font-semibold text-[#A85D35]">AI Generated</span>
+                  {generatedCandidate ? (
+                    <img
+                      src={generatedCandidate.url}
+                      alt={generatedCandidate.angleLabel}
+                      className="h-20 w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-20 items-center justify-center text-[10px] text-[#77736D]">
+                      Generate in AI Studio
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           <hr className="border-[#F0EDE8]" />
 

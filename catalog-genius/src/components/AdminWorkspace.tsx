@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownUp,
   ArrowUpRight,
   Camera,
   Eye,
@@ -18,6 +19,7 @@ import {
   Trash2,
   Truck,
   Users,
+  X,
 } from 'lucide-react';
 import { formatCents } from '../api/client';
 import {
@@ -113,6 +115,17 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   isSaving,
 }) => {
   const [productQuery, setProductQuery] = useState('');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [needsReviewOnly, setNeedsReviewOnly] = useState(false);
+  const [sortCol, setSortCol] = useState<'title' | 'price' | 'stock' | 'status' | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
   const [userQuery, setUserQuery] = useState('');
   const [isExportOpen, setIsExportOpen] = useState(false);
 
@@ -133,16 +146,67 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     };
   }, [products, orders, users]);
 
+  const getPriceNum = (p: ProductListing) => {
+    if (typeof p.priceCents === 'number' && p.priceCents > 0) return p.priceCents;
+    return Math.round(Number(String(p.askingPrice || '').replace(/[^0-9.]/g, '') || 0) * 100);
+  };
+
   const filteredProducts = useMemo(() => {
-    if (!productQuery.trim()) return products;
-    const q = productQuery.toLowerCase();
-    return products.filter(
-      (p) =>
+    const q = productQuery.trim().toLowerCase();
+    const list = products.filter((p) => {
+      if (lowStockOnly && (p.stockQty ?? 1) > 3) return false;
+      if (needsReviewOnly && p.authenticity.status === 'No obvious concerns') return false;
+      if (!q) return true;
+      return (
         p.generatedTitle.toLowerCase().includes(q) ||
         p.productNameInput.toLowerCase().includes(q) ||
         p.generatedCategory.toLowerCase().includes(q)
-    );
-  }, [products, productQuery]);
+      );
+    });
+    if (!sortCol) return list;
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      let cmp = 0;
+      if (sortCol === 'title') cmp = a.generatedTitle.localeCompare(b.generatedTitle);
+      else if (sortCol === 'price') cmp = getPriceNum(a) - getPriceNum(b);
+      else if (sortCol === 'stock') cmp = (a.stockQty ?? 1) - (b.stockQty ?? 1);
+      else cmp = a.authenticity.status.localeCompare(b.authenticity.status);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+    return sorted;
+  }, [products, productQuery, lowStockOnly, needsReviewOnly, sortCol, sortDir]);
+
+  const toggleSortCol = (col: 'title' | 'price' | 'stock' | 'status') => {
+    if (sortCol === col) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortCol(col);
+      setSortDir('asc');
+    }
+  };
+
+  const selectedProducts = useMemo(
+    () => products.filter((p) => selectedIds.includes(p.id)),
+    [products, selectedIds]
+  );
+
+  const runBulkVisibility = async (publish: boolean) => {
+    if (selectedIds.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      for (const id of selectedIds) {
+        await onQuickUpdateProduct(
+          id,
+          { isPublished: publish, draftStatus: publish ? 'published' : 'draft' },
+          publish ? 'Published selected items.' : 'Hidden selected items.'
+        );
+      }
+      setSelectedIds([]);
+      onToast(`${publish ? 'Published' : 'Hidden'} ${selectedIds.length} product(s).`);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const filteredUsers = useMemo(() => {
     if (!userQuery.trim()) return users;
@@ -263,42 +327,204 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   Edit price, stock, storefront visibility, or screening status inline.
                 </p>
               </div>
-              <div className="relative w-full sm:w-60">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A8A29E]" />
-                <input
-                  type="search"
-                  value={productQuery}
-                  onChange={(e) => setProductQuery(e.target.value)}
-                  placeholder="Filter products…"
-                  className="w-full rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] py-1.5 pl-8 pr-3 text-xs focus:border-[#1B4332] focus:bg-white focus:outline-none"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLowStockOnly((v) => !v)}
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    lowStockOnly
+                      ? 'border-[#A85D35] bg-[#A85D35] text-white'
+                      : 'border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] hover:text-[#1C1917]'
+                  }`}
+                >
+                  Low Stock (≤ 3)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNeedsReviewOnly((v) => !v)}
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    needsReviewOnly
+                      ? 'border-[#A85D35] bg-[#A85D35] text-white'
+                      : 'border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] hover:text-[#1C1917]'
+                  }`}
+                >
+                  Needs Review
+                </button>
+                <div className="relative w-full sm:w-56">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A8A29E]" />
+                  <input
+                    type="search"
+                    value={productQuery}
+                    onChange={(e) => setProductQuery(e.target.value)}
+                    placeholder="Filter products…"
+                    className="w-full rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] py-1.5 pl-8 pr-3 text-xs focus:border-[#1B4332] focus:bg-white focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
+            {selectedIds.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E2DC] bg-[#F8F7F3] px-5 py-2.5 text-xs">
+                <span className="font-semibold text-[#191919]">
+                  {selectedIds.length} product(s) selected
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => void runBulkVisibility(true)}
+                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 font-semibold text-[#191919] hover:bg-[#EEECE5] disabled:opacity-50"
+                  >
+                    Publish Selected
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => void runBulkVisibility(false)}
+                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 font-semibold text-[#191919] hover:bg-[#EEECE5] disabled:opacity-50"
+                  >
+                    Hide Selected
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => setIsExportOpen(true)}
+                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 font-semibold text-[#191919] hover:bg-[#EEECE5] disabled:opacity-50"
+                  >
+                    Export Shopify CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() =>
+                      setConfirmAction({
+                        title: `Delete ${selectedIds.length} product(s)?`,
+                        message:
+                          'This removes all selected listings from the database permanently.',
+                        onConfirm: async () => {
+                          setBulkBusy(true);
+                          try {
+                            for (const id of selectedIds) {
+                              await onDeleteProduct(id);
+                            }
+                            setSelectedIds([]);
+                          } finally {
+                            setBulkBusy(false);
+                          }
+                        },
+                      })
+                    }
+                    className="rounded-lg bg-[#B83C32] px-2.5 py-1 font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    Delete Selected
+                  </button>
+                </div>
+              </div>
+            )}
+
             {filteredProducts.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#78716C]">
-                {products.length === 0
-                  ? 'No products yet. Click "New Product" to add your first listing.'
-                  : 'No products match your search.'}
+              <div className="py-12 text-center text-xs text-[#78716C] space-y-2">
+                <p>
+                  {products.length === 0
+                    ? 'No products yet. Click "New Product" to add your first listing.'
+                    : 'No products match the active filters.'}
+                </p>
+                {(lowStockOnly || needsReviewOnly || productQuery) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLowStockOnly(false);
+                      setNeedsReviewOnly(false);
+                      setProductQuery('');
+                    }}
+                    className="text-xs font-semibold text-[#A85D35] hover:underline"
+                  >
+                    Clear filters
+                  </button>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-[#E5E2DC] bg-[#FAF9F6] text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
                     <tr>
-                      <th className="px-4 py-3">Product</th>
+                      <th className="w-9 px-4 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all visible products"
+                          checked={
+                            filteredProducts.length > 0 &&
+                            filteredProducts.every((p) => selectedIds.includes(p.id))
+                          }
+                          onChange={() => {
+                            const visibleIds = filteredProducts.map((p) => p.id);
+                            const allSelected = visibleIds.every((id) => selectedIds.includes(id));
+                            setSelectedIds(
+                              allSelected
+                                ? selectedIds.filter((id) => !visibleIds.includes(id))
+                                : Array.from(new Set([...selectedIds, ...visibleIds]))
+                            );
+                          }}
+                        />
+                      </th>
+                      <th className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSortCol('title')}
+                          className="inline-flex items-center gap-1 hover:text-[#1C1917]"
+                        >
+                          Product <ArrowDownUp className="h-3 w-3" />
+                        </button>
+                      </th>
                       <th className="px-4 py-3">Visibility</th>
-                      <th className="px-4 py-3">Price</th>
-                      <th className="px-4 py-3">Stock</th>
-                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSortCol('price')}
+                          className="inline-flex items-center gap-1 hover:text-[#1C1917]"
+                        >
+                          Price <ArrowDownUp className="h-3 w-3" />
+                        </button>
+                      </th>
+                      <th className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSortCol('stock')}
+                          className="inline-flex items-center gap-1 hover:text-[#1C1917]"
+                        >
+                          Stock <ArrowDownUp className="h-3 w-3" />
+                        </button>
+                      </th>
+                      <th className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSortCol('status')}
+                          className="inline-flex items-center gap-1 hover:text-[#1C1917]"
+                        >
+                          Status <ArrowDownUp className="h-3 w-3" />
+                        </button>
+                      </th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F0EDE8]">
                     {filteredProducts.map((p) => {
                       const cover = p.images.find((i) => i.isPrimary) || p.images[0];
+                      const checked = selectedIds.includes(p.id);
                       return (
-                        <tr key={p.id} className="hover:bg-[#FAF9F6]">
+                        <tr key={p.id} className={checked ? 'bg-[#EEECE5]/60' : 'hover:bg-[#FAF9F6]'}>
+                          <td className="px-4 py-3">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${p.generatedTitle}`}
+                              checked={checked}
+                              onChange={() =>
+                                setSelectedIds((prev) =>
+                                  checked ? prev.filter((id) => id !== p.id) : [...prev, p.id]
+                                )
+                              }
+                            />
+                          </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3 max-w-xs">
                               {cover ? (
@@ -430,7 +656,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onDeleteProduct(p.id)}
+                                onClick={() =>
+                                  setConfirmAction({
+                                    title: `Delete "${p.generatedTitle}"?`,
+                                    message: 'This product listing and its local associations will be permanently removed.',
+                                    onConfirm: () => onDeleteProduct(p.id),
+                                  })
+                                }
                                 aria-label={`Delete ${p.generatedTitle}`}
                                 className="rounded border border-[#D6D3CD] p-1 text-[#78716C] hover:text-[#991B1B]"
                               >
@@ -507,7 +739,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                           <button
                             type="button"
                             disabled={isSelf}
-                            onClick={() => onDeleteUser(u.id)}
+                            onClick={() =>
+                              setConfirmAction({
+                                title: `Remove user @${u.username}?`,
+                                message: 'This permanently deletes the account.',
+                                onConfirm: () => onDeleteUser(u.id),
+                              })
+                            }
                             aria-label={`Delete ${u.username}`}
                             className="rounded border border-[#D6D3CD] p-1 text-[#78716C] hover:text-[#991B1B] disabled:opacity-30"
                           >
@@ -690,10 +928,53 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         />
       )}
 
+      {/* Confirmation Modal for Destructive Actions */}
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#191919]/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E4E0D8] bg-white p-5 shadow-elevated space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#191919]">{confirmAction.title}</h3>
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                aria-label="Close confirmation"
+              >
+                <X className="h-4 w-4 text-[#77736D]" />
+              </button>
+            </div>
+            <p className="text-xs text-[#77736D]">{confirmAction.message}</p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="rounded-lg border border-[#E4E0D8] px-3 py-1.5 text-xs font-semibold text-[#191919]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const fn = confirmAction.onConfirm;
+                  setConfirmAction(null);
+                  await fn();
+                }}
+                className="rounded-lg bg-[#B83C32] px-3.5 py-1.5 text-xs font-semibold text-white"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <ShopifyExportModal
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
-        products={products}
+        products={selectedProducts.length > 0 ? selectedProducts : products}
         onToast={onToast}
       />
     </div>

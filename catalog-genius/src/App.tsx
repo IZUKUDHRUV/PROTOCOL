@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { MotionConfig } from 'framer-motion';
+import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck } from 'lucide-react';
 import { api } from './api/client';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
@@ -108,20 +109,22 @@ export function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F7F6F2] px-4 py-8" aria-busy="true" aria-label="Loading application">
-        <div className="mx-auto max-w-7xl space-y-6">
-          <div className="h-14 animate-pulse rounded-xl border border-[#E5E2DC] bg-white" />
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-72 animate-pulse rounded-xl border border-[#E5E2DC] bg-white p-4 space-y-3">
-                <div className="h-40 rounded-lg bg-[#EFECE6]" />
-                <div className="h-4 w-2/3 rounded bg-[#EFECE6]" />
-                <div className="h-3 w-1/3 rounded bg-[#EFECE6]" />
-              </div>
-            ))}
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-screen bg-[#F8F7F3] px-4 py-8" aria-busy="true" aria-label="Loading application">
+          <div className="mx-auto max-w-7xl space-y-6">
+            <div className="h-14 animate-pulse rounded-xl border border-[#E4E0D8] bg-white" />
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-72 animate-pulse rounded-xl border border-[#E4E0D8] bg-white p-4 space-y-3">
+                  <div className="h-40 rounded-lg bg-[#EEECE5]" />
+                  <div className="h-4 w-2/3 rounded bg-[#EEECE5]" />
+                  <div className="h-3 w-1/3 rounded bg-[#EEECE5]" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      </MotionConfig>
     );
   }
 
@@ -131,87 +134,64 @@ export function App() {
         ? 'admin'
         : 'user';
     return (
-      <AuthScreen
-        initialPortal={initialPortal}
-        onAuthenticated={(authedUser) => {
-          setUser(authedUser);
-          setAdminTab('overview');
-          if (typeof window !== 'undefined') {
-            window.history.replaceState(
-              null,
-              '',
-              authedUser.role === 'admin' ? '/admin' : '/'
-            );
-          }
-        }}
-      />
+      <MotionConfig reducedMotion="user">
+        <AuthScreen
+          initialPortal={initialPortal}
+          onAuthenticated={(authedUser) => {
+            setUser(authedUser);
+            setAdminTab('overview');
+            if (typeof window !== 'undefined') {
+              window.history.replaceState(
+                null,
+                '',
+                authedUser.role === 'admin' ? '/admin' : '/'
+              );
+            }
+          }}
+        />
+      </MotionConfig>
     );
   }
 
-  // ---- SHOPPER AREA (Read-only catalog + Purchase only) ----
+  // ---- SHOPPER AREA (Premium Editorial Storefront + Purchase) ----
   if (user.role !== 'admin') {
     return (
-      <div className="min-h-[100dvh] bg-[#F7F6F2] text-[#1C1917] pb-20 sm:pb-6">
-        <header className="sticky top-0 z-30 border-b border-[#E5E2DC] bg-white">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1B4332] text-white">
-                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <span className="block truncate text-sm sm:text-base font-bold tracking-tight text-[#1C1917]">
-                  Catalog Genius
-                </span>
-                <p className="text-[11px] text-[#78716C]">Storefront</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="max-w-[110px] sm:max-w-none truncate rounded border border-[#E5E2DC] bg-[#FAF9F6] px-2 sm:px-2.5 py-1 text-xs font-medium text-[#44403C]">
-                {user.displayName}
-              </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden xs:inline sm:inline">Sign Out</span>
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-[100dvh] bg-[#F8F7F3] text-[#191919]">
           {loadError ? (
-            <div
-              role="alert"
-              className="rounded-xl border border-[#F3C5C5] bg-white p-8 text-center shadow-card space-y-3"
-            >
-              <AlertCircle className="mx-auto h-8 w-8 text-[#991B1B]" aria-hidden="true" />
-              <p className="text-sm font-bold text-[#1C1917]">Unable to load products</p>
-              <p className="text-xs text-[#57534E]">{loadError}</p>
-              <button
-                type="button"
-                onClick={() => loadWorkspaceData(user.role)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
+            <div className="mx-auto max-w-3xl px-4 py-16">
+              <div
+                role="alert"
+                className="rounded-2xl border border-[#B83C32]/30 bg-white p-8 text-center shadow-card space-y-3"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Retry
-              </button>
+                <AlertCircle className="mx-auto h-8 w-8 text-[#B83C32]" aria-hidden="true" />
+                <p className="font-serif text-lg font-semibold text-[#191919]">
+                  Unable to load storefront catalog
+                </p>
+                <p className="text-xs text-[#77736D]">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={() => loadWorkspaceData(user.role)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#191919] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A85D35]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Retry
+                </button>
+              </div>
             </div>
           ) : dataLoading ? (
-            <div className="space-y-4" aria-busy="true" aria-label="Loading storefront products">
-              <div className="h-10 max-w-md animate-pulse rounded-lg border border-[#E5E2DC] bg-white" />
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div className="mx-auto max-w-7xl px-4 py-8 space-y-6" aria-busy="true" aria-label="Loading storefront">
+              <div className="h-14 animate-pulse rounded-xl border border-[#E4E0D8] bg-white" />
+              <div className="h-72 animate-pulse rounded-2xl border border-[#E4E0D8] bg-[#EEECE5]" />
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-80 animate-pulse rounded-xl border border-[#E5E2DC] bg-white p-4 space-y-3"
+                    className="h-80 animate-pulse rounded-xl border border-[#E4E0D8] bg-white p-4 space-y-3"
                   >
-                    <div className="h-44 rounded-lg bg-[#EFECE6]" />
-                    <div className="h-4 w-3/4 rounded bg-[#EFECE6]" />
-                    <div className="h-3 w-1/2 rounded bg-[#EFECE6]" />
+                    <div className="h-44 rounded-lg bg-[#EEECE5]" />
+                    <div className="h-4 w-3/4 rounded bg-[#EEECE5]" />
+                    <div className="h-3 w-1/2 rounded bg-[#EEECE5]" />
                   </div>
                 ))}
               </div>
@@ -225,22 +205,23 @@ export function App() {
                 setOrders((prev) => [newOrder, ...prev]);
                 loadStorefrontRefresh();
               }}
+              onLogout={handleLogout}
               onToast={showToast}
             />
           )}
-        </main>
 
-        {toast && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-lg border border-[#292524] bg-[#1C1917] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated"
-          >
-            <CheckCircle2 className="h-4 w-4 text-[#86EFAC] shrink-0" aria-hidden="true" />
-            <span>{toast}</span>
-          </div>
-        )}
-      </div>
+          {toast && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-full border border-[#191919]/20 bg-[#191919] px-4 py-2.5 text-xs font-medium text-[#F8F7F3] shadow-elevated"
+            >
+              <CheckCircle2 className="h-4 w-4 text-[#38845A] shrink-0" aria-hidden="true" />
+              <span>{toast}</span>
+            </div>
+          )}
+        </div>
+      </MotionConfig>
     );
   }
 
@@ -559,39 +540,40 @@ export function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F6F2] text-[#1C1917] pb-6">
-      <header className="sticky top-0 z-30 border-b border-[#E5E2DC] bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1B4332] text-white">
-              <Package className="h-4 w-4" aria-hidden="true" />
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-[100dvh] bg-[#F8F7F3] text-[#191919] pb-6">
+        <header className="sticky top-0 z-30 border-b border-[#E4E0D8] bg-white/95 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#191919] text-white">
+                <Package className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="truncate font-serif text-base sm:text-lg font-semibold tracking-tight text-[#191919]">
+                  Catalog Genius
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#E4E0D8] bg-[#EEECE5] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A85D35]">
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                  Admin
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="truncate text-sm sm:text-base font-bold tracking-tight text-[#1C1917]">
-                Catalog Genius
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#C2DDD0] bg-[#EFF6F2] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1B4332]">
-                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                Admin
-              </span>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline text-xs font-medium text-[#57534E]">
-              {user.displayName}
-            </span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden xs:inline sm:inline">Sign Out</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="hidden sm:inline text-xs font-medium text-[#77736D]">
+                {user.displayName}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#E4E0D8] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#191919] hover:bg-[#EEECE5]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden xs:inline sm:inline">Sign Out</span>
+              </button>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
       <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
         {storageMode === 'ephemeral-tmp' && (
@@ -672,13 +654,14 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg border border-[#292524] bg-[#1C1917] px-4 py-2.5 text-xs font-semibold text-white shadow-elevated"
+          className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-full border border-[#191919]/20 bg-[#191919] px-4 py-2.5 text-xs font-medium text-[#F8F7F3] shadow-elevated"
         >
-          <CheckCircle2 className="h-4 w-4 text-[#86EFAC] shrink-0" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 text-[#38845A] shrink-0" aria-hidden="true" />
           <span>{toast}</span>
         </div>
       )}
-    </div>
+      </div>
+    </MotionConfig>
   );
 }
 

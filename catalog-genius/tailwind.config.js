@@ -4,23 +4,36 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"Inter"', '"Manrope"', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['"Playfair Display"', '"Cormorant Garamond"', 'Georgia', 'serif'],
+        display: ['"Playfair Display"', '"Cormorant Garamond"', 'Georgia', 'serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        pine: {
-          50: '#EFF6F2',
-          100: '#D8E8DF',
-          600: '#21523D',
-          700: '#1B4332',
-          800: '#143628',
+        ivory: '#F8F7F3',
+        sand: '#EEECE5',
+        ink: '#191919',
+        mutedink: '#77736D',
+        copper: {
+          DEFAULT: '#A85D35',
+          dark: '#8E4D2B',
         },
-        stonebg: '#F7F6F2',
-        hairline: '#E5E2DC',
+        borderwarm: '#E4E0D8',
+        successgreen: '#38845A',
+        sale: '#B83C32',
+        pine: {
+          50: '#EDF5F0',
+          100: '#D4E6DC',
+          600: '#38845A',
+          700: '#2E6F4B',
+          800: '#191919',
+        },
+        stonebg: '#F8F7F3',
+        hairline: '#E4E0D8',
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgba(28, 25, 23, 0.05)',
-        elevated: '0 12px 28px -6px rgba(28, 25, 23, 0.12)',
+        card: '0 2px 10px -3px rgba(25, 25, 25, 0.05), 0 1px 2px rgba(25, 25, 25, 0.03)',
+        elevated: '0 20px 44px -12px rgba(25, 25, 25, 0.14)',
       },
     },
   },
