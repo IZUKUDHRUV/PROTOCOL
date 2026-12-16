@@ -16,32 +16,32 @@ const BADGE_STYLES: Record<
 > = {
   AI_GENERATED: {
     label: 'AI-generated image',
-    style: 'border-[#E7C68E] bg-[#FEF7EC]/95 text-[#92400E] hover:bg-[#FDEFD9]',
-    dot: 'bg-[#D97706]',
+    style: 'border-[#444444] bg-[#111111]/95 text-[#FDE68A] hover:border-white',
+    dot: 'bg-[#F59E0B]',
     Icon: Sparkles,
   },
   AI_MODIFIED: {
     label: 'AI-modified image',
-    style: 'border-[#E6C9B0] bg-[#FDF4EC]/95 text-[#7C2D12] hover:bg-[#FAE7D6]',
-    dot: 'bg-[#C2410C]',
+    style: 'border-[#444444] bg-[#111111]/95 text-[#FDBA74] hover:border-white',
+    dot: 'bg-[#EA580C]',
     Icon: Wand2,
   },
   SELLER_DECLARED_ORIGINAL: {
     label: 'Seller-declared original',
-    style: 'border-[#D6D3CD] bg-white/95 text-[#44403C] hover:bg-[#FAF9F6]',
-    dot: 'bg-[#57534E]',
+    style: 'border-[#333333] bg-[#111111]/95 text-[#FFFFFF] hover:border-white',
+    dot: 'bg-[#10B981]',
     Icon: UserCheck,
   },
   AI_SUSPECTED: {
     label: 'Possible AI-generated image',
-    style: 'border-[#F3B7A2] bg-[#FEF2EE]/95 text-[#9A3412] hover:bg-[#FDE2D9]',
-    dot: 'bg-[#EA580C]',
+    style: 'border-[#52302B] bg-[#1A100E]/95 text-[#FCA5A5] hover:border-white',
+    dot: 'bg-[#EF4444]',
     Icon: ShieldAlert,
   },
   ORIGIN_UNVERIFIED: {
     label: 'Image origin unverified',
-    style: 'border-[#D6D3CD] bg-[#F7F6F2]/95 text-[#57534E] hover:bg-[#ECEAE3]',
-    dot: 'bg-[#78716C]',
+    style: 'border-[#333333] bg-[#111111]/95 text-[#A1A1AA] hover:border-white',
+    dot: 'bg-[#8E8E93]',
     Icon: HelpCircle,
   },
 };
@@ -74,11 +74,11 @@ export const ImageDisclosureBadge: React.FC<ImageDisclosureBadgeProps> = ({
   if (compact) {
     const content = (
       <span
-        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-tight shadow-sm ${meta.style} ${className}`}
+        className={`inline-flex items-center gap-1.5 rounded-none border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] leading-tight transition ${meta.style} ${className}`}
         title={label}
       >
         <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
-        <span className="truncate max-w-[120px]">{label}</span>
+        <span className="truncate max-w-[125px]">{label}</span>
       </span>
     );
     if (!onClick) return content;
@@ -87,7 +87,7 @@ export const ImageDisclosureBadge: React.FC<ImageDisclosureBadgeProps> = ({
         type="button"
         onClick={onClick}
         aria-label={`Image transparency disclosure: ${label}. Click for details.`}
-        className="rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4332]"
+        className="rounded-none text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         {content}
       </button>
@@ -97,7 +97,7 @@ export const ImageDisclosureBadge: React.FC<ImageDisclosureBadgeProps> = ({
   if (!onClick) {
     return (
       <span
-        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold shadow-sm ${meta.style} ${className}`}
+        className={`inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.06em] ${meta.style} ${className}`}
       >
         <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>{label}</span>
@@ -110,7 +110,7 @@ export const ImageDisclosureBadge: React.FC<ImageDisclosureBadgeProps> = ({
       type="button"
       onClick={onClick}
       aria-label={`Image transparency disclosure: ${label}. Click for details.`}
-      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4332] ${meta.style} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.06em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${meta.style} ${className}`}
     >
       <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span>{label}</span>

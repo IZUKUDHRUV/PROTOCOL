@@ -13,29 +13,29 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
     { bg: string; border: string; text: string; Icon: React.ComponentType<{ className?: string }> }
   > = {
     'No obvious concerns': {
-      bg: 'bg-[#EFF6F2]',
-      border: 'border-[#C2DDD0]',
-      text: 'text-[#1B4332]',
+      bg: 'bg-[#121212]',
+      border: 'border-[#333333]',
+      text: 'text-[#34D399]',
       Icon: ShieldCheck,
     },
     'Needs review': {
-      bg: 'bg-[#FEF7EC]',
-      border: 'border-[#F3D3A3]',
-      text: 'text-[#92400E]',
+      bg: 'bg-[#1A150E]',
+      border: 'border-[#4D3B1A]',
+      text: 'text-[#FBBF24]',
       Icon: AlertTriangle,
     },
     'High risk': {
-      bg: 'bg-[#FDF2F2]',
-      border: 'border-[#F3C5C5]',
-      text: 'text-[#991B1B]',
+      bg: 'bg-[#1F1212]',
+      border: 'border-[#522626]',
+      text: 'text-[#F87171]',
       Icon: ShieldAlert,
     },
   };
 
   const sizeClasses = {
-    sm: 'px-2 py-0.5 text-[11px] gap-1',
-    md: 'px-2.5 py-1 text-xs font-medium gap-1.5',
-    lg: 'px-3 py-1.5 text-sm font-medium gap-2',
+    sm: 'px-2 py-0.5 text-[10px] gap-1',
+    md: 'px-2.5 py-1 text-[11px] font-medium gap-1.5',
+    lg: 'px-3 py-1.5 text-xs font-medium gap-2',
   }[size];
 
   const iconSize = size === 'lg' ? 'w-4 h-4' : 'w-3.5 h-3.5';
@@ -44,7 +44,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
 
   return (
     <span
-      className={`inline-flex items-center rounded-md border font-medium whitespace-nowrap ${current.bg} ${current.border} ${current.text} ${sizeClasses}`}
+      className={`inline-flex items-center rounded-none border uppercase tracking-[0.08em] font-medium whitespace-nowrap ${current.bg} ${current.border} ${current.text} ${sizeClasses}`}
     >
       <Icon className={`${iconSize} shrink-0`} aria-hidden="true" />
       <span>{status}</span>

@@ -4,15 +4,16 @@
 
 @layer base {
   html {
-    font-family: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Space Grotesk', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
+    color-scheme: dark;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: #f8f7f3;
-    color: #191919;
+    background-color: #0a0a0a;
+    color: #ffffff;
     overflow-x: clip;
     min-height: 100dvh;
   }
@@ -24,11 +25,10 @@
   textarea:focus-visible,
   [role='button']:focus-visible,
   [tabindex]:not([tabindex='-1']):focus-visible {
-    outline: 2px solid #a85d35;
+    outline: 2px solid #ffffff;
     outline-offset: 2px;
   }
 
-  /* Prevent automatic viewport zoom on iOS/Android mobile browsers when focusing inputs */
   @media (max-width: 639px) {
     input,
     select,
@@ -36,6 +36,77 @@
       font-size: 16px !important;
     }
   }
+}
+
+.noire-hero-texture {
+  background-color: #0a0a0a;
+  background-image:
+    radial-gradient(circle at 75% 40%, rgba(255, 255, 255, 0.06) 0%, transparent 55%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.02) 0px,
+      rgba(255, 255, 255, 0.02) 1px,
+      transparent 1px,
+      transparent 14px
+    );
+}
+
+/* Harmonize nested admin studios inside NOIRÉ dark canvas without breaking logic */
+.noire-admin-scope input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.noire-admin-scope select,
+.noire-admin-scope textarea {
+  background-color: #121212;
+  color: #ffffff;
+  border-color: #333333;
+  border-radius: 0px;
+}
+
+.noire-admin-scope .bg-white,
+.noire-admin-scope .bg-\[\#FAF9F6\],
+.noire-admin-scope .bg-\[\#F7F6F2\] {
+  background-color: #121212 !important;
+  color: #ffffff;
+}
+
+.noire-admin-scope .bg-\[\#EFF6F2\] {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+}
+
+.noire-admin-scope .border-\[\#E5E2DC\],
+.noire-admin-scope .border-\[\#D6D3CD\],
+.noire-admin-scope .border-\[\#E4E0D8\],
+.noire-admin-scope .border-\[\#F0EDE8\] {
+  border-color: #262626 !important;
+}
+
+.noire-admin-scope .text-\[\#1C1917\],
+.noire-admin-scope .text-\[\#111827\],
+.noire-admin-scope .text-\[\#191919\] {
+  color: #ffffff !important;
+}
+
+.noire-admin-scope .text-\[\#57534E\],
+.noire-admin-scope .text-\[\#78716C\],
+.noire-admin-scope .text-\[\#44403C\],
+.noire-admin-scope .text-\[\#A8A29E\] {
+  color: #a1a1aa !important;
+}
+
+.noire-admin-scope .text-\[\#1B4332\] {
+  color: #ffffff !important;
+}
+
+.noire-admin-scope .bg-\[\#1B4332\] {
+  background-color: #ffffff !important;
+  color: #0a0a0a !important;
+}
+
+.noire-admin-scope .rounded-xl,
+.noire-admin-scope .rounded-2xl,
+.noire-admin-scope .rounded-lg,
+.noire-admin-scope .rounded-md {
+  border-radius: 0px !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -67,14 +138,13 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #0a0a0a;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d5d0c7;
-  border-radius: 4px;
+  background: #262626;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a85d35;
+  background: #52525b;
 }

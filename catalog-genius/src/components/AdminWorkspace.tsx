@@ -217,9 +217,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   }, [users, userQuery]);
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${activeTab !== 'storefront' ? 'noire-admin-scope' : ''}`}>
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[#E5E2DC] pb-3">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[#1F1F1F] pb-3">
         <div className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
           {[
             { id: 'overview', label: 'Admin Panel', Icon: LayoutGrid },
@@ -237,10 +237,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 key={id}
                 type="button"
                 onClick={() => onChangeTab(id as AdminTab)}
-                className={`inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-none px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] transition ${
                   active
-                    ? 'bg-[#1C1917] text-white'
-                    : 'text-[#57534E] hover:bg-white hover:text-[#1C1917]'
+                    ? 'border border-white bg-white text-[#0A0A0A]'
+                    : 'border border-transparent text-[#8E8E93] hover:border-[#333333] hover:text-white'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -254,14 +254,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => setIsExportOpen(true)}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-none border border-[#333333] bg-[#121212] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:border-white"
           >
             Export to Shopify
           </button>
           <button
             type="button"
             onClick={onCreateProduct}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-none border border-white bg-white px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0A0A0A] hover:bg-transparent hover:text-white"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             New Product
@@ -931,27 +931,27 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {/* Confirmation Modal for Destructive Actions */}
       {confirmAction && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#191919]/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-[#E4E0D8] bg-white p-5 shadow-elevated space-y-4">
+          <div className="w-full max-w-sm rounded-none border border-[#333333] bg-[#121212] p-5 shadow-elevated space-y-4">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#191919]">{confirmAction.title}</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white">{confirmAction.title}</h3>
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
                 aria-label="Close confirmation"
               >
-                <X className="h-4 w-4 text-[#77736D]" />
+                <X className="h-4 w-4 text-[#8E8E93]" />
               </button>
             </div>
-            <p className="text-xs text-[#77736D]">{confirmAction.message}</p>
+            <p className="text-xs text-[#A1A1AA]">{confirmAction.message}</p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
-                className="rounded-lg border border-[#E4E0D8] px-3 py-1.5 text-xs font-semibold text-[#191919]"
+                className="rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white"
               >
                 Cancel
               </button>
@@ -962,7 +962,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   setConfirmAction(null);
                   await fn();
                 }}
-                className="rounded-lg bg-[#B83C32] px-3.5 py-1.5 text-xs font-semibold text-white"
+                className="rounded-none bg-[#EF4444] px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white"
               >
                 Confirm Delete
               </button>

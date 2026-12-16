@@ -110,15 +110,15 @@ export function App() {
   if (authLoading) {
     return (
       <MotionConfig reducedMotion="user">
-        <div className="min-h-screen bg-[#F8F7F3] px-4 py-8" aria-busy="true" aria-label="Loading application">
+        <div className="min-h-screen bg-[#0A0A0A] px-4 py-8" aria-busy="true" aria-label="Loading application">
           <div className="mx-auto max-w-7xl space-y-6">
-            <div className="h-14 animate-pulse rounded-xl border border-[#E4E0D8] bg-white" />
+            <div className="h-14 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-72 animate-pulse rounded-xl border border-[#E4E0D8] bg-white p-4 space-y-3">
-                  <div className="h-40 rounded-lg bg-[#EEECE5]" />
-                  <div className="h-4 w-2/3 rounded bg-[#EEECE5]" />
-                  <div className="h-3 w-1/3 rounded bg-[#EEECE5]" />
+                <div key={i} className="h-72 animate-pulse rounded-none border border-[#262626] bg-[#121212] p-4 space-y-3">
+                  <div className="h-40 bg-[#1A1A1A]" />
+                  <div className="h-4 w-2/3 bg-[#1A1A1A]" />
+                  <div className="h-3 w-1/3 bg-[#1A1A1A]" />
                 </div>
               ))}
             </div>
@@ -153,26 +153,26 @@ export function App() {
     );
   }
 
-  // ---- SHOPPER AREA (Premium Editorial Storefront + Purchase) ----
+  // ---- SHOPPER AREA (NOIRÉ Storefront + Purchase) ----
   if (user.role !== 'admin') {
     return (
       <MotionConfig reducedMotion="user">
-        <div className="min-h-[100dvh] bg-[#F8F7F3] text-[#191919]">
+        <div className="min-h-[100dvh] bg-[#0A0A0A] text-[#FFFFFF]">
           {loadError ? (
             <div className="mx-auto max-w-3xl px-4 py-16">
               <div
                 role="alert"
-                className="rounded-2xl border border-[#B83C32]/30 bg-white p-8 text-center shadow-card space-y-3"
+                className="rounded-none border border-[#522626] bg-[#121212] p-8 text-center space-y-3"
               >
-                <AlertCircle className="mx-auto h-8 w-8 text-[#B83C32]" aria-hidden="true" />
-                <p className="font-serif text-lg font-semibold text-[#191919]">
-                  Unable to load storefront catalog
+                <AlertCircle className="mx-auto h-8 w-8 text-[#EF4444]" aria-hidden="true" />
+                <p className="text-sm font-semibold uppercase tracking-widest text-white">
+                  Unable to load catalog
                 </p>
-                <p className="text-xs text-[#77736D]">{loadError}</p>
+                <p className="text-xs text-[#8E8E93]">{loadError}</p>
                 <button
                   type="button"
                   onClick={() => loadWorkspaceData(user.role)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#191919] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A85D35]"
+                  className="inline-flex items-center gap-1.5 rounded-none border border-white bg-white px-5 py-2.5 text-[11px] font-semibold uppercase tracking-widest text-[#0A0A0A] hover:bg-transparent hover:text-white transition"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry
@@ -181,17 +181,17 @@ export function App() {
             </div>
           ) : dataLoading ? (
             <div className="mx-auto max-w-7xl px-4 py-8 space-y-6" aria-busy="true" aria-label="Loading storefront">
-              <div className="h-14 animate-pulse rounded-xl border border-[#E4E0D8] bg-white" />
-              <div className="h-72 animate-pulse rounded-2xl border border-[#E4E0D8] bg-[#EEECE5]" />
+              <div className="h-14 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
+              <div className="h-80 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-80 animate-pulse rounded-xl border border-[#E4E0D8] bg-white p-4 space-y-3"
+                    className="h-80 animate-pulse rounded-none border border-[#262626] bg-[#121212] p-4 space-y-3"
                   >
-                    <div className="h-44 rounded-lg bg-[#EEECE5]" />
-                    <div className="h-4 w-3/4 rounded bg-[#EEECE5]" />
-                    <div className="h-3 w-1/2 rounded bg-[#EEECE5]" />
+                    <div className="h-44 bg-[#1A1A1A]" />
+                    <div className="h-4 w-3/4 bg-[#1A1A1A]" />
+                    <div className="h-3 w-1/2 bg-[#1A1A1A]" />
                   </div>
                 ))}
               </div>
@@ -214,9 +214,9 @@ export function App() {
             <div
               role="status"
               aria-live="polite"
-              className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-full border border-[#191919]/20 bg-[#191919] px-4 py-2.5 text-xs font-medium text-[#F8F7F3] shadow-elevated"
+              className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-none border border-white bg-[#0A0A0A] px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-white shadow-elevated"
             >
-              <CheckCircle2 className="h-4 w-4 text-[#38845A] shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 text-[#34D399] shrink-0" aria-hidden="true" />
               <span>{toast}</span>
             </div>
           )}
@@ -541,32 +541,32 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] bg-[#F8F7F3] text-[#191919] pb-6">
-        <header className="sticky top-0 z-30 border-b border-[#E4E0D8] bg-white/95 backdrop-blur">
+      <div className="min-h-[100dvh] bg-[#0A0A0A] text-[#FFFFFF] pb-6">
+        <header className="sticky top-0 z-30 border-b border-[#1F1F1F] bg-[#0A0A0A]/95 backdrop-blur">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#191919] text-white">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-[#444444] bg-[#121212] text-white">
                 <Package className="h-4 w-4" aria-hidden="true" />
               </div>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="truncate font-serif text-base sm:text-lg font-semibold tracking-tight text-[#191919]">
-                  Catalog Genius
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="truncate font-display text-xl tracking-[0.12em] uppercase text-white">
+                  CATALOG GENIUS
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#E4E0D8] bg-[#EEECE5] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A85D35]">
-                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-none border border-[#333333] bg-[#121212] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#A1A1AA]">
+                  <ShieldCheck className="h-3 w-3 text-white" aria-hidden="true" />
                   Admin
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden sm:inline text-xs font-medium text-[#77736D]">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="hidden sm:inline text-[11px] uppercase tracking-wider text-[#8E8E93]">
                 {user.displayName}
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#E4E0D8] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#191919] hover:bg-[#EEECE5]"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-[#333333] bg-[#121212] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:border-white"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden xs:inline sm:inline">Sign Out</span>
@@ -577,7 +577,7 @@ export function App() {
 
       <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
         {storageMode === 'ephemeral-tmp' && (
-          <div className="mb-5 rounded-lg border border-[#F3D3A3] bg-[#FEF7EC] px-4 py-2.5 text-xs text-[#92400E]">
+          <div className="mb-5 rounded-none border border-[#4D3B1A] bg-[#1A150E] px-4 py-2.5 text-xs text-[#FBBF24]">
             <strong>Temporary Cloud Storage:</strong> Vercel `/tmp` resets on cold starts. Connect{' '}
             <strong>Upstash Redis / Vercel KV</strong> in Vercel Storage for permanent persistence.
           </div>
@@ -586,15 +586,15 @@ export function App() {
         {loadError ? (
           <div
             role="alert"
-            className="rounded-xl border border-[#F3C5C5] bg-white p-10 text-center shadow-card space-y-3"
+            className="rounded-none border border-[#522626] bg-[#121212] p-10 text-center space-y-3"
           >
-            <AlertCircle className="mx-auto h-8 w-8 text-[#991B1B]" aria-hidden="true" />
-            <p className="text-sm font-bold text-[#1C1917]">Failed to load workspace data</p>
-            <p className="text-xs text-[#57534E]">{loadError}</p>
+            <AlertCircle className="mx-auto h-8 w-8 text-[#EF4444]" aria-hidden="true" />
+            <p className="text-sm font-bold uppercase tracking-widest text-white">Failed to load workspace data</p>
+            <p className="text-xs text-[#8E8E93]">{loadError}</p>
             <button
               type="button"
               onClick={() => loadWorkspaceData(user.role)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143628]"
+              className="inline-flex items-center gap-1.5 rounded-none border border-white bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-[#0A0A0A]"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
@@ -604,13 +604,13 @@ export function App() {
           <div className="space-y-5" aria-busy="true" aria-label="Loading admin workspace">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-24 animate-pulse rounded-xl border border-[#E5E2DC] bg-white p-4 space-y-2">
-                  <div className="h-3 w-1/2 rounded bg-[#EFECE6]" />
-                  <div className="h-6 w-1/3 rounded bg-[#EFECE6]" />
+                <div key={i} className="h-24 animate-pulse rounded-none border border-[#262626] bg-[#121212] p-4 space-y-2">
+                  <div className="h-3 w-1/2 bg-[#1A1A1A]" />
+                  <div className="h-6 w-1/3 bg-[#1A1A1A]" />
                 </div>
               ))}
             </div>
-            <div className="h-72 animate-pulse rounded-xl border border-[#E5E2DC] bg-white" />
+            <div className="h-72 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
           </div>
         ) : (
           <AdminWorkspace
@@ -654,9 +654,9 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-full border border-[#191919]/20 bg-[#191919] px-4 py-2.5 text-xs font-medium text-[#F8F7F3] shadow-elevated"
+          className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-none border border-white bg-[#0A0A0A] px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-white shadow-elevated"
         >
-          <CheckCircle2 className="h-4 w-4 text-[#38845A] shrink-0" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 text-[#34D399] shrink-0" aria-hidden="true" />
           <span>{toast}</span>
         </div>
       )}

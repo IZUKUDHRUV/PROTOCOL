@@ -139,25 +139,25 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F8F7F3] flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className="min-h-[100dvh] noire-hero-texture text-white flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Laptop / Desktop Overview Column */}
         <div className="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-6 pr-6">
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#E4E0D8] bg-[#EEECE5] px-3.5 py-1 text-xs font-semibold text-[#A85D35]">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Discover · Explore · Experience · Shop
+          <div className="inline-flex w-fit items-center gap-2 rounded-none border border-[#333333] bg-[#121212] px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A1A1AA]">
+            <Sparkles className="h-3.5 w-3.5 text-white" aria-hidden="true" />
+            NOIRÉ EDITORIAL · AI BUYER TRANSPARENCY
           </div>
 
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#191919] text-white shadow-sm">
+              <div className="flex h-11 w-11 items-center justify-center rounded-none border border-[#444444] bg-[#121212] text-white">
                 <Package className="h-5 w-5" aria-hidden="true" />
               </div>
-              <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#191919]">
-                Catalog Genius
+              <h1 className="font-display text-4xl font-bold uppercase tracking-[0.1em] text-white">
+                CATALOG GENIUS
               </h1>
             </div>
-            <p className="text-sm leading-relaxed text-[#57534E] max-w-md">
+            <p className="text-xs leading-relaxed text-[#8E8E93] max-w-md">
               Built for phones, tablets, and laptops. Shoppers inspect individual image origin
               badges, leave verified reviews, and chat with our assistant, while admins curate
               listings and run AI Product Studio.
@@ -165,29 +165,29 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-3 max-w-md">
-            <div className="flex items-start gap-3 rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-              <ShieldCheck className="h-5 w-5 shrink-0 text-[#1B4332] mt-0.5" aria-hidden="true" />
+            <div className="flex items-start gap-3 rounded-none border border-[#262626] bg-[#121212] p-3.5">
+              <ShieldCheck className="h-5 w-5 shrink-0 text-white mt-0.5" aria-hidden="true" />
               <div>
-                <p className="text-xs font-bold text-[#1C1917]">Per-Image AI Transparency</p>
-                <p className="text-[11px] text-[#57534E]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">Per-Image AI Transparency</p>
+                <p className="text-[11px] text-[#8E8E93]">
                   Every photo carries a clear origin label (AI-generated, AI-modified, Seller-declared, or Unverified).
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-              <Camera className="h-5 w-5 shrink-0 text-[#1B4332] mt-0.5" aria-hidden="true" />
+            <div className="flex items-start gap-3 rounded-none border border-[#262626] bg-[#121212] p-3.5">
+              <Camera className="h-5 w-5 shrink-0 text-white mt-0.5" aria-hidden="true" />
               <div>
-                <p className="text-xs font-bold text-[#1C1917]">Unified AI Product Studio</p>
-                <p className="text-[11px] text-[#57534E]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">Unified AI Product Studio</p>
+                <p className="text-[11px] text-[#8E8E93]">
                   Create and refine consistent product views while preserving item identity.
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-              <MessageSquareText className="h-5 w-5 shrink-0 text-[#1B4332] mt-0.5" aria-hidden="true" />
+            <div className="flex items-start gap-3 rounded-none border border-[#262626] bg-[#121212] p-3.5">
+              <MessageSquareText className="h-5 w-5 shrink-0 text-white mt-0.5" aria-hidden="true" />
               <div>
-                <p className="text-xs font-bold text-[#1C1917]">Live Storefront &amp; Review AI</p>
-                <p className="text-[11px] text-[#57534E]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">Live Storefront &amp; Review AI</p>
+                <p className="text-[11px] text-[#8E8E93]">
                   Real customer ratings, verified-buyer badges, and AI support on any screen size.
                 </p>
               </div>
@@ -195,36 +195,34 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
         </div>
 
-        {/* Auth Card Column (Full-width mobile friendly, centered on laptop) */}
+        {/* Auth Card Column */}
         <div className="w-full max-w-md mx-auto lg:col-span-6 space-y-4">
-          {/* Compact Mobile Header */}
           <div className="flex lg:hidden items-center justify-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1B4332] text-white shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-none border border-[#444444] bg-[#121212] text-white">
               <Package className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-[#1C1917] leading-tight">
-                Catalog Genius
+              <h1 className="font-display text-2xl font-bold uppercase tracking-[0.12em] text-white leading-tight">
+                CATALOG GENIUS
               </h1>
-              <p className="text-[11px] text-[#78716C]">Storefront &amp; Admin Platform</p>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[#8E8E93]">Storefront &amp; Admin</p>
             </div>
           </div>
 
-          {/* Separate Login Portal Selector */}
           <div
             role="tablist"
             aria-label="Select login dashboard"
-            className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E5E2DC] bg-white p-1.5 shadow-card"
+            className="grid grid-cols-2 gap-1 rounded-none border border-[#262626] bg-[#121212] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={portal === 'user'}
               onClick={() => switchPortal('user')}
-              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 text-xs sm:text-sm font-semibold transition ${
+              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-none px-3 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                 portal === 'user'
-                  ? 'bg-[#191919] text-white shadow-sm'
-                  : 'text-[#77736D] hover:bg-[#EEECE5] hover:text-[#191919]'
+                  ? 'bg-white text-[#0A0A0A]'
+                  : 'text-[#8E8E93] hover:text-white'
               }`}
             >
               <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -235,10 +233,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               role="tab"
               aria-selected={portal === 'admin'}
               onClick={() => switchPortal('admin')}
-              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 text-xs sm:text-sm font-semibold transition ${
+              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-none px-3 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                 portal === 'admin'
-                  ? 'bg-[#A85D35] text-white shadow-sm'
-                  : 'text-[#77736D] hover:bg-[#EEECE5] hover:text-[#191919]'
+                  ? 'bg-white text-[#0A0A0A]'
+                  : 'text-[#8E8E93] hover:text-white'
               }`}
             >
               <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -246,21 +244,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </button>
           </div>
 
-          {/* Portal Card */}
-          <div className="rounded-2xl border border-[#E5E2DC] bg-white p-5 sm:p-7 shadow-card">
+          <div className="rounded-none border border-[#262626] bg-[#121212] p-5 sm:p-7">
             {portal === 'user' ? (
               <>
-                <div className="mb-5 grid grid-cols-2 border-b border-[#E5E2DC]">
+                <div className="mb-5 grid grid-cols-2 border-b border-[#262626]">
                   <button
                     type="button"
                     onClick={() => {
                       setUserMode('login');
                       setError(null);
                     }}
-                    className={`min-h-[44px] pb-2.5 text-sm font-semibold transition border-b-2 -mb-px ${
+                    className={`min-h-[44px] pb-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition border-b-2 -mb-px ${
                       userMode === 'login'
-                        ? 'border-[#1B4332] text-[#1C1917]'
-                        : 'border-transparent text-[#78716C] hover:text-[#1C1917]'
+                        ? 'border-white text-white'
+                        : 'border-transparent text-[#8E8E93] hover:text-white'
                     }`}
                   >
                     Sign In
@@ -271,10 +268,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       setUserMode('register');
                       setError(null);
                     }}
-                    className={`min-h-[44px] pb-2.5 text-sm font-semibold transition border-b-2 -mb-px ${
+                    className={`min-h-[44px] pb-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition border-b-2 -mb-px ${
                       userMode === 'register'
-                        ? 'border-[#1B4332] text-[#1C1917]'
-                        : 'border-transparent text-[#78716C] hover:text-[#1C1917]'
+                        ? 'border-white text-white'
+                        : 'border-transparent text-[#8E8E93] hover:text-white'
                     }`}
                   >
                     Create Account
@@ -282,10 +279,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
 
                 <div className="mb-4">
-                  <h2 className="text-lg font-bold text-[#1C1917]">
-                    {userMode === 'login' ? 'Shopper Login' : 'Create a Shopper Account'}
+                  <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-white">
+                    {userMode === 'login' ? 'Shopper Login' : 'Create Shopper Account'}
                   </h2>
-                  <p className="mt-1 text-xs text-[#57534E]">
+                  <p className="mt-1 text-xs text-[#8E8E93]">
                     {userMode === 'login'
                       ? 'Sign in on any phone or laptop to browse, review, and purchase items.'
                       : 'Register once and use your username across phones and computers.'}
@@ -293,13 +290,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
               </>
             ) : (
-              <div className="mb-5 border-b border-[#F0EDE8] pb-4">
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#1B4332]" aria-hidden="true" />
+              <div className="mb-5 border-b border-[#262626] pb-4">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-none border border-[#333333] bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-white">
+                  <ShieldCheck className="h-3.5 w-3.5 text-white" aria-hidden="true" />
                   Restricted Admin Dashboard
                 </div>
-                <h2 className="text-lg font-bold text-[#1C1917]">Admin Panel Login</h2>
-                <p className="mt-1 text-xs text-[#57534E]">
+                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-white">Admin Panel Login</h2>
+                <p className="mt-1 text-xs text-[#8E8E93]">
                   Sign in with administrator credentials to manage listings, AI transparency,
                   customer reviews, users, and orders.
                 </p>
@@ -309,7 +306,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {error && (
               <div
                 role="alert"
-                className="mb-4 flex items-start gap-2 rounded-lg border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-2.5 text-xs font-medium text-[#991B1B]"
+                className="mb-4 flex items-start gap-2 rounded-none border border-[#522626] bg-[#1F1212] px-3 py-2.5 text-xs font-medium text-[#FCA5A5]"
               >
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{error}</span>
@@ -321,7 +318,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div>
                   <label
                     htmlFor="auth-display-name"
-                    className="mb-1.5 block text-xs font-semibold text-[#44403C]"
+                    className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
                   >
                     Full Name
                   </label>
@@ -333,7 +330,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Jordan Taylor"
-                    className="w-full min-h-[44px] rounded-lg border border-[#D6D3CD] bg-white px-3.5 py-2 text-base sm:text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
+                    className="w-full min-h-[44px] rounded-none border border-[#333333] bg-[#0A0A0A] px-3.5 py-2 text-base sm:text-sm text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
                   />
                 </div>
               )}
@@ -341,13 +338,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div>
                 <label
                   htmlFor="auth-username"
-                  className="mb-1.5 block text-xs font-semibold text-[#44403C]"
+                  className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
                 >
                   Username
                 </label>
                 <div className="relative">
                   <User
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A8A29E]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]"
                     aria-hidden="true"
                   />
                   <input
@@ -362,7 +359,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder={portal === 'admin' ? 'Admin username' : 'e.g. alex_shopper'}
-                    className="w-full min-h-[44px] rounded-lg border border-[#D6D3CD] bg-white py-2 pl-10 pr-3.5 text-base sm:text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
+                    className="w-full min-h-[44px] rounded-none border border-[#333333] bg-[#0A0A0A] py-2 pl-10 pr-3.5 text-base sm:text-sm text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -370,13 +367,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div>
                 <label
                   htmlFor="auth-password"
-                  className="mb-1.5 block text-xs font-semibold text-[#44403C]"
+                  className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
                 >
                   Password
                 </label>
                 <div className="relative">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A8A29E]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]"
                     aria-hidden="true"
                   />
                   <input
@@ -398,13 +395,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         ? 'At least 6 characters'
                         : 'Password'
                     }
-                    className="w-full min-h-[44px] rounded-lg border border-[#D6D3CD] bg-white py-2 pl-10 pr-12 text-base sm:text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
+                    className="w-full min-h-[44px] rounded-none border border-[#333333] bg-[#0A0A0A] py-2 pl-10 pr-12 text-base sm:text-sm text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide secret' : 'Show secret'}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-md text-[#78716C] hover:bg-[#FAF9F6] hover:text-[#1C1917]"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-none text-[#8E8E93] hover:text-white"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -415,13 +412,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div>
                   <label
                     htmlFor="auth-confirm-password"
-                    className="mb-1.5 block text-xs font-semibold text-[#44403C]"
+                    className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
                   >
                     Confirm Password
                   </label>
                   <div className="relative">
                     <Lock
-                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A8A29E]"
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]"
                       aria-hidden="true"
                     />
                     <input
@@ -433,7 +430,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter password"
-                      className="w-full min-h-[44px] rounded-lg border border-[#D6D3CD] bg-white py-2 pl-10 pr-3.5 text-base sm:text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
+                      className="w-full min-h-[44px] rounded-none border border-[#333333] bg-[#0A0A0A] py-2 pl-10 pr-3.5 text-base sm:text-sm text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -442,11 +439,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`mt-2 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-60 ${
-                  portal === 'admin'
-                    ? 'bg-[#1C1917] hover:bg-[#292524]'
-                    : 'bg-[#1B4332] hover:bg-[#143628]'
-                }`}
+                className="mt-2 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-none border border-white bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#0A0A0A] transition hover:bg-transparent hover:text-white disabled:opacity-60"
               >
                 {portal === 'admin' ? (
                   <>
@@ -468,17 +461,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </form>
 
             {portal === 'user' && (
-              <div className="mt-5 border-t border-[#F0EDE8] pt-4 space-y-2.5">
+              <div className="mt-5 border-t border-[#262626] pt-4 space-y-2.5">
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={handleInstantShopper}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#C2DDD0] bg-[#EFF6F2] px-4 py-2 text-xs sm:text-sm font-semibold text-[#1B4332] transition hover:bg-[#DFEFE7] disabled:opacity-60"
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-none border border-[#444444] bg-[#0A0A0A] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:border-white hover:bg-[#1A1A1A] disabled:opacity-60"
                 >
                   <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
                   1-Tap Instant Shopper Access
                 </button>
-                <p className="text-center text-[11px] text-[#78716C]">
+                <p className="text-center text-[11px] text-[#8E8E93]">
                   Opens a standard shopper session immediately on mobile or desktop without typing.
                 </p>
               </div>
