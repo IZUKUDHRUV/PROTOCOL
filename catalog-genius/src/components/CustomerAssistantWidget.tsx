@@ -24,6 +24,7 @@ interface ChatTurn {
 
 interface CustomerAssistantWidgetProps {
   onAction: (action: AssistantAction) => void;
+  elevateMobile?: boolean;
 }
 
 const STARTER_PROMPTS = [
@@ -35,6 +36,7 @@ const STARTER_PROMPTS = [
 
 export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = ({
   onAction,
+  elevateMobile = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -94,7 +96,13 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
   };
 
   return (
-    <div className="fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] right-3 sm:bottom-5 sm:right-5 z-40">
+    <div
+      className={`fixed right-3 sm:bottom-5 sm:right-5 z-40 ${
+        elevateMobile
+          ? 'bottom-20'
+          : 'bottom-[max(0.85rem,env(safe-area-inset-bottom))]'
+      }`}
+    >
       {!isOpen ? (
         <button
           type="button"

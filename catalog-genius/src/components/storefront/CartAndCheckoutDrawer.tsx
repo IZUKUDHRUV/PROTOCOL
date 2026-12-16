@@ -66,18 +66,22 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
   const [paymentChoice, setPaymentChoice] = useState<'cod' | 'upi-invoice'>('cod');
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setStep('cart');
+      return;
+    }
     setShippingName((prev) => prev || defaultName);
     const defaultAddr = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
-    if (defaultAddr && !shippingAddress.trim()) {
-      setShippingAddress(`${defaultAddr.line1}, ${defaultAddr.city} ${defaultAddr.postalCode}`);
-    }
+    setShippingAddress((prev) => {
+      if (prev.trim() || !defaultAddr) return prev;
+      return `${defaultAddr.line1}, ${defaultAddr.city} ${defaultAddr.postalCode}`;
+    });
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [isOpen, defaultName, savedAddresses, onClose, shippingAddress]);
+  }, [isOpen, defaultName, savedAddresses, onClose]);
 
   const itemCount = cart.reduce((sum, entry) => sum + entry.quantity, 0);
   const subtotalCents = cart.reduce(

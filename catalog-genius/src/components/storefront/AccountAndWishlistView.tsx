@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Heart,
@@ -51,6 +51,10 @@ export const AccountAndWishlistView: React.FC<AccountAndWishlistViewProps> = ({
   const [section, setSection] = useState<'wishlist' | 'orders' | 'addresses' | 'profile'>(
     initialSection === 'wishlist' ? 'wishlist' : 'orders'
   );
+
+  useEffect(() => {
+    setSection(initialSection === 'wishlist' ? 'wishlist' : 'orders');
+  }, [initialSection]);
   const [addrLabel, setAddrLabel] = useState('Home');
   const [addrName, setAddrName] = useState(user.displayName);
   const [addrLine, setAddrLine] = useState('');

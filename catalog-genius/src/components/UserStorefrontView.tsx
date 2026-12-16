@@ -75,7 +75,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   onToast,
 }) => {
   const [page, setPage] = useState<StorefrontPage>('home');
-  const [selectedProduct, setSelectedProduct] = useState<ProductListing | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [quickViewProduct, setQuickViewProduct] = useState<ProductListing | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -506,7 +506,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   };
 
   const openProductDetail = (product: ProductListing) => {
-    setSelectedProduct(product);
+    setSelectedProductId(product.id);
     setQuickViewProduct(null);
     setPage('product');
     setRecentlyViewedIds((prev) => {
@@ -543,6 +543,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   };
 
   const cartCount = cart.reduce((sum, c) => sum + c.quantity, 0);
+  const selectedProduct = useMemo(
+    () => (selectedProductId ? publishedProducts.find((p) => p.id === selectedProductId) || null : null),
+    [publishedProducts, selectedProductId]
+  );
 
   // Curated Homepage shelves from real catalog items
   const trendingProducts = publishedProducts.slice(0, 4);
@@ -1909,6 +1913,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
       {/* AI Shopping Assistant Chatbot */}
       <CustomerAssistantWidget
+        elevateMobile={page === 'product'}
         onAction={(act: AssistantAction) => {
           if (act.type === 'open_orders') {
             setIsCartOpen(false);
