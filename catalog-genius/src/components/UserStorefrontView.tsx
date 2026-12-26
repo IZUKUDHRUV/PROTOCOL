@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Globe,
   Heart,
   LayoutGrid,
@@ -844,30 +846,55 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         {page === 'home' && (
           <div>
             {/* 2. Full-Bleed Split Hero Section */}
-            <section className="noire-hero-texture border-b border-[#1F1F1F]">
+            <section className="noire-hero-texture border-b border-[#1F1F1F] overflow-hidden">
               <div className="mx-auto max-w-7xl px-4 sm:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                {/* Left Column */}
-                <div className="lg:col-span-6 space-y-6">
-                  <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#8E8E93]">
+                {/* Left Column (Staggered Kinetic Entrance) */}
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  className="lg:col-span-6 space-y-6"
+                >
+                  <motion.div
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.45, delay: 0.08 }}
+                    className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#8E8E93]"
+                  >
                     <span className="inline-block h-px w-8 bg-[#8E8E93]" />
                     <span>
                       {heroSlides[heroIdx % Math.max(1, heroSlides.length)]
                         ?.generatedCategory.split('>')[0]
                         ?.trim() || 'FW26 COLLECTION'}
                     </span>
-                  </div>
+                  </motion.div>
 
-                  <h1 className="font-display text-6xl sm:text-7xl lg:text-[96px] font-bold uppercase leading-[0.92] tracking-tight text-white">
+                  <motion.h1
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.55, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                    className="font-display text-6xl sm:text-7xl lg:text-[96px] font-bold uppercase leading-[0.92] tracking-tight text-white"
+                  >
                     OWN THE
                     <br />
                     DARKNESS
-                  </h1>
+                  </motion.h1>
 
-                  <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-[#8E8E93]">
+                  <motion.p
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.5, delay: 0.24 }}
+                    className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-[#8E8E93]"
+                  >
                     PREMIUM EDITORIAL CATALOG · AI VERIFIED PROVENANCE
-                  </p>
+                  </motion.p>
 
-                  <div className="pt-2 flex flex-wrap items-center gap-4">
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.45, delay: 0.32 }}
+                    className="pt-2 flex flex-wrap items-center gap-4"
+                  >
                     <button
                       type="button"
                       onClick={() => {
@@ -889,54 +916,116 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     >
                       EXPLORE COLLECTION →
                     </button>
-                  </div>
-                </div>
+                  </motion.div>
+                </motion.div>
 
-                {/* Right Column: High-Contrast Studio Product Blend */}
-                <div className="lg:col-span-6 relative h-[360px] sm:h-[460px] bg-[#121212] border border-[#222222] overflow-hidden">
+                {/* Right Column: Levitating Studio Spotlight Showcase */}
+                <div className="lg:col-span-6 relative h-[360px] sm:h-[460px] bg-[#121212] border border-[#222222] overflow-hidden group">
+                  {/* Subtle Animated Radial Glow Backdrop */}
+                  <motion.div
+                    aria-hidden="true"
+                    animate={{
+                      opacity: [0.35, 0.65, 0.35],
+                      scale: [0.96, 1.06, 0.96],
+                    }}
+                    transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.11)_0%,transparent_64%)]"
+                  />
+
                   {heroSlides.length > 0 ? (
-                    <AnimatePresence mode="wait">
-                      {(() => {
-                        const slide = heroSlides[heroIdx % heroSlides.length];
-                        const img = slide.images.find((i) => i.isPrimary) || slide.images[0];
-                        return (
-                          <motion.div
-                            key={slide.id}
-                            initial={{ opacity: 0, scale: 1.03 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.45 }}
-                            className="relative h-full w-full"
-                          >
-                            {img && (
-                              <img
-                                src={img.url}
-                                alt={slide.generatedTitle}
-                                className="h-full w-full object-contain p-8"
-                              />
-                            )}
-                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-transparent" />
-                            <div className="absolute inset-x-4 bottom-4 border border-[#262626] bg-[#0E0E0E]/95 p-4 flex items-center justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8E8E93]">
-                                  FEATURED DROP · {formatCents(getPriceCents(slide))}
-                                </p>
-                                <p className="truncate text-xs font-semibold uppercase tracking-[0.1em] text-white">
-                                  {slide.generatedTitle}
-                                </p>
+                    <>
+                      <AnimatePresence mode="wait">
+                        {(() => {
+                          const slide = heroSlides[heroIdx % heroSlides.length];
+                          const img = slide.images.find((i) => i.isPrimary) || slide.images[0];
+                          return (
+                            <motion.div
+                              key={slide.id}
+                              initial={{ opacity: 0, scale: 1.04, x: 14 }}
+                              animate={{ opacity: 1, scale: 1, x: 0 }}
+                              exit={{ opacity: 0, scale: 0.98, x: -14 }}
+                              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                              className="relative h-full w-full"
+                            >
+                              {img && (
+                                <motion.img
+                                  src={img.url}
+                                  alt={slide.generatedTitle}
+                                  animate={{ y: [0, -7, 0] }}
+                                  transition={{
+                                    duration: 4.8,
+                                    repeat: Infinity,
+                                    ease: 'easeInOut',
+                                  }}
+                                  className="h-full w-full object-contain p-8 pb-24"
+                                />
+                              )}
+                              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-transparent" />
+                              <div className="absolute inset-x-4 bottom-4 border border-[#262626] bg-[#0E0E0E]/95 p-4 flex items-center justify-between gap-3 backdrop-blur-sm">
+                                <div className="min-w-0">
+                                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8E8E93]">
+                                    FEATURED DROP · {formatCents(getPriceCents(slide))}
+                                  </p>
+                                  <p className="truncate text-xs font-semibold uppercase tracking-[0.1em] text-white">
+                                    {slide.generatedTitle}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => openProductDetail(slide)}
+                                  className="shrink-0 border border-[#444444] px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white hover:border-white hover:bg-white hover:text-[#0A0A0A] transition"
+                                >
+                                  VIEW →
+                                </button>
                               </div>
+                            </motion.div>
+                          );
+                        })()}
+                      </AnimatePresence>
+
+                      {/* Slide Controls */}
+                      {heroSlides.length > 1 && (
+                        <>
+                          <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5">
+                            {heroSlides.map((s, idx) => (
                               <button
+                                key={s.id}
                                 type="button"
-                                onClick={() => openProductDetail(slide)}
-                                className="shrink-0 border border-[#444444] px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white hover:border-white hover:bg-white hover:text-[#0A0A0A] transition"
-                              >
-                                VIEW →
-                              </button>
-                            </div>
-                          </motion.div>
-                        );
-                      })()}
-                    </AnimatePresence>
+                                aria-label={`Show hero product ${idx + 1}`}
+                                onClick={() => setHeroIdx(idx)}
+                                className={`h-1.5 transition-all duration-300 ${
+                                  idx === heroIdx % heroSlides.length
+                                    ? 'w-7 bg-white'
+                                    : 'w-2 bg-[#444444] hover:bg-[#8E8E93]'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <div className="absolute top-3 right-3 z-20 flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label="Previous hero slide"
+                              onClick={() =>
+                                setHeroIdx(
+                                  (i) => (i - 1 + heroSlides.length) % heroSlides.length
+                                )
+                              }
+                              className="inline-flex h-7 w-7 items-center justify-center border border-[#333333] bg-[#0A0A0A]/80 text-white hover:border-white transition"
+                            >
+                              <ChevronLeft className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Next hero slide"
+                              onClick={() => setHeroIdx((i) => (i + 1) % heroSlides.length)}
+                              className="inline-flex h-7 w-7 items-center justify-center border border-[#333333] bg-[#0A0A0A]/80 text-white hover:border-white transition"
+                            >
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </>
                   ) : (
                     <div className="flex h-full items-center justify-center text-xs uppercase tracking-widest text-[#8E8E93]">
                       Publish products in Admin to showcase hero imagery
@@ -945,6 +1034,26 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                 </div>
               </div>
             </section>
+
+            {/* Editorial Showcase Ticker Feature */}
+            <div className="group border-b border-[#1F1F1F] bg-[#0E0E0E] py-2.5 overflow-hidden select-none">
+              <div className="cg-marquee-track text-[10px] font-semibold uppercase tracking-[0.24em] text-[#8E8E93]">
+                {[0, 1].map((dup) => (
+                  <div key={dup} className="flex items-center gap-10 pr-10">
+                    <span>CANONICAL LIVE PREVIEW</span>
+                    <span>•</span>
+                    <span>CONTENT-VERIFIED IMAGERY</span>
+                    <span>•</span>
+                    <span>360° MULTI-ANGLE TURNTABLE</span>
+                    <span>•</span>
+                    <span>SHOPIFY &amp; WOOCOMMERCE READY</span>
+                    <span>•</span>
+                    <span>AI PRODUCT FIDELITY ASSURED</span>
+                    <span>•</span>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             {/* 3. Trust & Value Proposition Strip */}
             <section className="border-b border-[#1F1F1F] bg-[#0A0A0A]">

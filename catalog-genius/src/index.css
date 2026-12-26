@@ -300,7 +300,30 @@ html.light ::-webkit-scrollbar-thumb {
   background: #d6d3cd;
 }
 
+@keyframes cg-marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.cg-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: cg-marquee-scroll 28s linear infinite;
+}
+
+.group:hover .cg-marquee-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cg-marquee-track {
+    animation: none !important;
+  }
+
   html {
     scroll-behavior: auto !important;
   }
