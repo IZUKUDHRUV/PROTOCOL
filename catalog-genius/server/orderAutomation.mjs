@@ -155,8 +155,74 @@ export async function runAutomatedFulfilmentCycle({
   return { progressed, emailLogs };
 }
 
-export function servePublishedProductImage({ res, product, imageId }) {
-  if (!product || !product.isPublished) {
+export function getExportSigningSecret() {
+  return (
+    process.env.AUTH_SECRET ||
+    process.env.VERCEL_PROJECT_ID ||
+    'catalog-genius-media-export-hmac-secret'
+  );
+}
+
+export function createExportMediaSignature(mediaPath) {
+  return crypto
+    .createHmac('sha256', getExportSigningSecret())
+    .update(String(mediaPath || ''))
+    .digest('base64url');
+}
+
+export function verifyExportMediaSignature(mediaPath, sig) {
+  const cleanSig = String(sig || '').trim();
+  if (!mediaPath || !cleanSig) return false;
+  const expected = createExportMediaSignature(mediaPath);
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(cleanSig, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function prepareShopifyCsvImageMap({ products = [], origin = '' } = {}) {
+  const cleanOrigin = String(origin || '').replace(/\/+$/, '');
+  const signedUrlMap = {};
+  for (const product of products) {
+    if (!product || !Array.isArray(product.images)) continue;
+    for (const img of product.images) {
+      if (!img || !img.url) continue;
+      const key = `${product.id}::${img.id}`;
+      const rawUrl = String(img.url).trim();
+      if (/^https?:\/\//i.test(rawUrl)) {
+        signedUrlMap[key] = rawUrl;
+      } else if (rawUrl.startsWith('/api/studio/media/')) {
+        const sig = createExportMediaSignature(rawUrl);
+        signedUrlMap[key] = cleanOrigin
+          ? `${cleanOrigin}${rawUrl}?sig=${encodeURIComponent(sig)}`
+          : `${rawUrl}?sig=${encodeURIComponent(sig)}`;
+      } else if (/^data:image\//i.test(rawUrl)) {
+        const mediaPath = `/api/media/product/${encodeURIComponent(product.id)}/${encodeURIComponent(img.id)}`;
+        const sig = createExportMediaSignature(mediaPath);
+        signedUrlMap[key] = cleanOrigin
+          ? `${cleanOrigin}${mediaPath}?sig=${encodeURIComponent(sig)}`
+          : `${mediaPath}?sig=${encodeURIComponent(sig)}`;
+      }
+    }
+  }
+  return signedUrlMap;
+}
+
+export function servePublishedProductImage({ req, res, product, imageId }) {
+  if (!product) {
+    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'Published product media not found.' }));
+    return true;
+  }
+
+  let hasValidSig = false;
+  if (req && req.url) {
+    const urlObj = new URL(req.url, 'http://127.0.0.1');
+    const mediaPath = `/api/media/product/${encodeURIComponent(product.id)}/${encodeURIComponent(imageId)}`;
+    hasValidSig = verifyExportMediaSignature(mediaPath, urlObj.searchParams.get('sig'));
+  }
+
+  if (!product.isPublished && !hasValidSig) {
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ error: 'Published product media not found.' }));
     return true;

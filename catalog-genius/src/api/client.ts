@@ -279,6 +279,16 @@ export const api = {
     });
   },
 
+  async prepareShopifyCsvMedia(payload: {
+    productIds: string[];
+    origin: string;
+  }): Promise<{ signedUrlMap: Record<string, string> }> {
+    return request('/api/admin/shopify/prepare-csv', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   // ---- AI PRODUCT STUDIO (Gemini API) ----
   async studioConfig(): Promise<StudioConfig> {
     return request('/api/studio/config');

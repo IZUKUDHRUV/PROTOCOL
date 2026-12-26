@@ -18,6 +18,7 @@ import {
   applyOrderStatusTransition,
   buildOrderLogistics,
   ensureOrderLogistics,
+  prepareShopifyCsvImageMap,
   runAutomatedFulfilmentCycle,
   servePublishedProductImage,
 } from './orderAutomation.mjs';
@@ -275,6 +276,7 @@ export function createRequestHandler(db, options = {}) {
           .prepare('SELECT * FROM products WHERE id = ?')
           .get(decodeURIComponent(prodMediaMatch[1]));
         return servePublishedProductImage({
+          req,
           res,
           product: row ? rowToProduct(row) : null,
           imageId: decodeURIComponent(prodMediaMatch[2]),
@@ -1072,6 +1074,23 @@ export function createRequestHandler(db, options = {}) {
           fileName: body.fileName,
         });
         return sendJson(res, 200, result);
+      }
+
+      // ---- ADMIN SHOPIFY CSV SIGNED URL MAPPER ----
+      if (method === 'POST' && path === '/api/admin/shopify/prepare-csv') {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const body = await readJsonBody(req);
+        const productIds = Array.isArray(body.productIds) ? body.productIds : [];
+        const rows = db.prepare('SELECT * FROM products').all().map(rowToProduct);
+        const selectedProducts =
+          productIds.length > 0 ? rows.filter((p) => productIds.includes(p.id)) : rows;
+        const signedUrlMap = prepareShopifyCsvImageMap({
+          products: selectedProducts,
+          origin: String(body.origin || ''),
+        });
+        return sendJson(res, 200, { signedUrlMap });
       }
 
       // ---- ADMIN SHOPIFY EXPORT ----

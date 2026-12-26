@@ -3,6 +3,7 @@ import {
   buildCompactProductImageDisclosure,
   evaluateImageDisclosure,
 } from './disclosureService.mjs';
+import { verifyExportMediaSignature } from './orderAutomation.mjs';
 import {
   getGeminiImageModel,
   getImageModelCapabilities,
@@ -130,7 +131,11 @@ async function handleStudioRouteInner({
     }
 
     const publishedOk = await store.isMediaUrlPublished(record.publicUrl);
-    if (!publishedOk) {
+    const exportSigOk = verifyExportMediaSignature(
+      record.publicUrl,
+      url?.searchParams?.get('sig')
+    );
+    if (!publishedOk && !exportSigOk) {
       if (!user) {
         sendJson(res, 401, { error: 'Authentication required to view studio media.' });
         return true;

@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   FileEdit,
+  FileSpreadsheet,
   IndianRupee,
   LayoutGrid,
   Mail,
@@ -41,6 +42,7 @@ import { AdminProductStudio } from './AdminProductStudio';
 import { AdminReviewChatPanel } from './AdminReviewChatPanel';
 import { AdminTransparencyPanel } from './AdminTransparencyPanel';
 import { ShopifyExportModal } from './ShopifyExportModal';
+import { ShopifyExportModule } from './ShopifyExportModule';
 import { AdminListingBuilder } from './AdminListingBuilder';
 import { UserStorefrontView } from './UserStorefrontView';
 
@@ -52,6 +54,7 @@ export type AdminTab =
   | 'image-processing'
   | 'transparency'
   | 'review-chat'
+  | 'shopify-export'
   | 'orders'
   | 'storefront';
 
@@ -236,11 +239,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     }
   };
 
-  const selectedProducts = useMemo(
-    () => products.filter((p) => selectedIds.includes(p.id)),
-    [products, selectedIds]
-  );
-
   const runBulkVisibility = async (publish: boolean) => {
     if (selectedIds.length === 0 || bulkBusy) return;
     setBulkBusy(true);
@@ -277,6 +275,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             { id: 'studio-hub', label: 'Product & Image Studio', Icon: Camera },
             { id: 'transparency', label: 'AI Transparency', Icon: ShieldCheck },
             { id: 'review-chat', label: 'Customer Review AI', Icon: MessageSquareText },
+            { id: 'shopify-export', label: 'Shopify Export', Icon: FileSpreadsheet },
             { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
             { id: 'storefront', label: 'Storefront View', Icon: Store },
           ].map(({ id, label, Icon }) => {
@@ -933,6 +932,15 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         />
       )}
 
+      {/* SHOPIFY EXPORT MODULE TAB */}
+      {activeTab === 'shopify-export' && (
+        <ShopifyExportModule
+          products={products}
+          initialSelectedIds={selectedIds}
+          onToast={onToast}
+        />
+      )}
+
       {/* ORDERS TAB */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
@@ -1121,7 +1129,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       <ShopifyExportModal
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
-        products={selectedProducts.length > 0 ? selectedProducts : products}
+        products={products}
+        initialSelectedIds={selectedIds}
         onToast={onToast}
       />
     </div>

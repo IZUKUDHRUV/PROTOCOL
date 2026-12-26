@@ -133,5 +133,44 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
       body: JSON.stringify({ productId: 'v-prod-1', productInfo: { name: 'Vintage Camera' } }),
     });
     assert.equal(sessRes.status, 201);
+
+    // Draft product with inline data:image/png gets signed HTTPS URL via Shopify prepare-csv
+    const draftImgProd = await api('/api/index?route=products', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        id: 'v-draft-img',
+        productNameInput: 'Draft Signed Media Watch',
+        askingPrice: '₹2,500.00',
+        generatedTitle: 'Draft Signed Media Watch',
+        isPublished: false,
+        draftStatus: 'draft',
+        images: [
+          {
+            id: 'inline-draft-1',
+            name: 'watch.png',
+            url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+            angleLabel: 'Primary',
+            isPrimary: true,
+          },
+        ],
+      }),
+    });
+    assert.equal(draftImgProd.status, 201);
+
+    const prepCsv = await api('/api/index?route=admin/shopify/prepare-csv', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ productIds: ['v-draft-img'], origin: 'https://catalog-genius.vercel.app' }),
+    });
+    assert.equal(prepCsv.status, 200);
+    const signedUrl = prepCsv.data.signedUrlMap['v-draft-img::inline-draft-1'];
+    assert.ok(signedUrl.startsWith('https://catalog-genius.vercel.app/api/media/product/v-draft-img/inline-draft-1?sig='));
+
+    const signedPath = signedUrl.replace('https://catalog-genius.vercel.app', '');
+    const unsignedDraftFetch = await fetch(`${baseUrl}/api/media/product/v-draft-img/inline-draft-1`);
+    assert.equal(unsignedDraftFetch.status, 404);
+    const signedDraftFetch = await fetch(`${baseUrl}${signedPath}`);
+    assert.equal(signedDraftFetch.status, 200);
   });
 });

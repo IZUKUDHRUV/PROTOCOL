@@ -62,6 +62,7 @@ function descriptionToHtml(text: string): string {
 
 export interface ShopifyCsvOptions {
   origin?: string;
+  signedUrlMap?: Record<string, string>;
 }
 
 export interface ShopifyCsvResult {
@@ -75,13 +76,23 @@ function resolveShopifyImageUrl(
   rawUrl: string,
   product: ProductListing,
   imageId: string,
-  origin?: string
+  origin?: string,
+  signedUrlMap?: Record<string, string>
 ): string | null {
+  const signedOverride = signedUrlMap?.[`${product.id}::${imageId}`];
+  if (signedOverride && /^https?:\/\//i.test(signedOverride)) {
+    return signedOverride;
+  }
+
   const url = String(rawUrl || '').trim();
   if (/^https?:\/\//i.test(url)) return url;
 
   const cleanOrigin = origin ? origin.replace(/\/+$/, '') : '';
   if (!cleanOrigin) return null;
+
+  if (signedOverride && signedOverride.startsWith('/api/')) {
+    return `${cleanOrigin}${signedOverride}`;
+  }
 
   if (url.startsWith('/api/')) {
     return `${cleanOrigin}${url}`;
@@ -102,6 +113,7 @@ export function buildShopifyCsv(
   const rows: string[] = [SHOPIFY_HEADERS.map(csvEscape).join(',')];
   const origin =
     options?.origin ?? (typeof window !== 'undefined' ? window.location.origin : undefined);
+  const signedUrlMap = options?.signedUrlMap;
   let skippedInlineImageCount = 0;
   let exportedImageCount = 0;
   const warnings: string[] = [];
@@ -128,7 +140,7 @@ export function buildShopifyCsv(
     const publicImages = product.images
       .map((img) => ({
         img,
-        resolvedUrl: resolveShopifyImageUrl(img.url, product, img.id, origin),
+        resolvedUrl: resolveShopifyImageUrl(img.url, product, img.id, origin, signedUrlMap),
       }))
       .filter((entry): entry is { img: typeof product.images[number]; resolvedUrl: string } =>
         Boolean(entry.resolvedUrl)
