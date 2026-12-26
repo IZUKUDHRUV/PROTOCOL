@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
-import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { api } from './api/client';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
-import { ThemeToggle, useThemeMode } from './components/ThemeToggle';
+import { useThemeMode } from './components/ThemeToggle';
 import { UserStorefrontView } from './components/UserStorefrontView';
 import { generateListingFromInput } from './engine/aiCatalogEngine';
 import {
@@ -551,81 +551,43 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] bg-[#0A0A0A] text-[#FFFFFF] pb-6">
-        <header className="sticky top-0 z-30 border-b border-[#1F1F1F] bg-[#0A0A0A]/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-[#444444] bg-[#121212] text-white">
-                <Package className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="truncate font-display text-xl tracking-[0.12em] uppercase text-white">
-                  CATALOG GENIUS
-                </span>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-none border border-[#333333] bg-[#121212] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#A1A1AA]">
-                  <ShieldCheck className="h-3 w-3 text-white" aria-hidden="true" />
-                  Admin
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              <ThemeToggle />
-              <span className="hidden sm:inline text-[11px] uppercase tracking-wider text-[#8E8E93]">
-                {user.displayName}
-              </span>
+      <div className="min-h-[100dvh] bg-[#0F0F0F] text-[#F5F5F5]">
+        {loadError ? (
+          <div className="mx-auto max-w-3xl px-4 py-16">
+            <div
+              role="alert"
+              className="rounded-2xl border border-[#522626] bg-[#181818] p-10 text-center space-y-3"
+            >
+              <AlertCircle className="mx-auto h-8 w-8 text-[#EF4444]" aria-hidden="true" />
+              <p className="text-sm font-bold uppercase tracking-widest text-white">Failed to load workspace data</p>
+              <p className="text-xs text-[#8E8E93]">{loadError}</p>
               <button
                 type="button"
-                onClick={handleLogout}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-[#333333] bg-[#121212] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:border-white"
+                onClick={() => loadWorkspaceData(user.role)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6FF4F] px-4 py-2 text-xs font-semibold text-[#0F0F0F]"
               >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden xs:inline sm:inline">Sign Out</span>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry
               </button>
             </div>
           </div>
-        </header>
-
-      <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
-        {storageMode === 'ephemeral-tmp' && (
-          <div className="mb-5 rounded-none border border-[#4D3B1A] bg-[#1A150E] px-4 py-2.5 text-xs text-[#FBBF24]">
-            <strong>Temporary Cloud Storage:</strong> Vercel `/tmp` resets on cold starts. Connect{' '}
-            <strong>Upstash Redis / Vercel KV</strong> in Vercel Storage for permanent persistence.
-          </div>
-        )}
-
-        {loadError ? (
-          <div
-            role="alert"
-            className="rounded-none border border-[#522626] bg-[#121212] p-10 text-center space-y-3"
-          >
-            <AlertCircle className="mx-auto h-8 w-8 text-[#EF4444]" aria-hidden="true" />
-            <p className="text-sm font-bold uppercase tracking-widest text-white">Failed to load workspace data</p>
-            <p className="text-xs text-[#8E8E93]">{loadError}</p>
-            <button
-              type="button"
-              onClick={() => loadWorkspaceData(user.role)}
-              className="inline-flex items-center gap-1.5 rounded-none border border-white bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-[#0A0A0A]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
-            </button>
-          </div>
         ) : dataLoading ? (
-          <div className="space-y-5" aria-busy="true" aria-label="Loading admin workspace">
+          <div className="mx-auto max-w-7xl px-6 py-8 space-y-5" aria-busy="true" aria-label="Loading admin workspace">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-24 animate-pulse rounded-none border border-[#262626] bg-[#121212] p-4 space-y-2">
-                  <div className="h-3 w-1/2 bg-[#1A1A1A]" />
-                  <div className="h-6 w-1/3 bg-[#1A1A1A]" />
+                <div key={i} className="h-24 animate-pulse rounded-2xl border border-[#242424] bg-[#181818] p-4 space-y-2">
+                  <div className="h-3 w-1/2 bg-[#222222]" />
+                  <div className="h-6 w-1/3 bg-[#222222]" />
                 </div>
               ))}
             </div>
-            <div className="h-72 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
+            <div className="h-72 animate-pulse rounded-2xl border border-[#242424] bg-[#181818]" />
           </div>
         ) : (
           <AdminWorkspace
             currentUser={user}
+            storageMode={storageMode}
+            onLogout={handleLogout}
             activeTab={adminTab}
             onChangeTab={setAdminTab}
             products={products}
@@ -660,15 +622,14 @@ export function App() {
             isSaving={isSaving}
           />
         )}
-      </main>
 
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-none border border-white bg-[#0A0A0A] px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-white shadow-elevated"
+          className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-xl border border-[#E6FF4F]/40 bg-[#181818] px-4 py-2.5 text-xs font-medium text-[#F5F5F5] shadow-elevated"
         >
-          <CheckCircle2 className="h-4 w-4 text-[#34D399] shrink-0" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 text-[#E6FF4F] shrink-0" aria-hidden="true" />
           <span>{toast}</span>
         </div>
       )}

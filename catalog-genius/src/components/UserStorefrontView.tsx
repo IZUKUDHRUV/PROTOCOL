@@ -528,17 +528,17 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     .slice(0, 4);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#0A0A0A] text-[#FFFFFF]">
-      {/* Top Navigation Bar (Transparent Dark Overlay blended into Hero) */}
-      <header className="sticky top-0 z-40 border-b border-[#1F1F1F] bg-[#0A0A0A]/85 backdrop-blur-md">
+    <div className="min-h-[100dvh] flex flex-col bg-[#05080B] text-[#F5F5F5]">
+      {/* Top Navigation Bar (FORMA Obsidian + Cyan Chrome) */}
+      <header className="sticky top-0 z-40 border-b border-[#00D4FF]/15 bg-[#05080B]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
-          {/* Left Navigation Links + Mobile Menu */}
-          <div className="flex items-center gap-6">
+          {/* Left Wordmark */}
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex md:hidden h-9 w-9 items-center justify-center border border-[#333333] text-white hover:border-white"
+              className="inline-flex md:hidden h-9 w-9 items-center justify-center border border-[#00D4FF]/40 text-[#00D4FF] hover:border-[#00D4FF]"
             >
               <Menu className="h-4 w-4" strokeWidth={1.5} />
             </button>
@@ -549,65 +549,69 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                 setPage('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="font-display text-2xl tracking-[0.14em] text-white uppercase focus-visible:outline-none"
+              className="font-sans text-sm sm:text-base font-bold tracking-[0.26em] text-white uppercase focus-visible:outline-none"
             >
               CATALOG GENIUS
             </button>
-
-            <nav className="hidden md:flex items-center gap-7 ml-4 text-[11px] font-medium uppercase tracking-[0.18em]">
-              <button
-                type="button"
-                onClick={() => setPage('home')}
-                className={`py-5 border-b-2 transition ${
-                  page === 'home'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#8E8E93] hover:text-white'
-                }`}
-              >
-                HOME
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearAllFilters();
-                  setPage('shop');
-                }}
-                className={`py-5 border-b-2 transition ${
-                  page === 'shop'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#8E8E93] hover:text-white'
-                }`}
-              >
-                SHOP
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPage('home');
-                  window.setTimeout(
-                    () => collectionRef.current?.scrollIntoView({ behavior: 'smooth' }),
-                    50
-                  );
-                }}
-                className="py-5 border-b-2 border-transparent text-[#8E8E93] hover:text-white transition"
-              >
-                COLLECTION
-              </button>
-              <button
-                type="button"
-                onClick={() => setPage('about')}
-                className={`py-5 border-b-2 transition ${
-                  page === 'about'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#8E8E93] hover:text-white'
-                }`}
-              >
-                ABOUT
-              </button>
-            </nav>
           </div>
 
-          {/* Right Minimalist 1.5px Stroke Icons */}
+          {/* Center Horizontal Nav Links */}
+          <nav className="hidden md:flex items-center gap-8 text-[11px] font-medium uppercase tracking-[0.2em]">
+            <button
+              type="button"
+              onClick={() => {
+                clearAllFilters();
+                setPage('shop');
+              }}
+              className={`py-5 border-b-2 transition ${
+                page === 'shop'
+                  ? 'border-[#00D4FF] text-[#00D4FF]'
+                  : 'border-transparent text-[#8E8E93] hover:text-white'
+              }`}
+            >
+              SHOP
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPage('home');
+                window.setTimeout(
+                  () => collectionRef.current?.scrollIntoView({ behavior: 'smooth' }),
+                  50
+                );
+              }}
+              className={`py-5 border-b-2 transition ${
+                page === 'home'
+                  ? 'border-[#00D4FF] text-white'
+                  : 'border-transparent text-[#8E8E93] hover:text-white'
+              }`}
+            >
+              COLLECTIONS
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSortBy('newest');
+                setPage('shop');
+              }}
+              className="py-5 border-b-2 border-transparent text-[#8E8E93] hover:text-[#00D4FF] transition"
+            >
+              TECHNOLOGY
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage('about')}
+              className={`py-5 border-b-2 transition ${
+                page === 'about'
+                  ? 'border-[#00D4FF] text-[#00D4FF]'
+                  : 'border-transparent text-[#8E8E93] hover:text-white'
+              }`}
+            >
+              ABOUT
+            </button>
+          </nav>
+
+          {/* Right Action Icons + Glowing Cyan Cart Badge */}
           <div className="flex items-center gap-3 sm:gap-4">
             {/* Search Toggle */}
             <div className="relative">
@@ -728,10 +732,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               type="button"
               onClick={() => setIsCartOpen(true)}
               aria-label={`Shopping bag (${cartCount} items)`}
-              className="relative inline-flex h-9 w-9 items-center justify-center text-white hover:text-[#A1A1AA] transition"
+              className="relative inline-flex h-9 w-9 items-center justify-center text-white hover:text-[#00D4FF] transition"
             >
               <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.5} />
-              <span className="absolute right-0 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white font-mono text-[9px] font-bold text-[#0A0A0A]">
+              <span className="absolute right-0 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#00D4FF] font-mono text-[9px] font-bold text-[#05080B] shadow-cyanGlow">
                 {cartCount}
               </span>
             </button>
@@ -843,28 +847,28 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       <main className="flex-1">
         {page === 'home' && (
           <div>
-            {/* 2. Full-Bleed Split Hero Section */}
-            <section className="noire-hero-texture border-b border-[#1F1F1F]">
+            {/* 2. FORMA Obsidian + Electric Cyan Split Hero */}
+            <section className="forma-grid-backdrop border-b border-[#00D4FF]/20">
               <div className="mx-auto max-w-7xl px-4 sm:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                 {/* Left Column */}
                 <div className="lg:col-span-6 space-y-6">
-                  <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#8E8E93]">
-                    <span className="inline-block h-px w-8 bg-[#8E8E93]" />
+                  <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#00D4FF]">
+                    <span className="inline-block h-px w-8 bg-[#00D4FF]" />
                     <span>
                       {heroSlides[heroIdx % Math.max(1, heroSlides.length)]
                         ?.generatedCategory.split('>')[0]
-                        ?.trim() || 'FW26 COLLECTION'}
+                        ?.trim() || 'FORMA EDITION'}
                     </span>
                   </div>
 
-                  <h1 className="font-display text-6xl sm:text-7xl lg:text-[96px] font-bold uppercase leading-[0.92] tracking-tight text-white">
-                    OWN THE
+                  <h1 className="font-sans text-4xl sm:text-5xl lg:text-6xl font-bold uppercase leading-[1.02] tracking-tight text-white">
+                    ENGINEERED FOR MOTION.
                     <br />
-                    DARKNESS
+                    <span className="text-[#00D4FF]">VERIFIED</span> BY PROVENANCE.
                   </h1>
 
-                  <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-[#8E8E93]">
-                    PREMIUM EDITORIAL CATALOG · AI VERIFIED PROVENANCE
+                  <p className="text-xs sm:text-sm font-medium tracking-[0.06em] text-[#A1A1AA] max-w-lg">
+                    Inspect every drop in interactive 360° 3D view with per-image AI transparency badges and live catalog authenticity checks.
                   </p>
 
                   <div className="pt-2 flex flex-wrap items-center gap-4">
@@ -874,7 +878,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         clearAllFilters();
                         setPage('shop');
                       }}
-                      className="inline-flex items-center gap-3 rounded-none border border-[#444444] bg-transparent px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white transition hover:border-white hover:bg-white hover:text-[#0A0A0A]"
+                      className="inline-flex items-center gap-3 bg-[#00D4FF] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-[#05080B] shadow-cyanGlow transition hover:bg-[#00E5FF]"
                     >
                       SHOP NOW
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -885,15 +889,15 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       onClick={() =>
                         collectionRef.current?.scrollIntoView({ behavior: 'smooth' })
                       }
-                      className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#8E8E93] hover:text-white transition"
+                      className="border border-[#00D4FF]/40 px-5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white hover:border-[#00D4FF] hover:text-[#00D4FF] transition"
                     >
-                      EXPLORE COLLECTION →
+                      EXPLORE COLLECTIONS →
                     </button>
                   </div>
                 </div>
 
-                {/* Right Column: High-Contrast Studio Product Blend */}
-                <div className="lg:col-span-6 relative h-[360px] sm:h-[460px] bg-[#121212] border border-[#222222] overflow-hidden">
+                {/* Right Column: Glowing Cyan-Bordered Interactive Showcase */}
+                <div className="lg:col-span-6 relative h-[360px] sm:h-[460px] bg-[#0B1117] border border-[#00D4FF]/60 shadow-cyanGlow overflow-hidden">
                   {heroSlides.length > 0 ? (
                     <AnimatePresence mode="wait">
                       {(() => {
@@ -915,10 +919,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                                 className="h-full w-full object-contain p-8"
                               />
                             )}
-                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-transparent" />
-                            <div className="absolute inset-x-4 bottom-4 border border-[#262626] bg-[#0E0E0E]/95 p-4 flex items-center justify-between gap-3">
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#05080B] via-transparent to-transparent" />
+                            <div className="absolute inset-x-4 bottom-4 border border-[#00D4FF]/35 bg-[#05080B]/90 backdrop-blur-sm p-4 flex items-center justify-between gap-3">
                               <div className="min-w-0">
-                                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8E8E93]">
+                                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#00D4FF]">
                                   FEATURED DROP · {formatCents(getPriceCents(slide))}
                                 </p>
                                 <p className="truncate text-xs font-semibold uppercase tracking-[0.1em] text-white">
@@ -928,9 +932,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openProductDetail(slide)}
-                                className="shrink-0 border border-[#444444] px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white hover:border-white hover:bg-white hover:text-[#0A0A0A] transition"
+                                className="shrink-0 bg-[#00D4FF] px-4 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#05080B] hover:bg-[#00E5FF] transition"
                               >
-                                VIEW →
+                                INSPECT 3D →
                               </button>
                             </div>
                           </motion.div>
@@ -946,35 +950,35 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               </div>
             </section>
 
-            {/* 3. Trust & Value Proposition Strip */}
-            <section className="border-b border-[#1F1F1F] bg-[#0A0A0A]">
-              <div className="mx-auto max-w-7xl px-4 sm:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#1F1F1F]">
+            {/* 3. FORMA Feature Strip */}
+            <section className="border-b border-[#00D4FF]/15 bg-[#05080B]">
+              <div className="mx-auto max-w-7xl px-4 sm:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#00D4FF]/15">
                 {[
                   {
+                    Icon: RotateCcw,
+                    title: '3D EXPERIENCE',
+                    sub: 'Explore every angle in 360°',
+                  },
+                  {
                     Icon: Sparkles,
-                    title: 'PREMIUM QUALITY',
-                    sub: 'Top-tier materials',
+                    title: 'AI TRANSPARENCY',
+                    sub: 'Verified origin disclosure tags',
                   },
                   {
                     Icon: Globe,
-                    title: 'WORLDWIDE SHIPPING',
-                    sub: 'Fast & secure delivery',
+                    title: 'EXPRESS SHIPPING',
+                    sub: 'Tracked doorstep delivery',
                   },
                   {
                     Icon: Lock,
-                    title: 'SECURE PAYMENT',
-                    sub: '100% protected',
-                  },
-                  {
-                    Icon: RotateCcw,
-                    title: 'EASY RETURNS',
-                    sub: '14-day returns',
+                    title: 'SUSTAINABLE TRUST',
+                    sub: 'Authentic listings guaranteed',
                   },
                 ].map(({ Icon, title, sub }) => (
                   <div key={title} className="flex items-center gap-4 py-7 sm:px-6 first:pl-0">
-                    <Icon className="h-5 w-5 text-white shrink-0" strokeWidth={1.5} />
+                    <Icon className="h-5 w-5 text-[#00D4FF] shrink-0" strokeWidth={1.6} />
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white">
                         {title}
                       </p>
                       <p className="mt-0.5 text-xs text-[#8E8E93]">{sub}</p>
@@ -1583,26 +1587,26 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         )}
       </main>
 
-      {/* Dark Brutalist Footer Links */}
-      <footer className="border-t border-[#1F1F1F] bg-[#0A0A0A] text-[#8E8E93]">
+      {/* FORMA Obsidian & Cyan Footer */}
+      <footer className="border-t border-[#00D4FF]/15 bg-[#05080B] text-[#8E8E93]">
         <div className="mx-auto max-w-7xl px-4 sm:px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-[11px] uppercase tracking-[0.14em]">
           <div className="flex flex-wrap items-center gap-6">
-            <span className="font-display text-lg text-white tracking-[0.14em]">CATALOG GENIUS</span>
-            <button type="button" onClick={() => setPage('account')} className="hover:text-white">
+            <span className="font-sans font-bold text-sm text-white tracking-[0.22em]">CATALOG GENIUS</span>
+            <button type="button" onClick={() => setPage('account')} className="hover:text-[#00D4FF]">
               Track Order
             </button>
-            <button type="button" onClick={() => setPolicyModal('shipping')} className="hover:text-white">
+            <button type="button" onClick={() => setPolicyModal('shipping')} className="hover:text-[#00D4FF]">
               Shipping &amp; Returns
             </button>
-            <button type="button" onClick={() => setPolicyModal('privacy')} className="hover:text-white">
+            <button type="button" onClick={() => setPolicyModal('privacy')} className="hover:text-[#00D4FF]">
               Privacy
             </button>
-            <button type="button" onClick={() => setPolicyModal('terms')} className="hover:text-white">
+            <button type="button" onClick={() => setPolicyModal('terms')} className="hover:text-[#00D4FF]">
               Terms
             </button>
           </div>
-          <p className="font-mono text-[10px]">
-            © {new Date().getFullYear()} CATALOG GENIUS · NOIRÉ EDITION
+          <p className="font-mono text-[10px] text-[#00D4FF]">
+            © {new Date().getFullYear()} CATALOG GENIUS · FORMA EDITION
           </p>
         </div>
       </footer>

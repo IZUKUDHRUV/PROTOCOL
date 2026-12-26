@@ -30,7 +30,6 @@ import {
   ProductListing,
   SellerDeclarationOption,
 } from '../types/catalog';
-import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
 import { ImageDisclosureBadge } from './ImageDisclosureBadge';
 import { SeverityPill, StatusBadge } from './StatusBadge';
 
@@ -155,26 +154,6 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
     } finally {
       setIsClassifyingImg(false);
     }
-  };
-
-  const handleMarkAsAiAndWatermark = async () => {
-    if (!activeImage) return;
-    const nextUrl = activeImage.isWatermarked
-      ? activeImage.url
-      : await applyAiWatermarkToDataUrl(activeImage.url).catch(() => activeImage.url);
-    const nextImages = listing.images.map((img) =>
-      img.id === activeImage.id
-        ? {
-            ...img,
-            url: nextUrl,
-            originType: 'ai-generated' as const,
-            originConfidence: 'Manual / Watermarked',
-            originReason: 'Marked as AI-generated and watermarked by Admin.',
-            isWatermarked: true,
-          }
-        : img
-    );
-    onChangeField('images', nextImages);
   };
 
   const activeImage = listing.images[activeImgIdx] || listing.images[0];
@@ -372,16 +351,6 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
                     <ScanSearch className="h-3 w-3 text-[#1B4332]" />
                     {isClassifyingImg ? 'Scanning…' : 'Check AI'}
                   </button>
-                  {activeImage.originType !== 'ai-generated' && (
-                    <button
-                      type="button"
-                      onClick={handleMarkAsAiAndWatermark}
-                      className="rounded border border-[#F3D3A3] bg-[#FEF7EC] px-2 py-0.5 text-[11px] font-medium text-[#92400E] hover:bg-[#FDE6C4]"
-                      title="Burn AI-generated watermark onto this photo"
-                    >
-                      Watermark AI
-                    </button>
-                  )}
                   {!activeImage.isPrimary ? (
                     <button
                       type="button"

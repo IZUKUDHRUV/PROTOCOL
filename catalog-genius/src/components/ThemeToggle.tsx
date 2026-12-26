@@ -25,7 +25,7 @@ export function applyThemeToDom(mode: ThemeMode) {
   root.style.colorScheme = mode;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', mode === 'light' ? '#F8F7F3' : '#0A0A0A');
+    meta.setAttribute('content', mode === 'light' ? '#F4F7FB' : '#05080B');
   }
 }
 
@@ -75,8 +75,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact = false, class
       onClick={toggleTheme}
       aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
       title={isLight ? 'Dark mode' : 'Light mode'}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-none border border-[#333333] bg-[#121212] text-white hover:border-white transition ${
-        compact ? 'h-9 w-9' : 'min-h-[38px] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em]'
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#2A2A2A] bg-[#181818] text-white hover:border-[#00D4FF] transition ${
+        compact ? 'h-9 w-9' : 'min-h-[38px] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em]'
       } ${className}`}
     >
       {isLight ? (

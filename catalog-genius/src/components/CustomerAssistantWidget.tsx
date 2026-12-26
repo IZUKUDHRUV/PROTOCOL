@@ -109,7 +109,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open Catalog Genius shopping assistant"
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-none border border-[#444444] bg-[#121212] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white shadow-elevated transition hover:border-white hover:bg-white hover:text-[#0A0A0A]"
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-none border border-[#00D4FF]/60 bg-[#0B1117] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white shadow-cyanGlow transition hover:bg-[#00D4FF] hover:text-[#05080B]"
         >
           <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
           Assistant
@@ -121,7 +121,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
           className="fixed bottom-3 left-3 right-3 sm:static flex h-[min(78dvh,500px)] sm:w-[380px] flex-col overflow-hidden rounded-none border border-[#333333] bg-[#0A0A0A] shadow-elevated"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#262626] bg-[#121212] px-4 py-3 text-white">
+          <div className="flex items-center justify-between border-b border-[#00D4FF]/25 bg-[#0B1117] px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
               <div>

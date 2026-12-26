@@ -49,8 +49,8 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
 
   if (layout === 'list') {
     return (
-      <article className="group flex flex-col sm:flex-row gap-5 rounded-none border border-[#222222] bg-[#0E0E0E] p-4 transition-colors duration-200 hover:border-white/40">
-        <div className="relative h-56 sm:h-44 sm:w-44 shrink-0 overflow-hidden rounded-none bg-[#2A2A2A]">
+      <article className="group flex flex-col sm:flex-row gap-5 rounded-none border border-[#00D4FF]/20 bg-[#0B1117] p-4 transition-colors duration-200 hover:border-[#00D4FF]">
+        <div className="relative h-56 sm:h-44 sm:w-44 shrink-0 overflow-hidden rounded-none bg-[#101922]">
           <button
             type="button"
             onClick={() => onOpenDetail(product)}
@@ -157,7 +157,7 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
                 type="button"
                 disabled={stock <= 0}
                 onClick={() => onAddToBag(product)}
-                className="inline-flex items-center gap-1.5 rounded-none border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0A0A0A] hover:bg-transparent hover:text-white disabled:border-[#333333] disabled:bg-[#1A1A1A] disabled:text-[#8E8E93] transition"
+                className="inline-flex items-center gap-1.5 rounded-none border border-[#00D4FF] bg-[#00D4FF] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#05080B] shadow-cyanGlow hover:bg-[#00E5FF] disabled:border-[#333333] disabled:bg-[#1A1A1A] disabled:text-[#8E8E93] transition"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {stock > 0 ? 'Add to Bag' : 'Sold Out'}
@@ -175,10 +175,10 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="group flex flex-col overflow-hidden rounded-none border border-[#222222] bg-[#0E0E0E] transition-colors duration-300 hover:border-[#444444]"
+      className="group flex flex-col overflow-hidden rounded-none border border-[#00D4FF]/20 bg-[#0B1117] transition-all duration-300 hover:border-[#00D4FF] hover:shadow-cyanGlow"
     >
-      {/* Image Container: Tall 3:4 Dark Studio Backdrop (#2A2A2A) */}
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#2A2A2A] border-b border-[#222222]">
+      {/* Image Container: Tall 3:4 Deep Obsidian Backdrop */}
+      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#101922] border-b border-[#00D4FF]/15">
         <button
           type="button"
           onClick={() => onOpenDetail(product)}
@@ -269,7 +269,7 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
               e.stopPropagation();
               onAddToBag(product);
             }}
-            className="flex-1 inline-flex items-center justify-center gap-1 rounded-none bg-white py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0A0A0A] hover:bg-[#E4E4E7] disabled:bg-[#262626] disabled:text-[#8E8E93] transition"
+            className="flex-1 inline-flex items-center justify-center gap-1 rounded-none bg-[#00D4FF] py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#05080B] hover:bg-[#00E5FF] disabled:bg-[#262626] disabled:text-[#8E8E93] transition"
           >
             <Plus className="h-3 w-3" />
             Quick Add
@@ -277,16 +277,16 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
         </div>
       </div>
 
-      {/* Card Footer (#0E0E0E) */}
-      <div className="flex flex-1 flex-col justify-between bg-[#0E0E0E] p-4 space-y-3">
+      {/* Card Footer */}
+      <div className="flex flex-1 flex-col justify-between bg-[#0B1117] p-4 space-y-3">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-[10px] font-medium uppercase tracking-[0.16em] text-[#8E8E93]">
               {brand || shortCat}
             </span>
             {reviewStats.average !== null && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#A1A1AA]">
-                <Star className="h-3 w-3 fill-white text-white" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#00D4FF]">
+                <Star className="h-3 w-3 fill-[#00D4FF] text-[#00D4FF]" />
                 {reviewStats.average}
               </span>
             )}
@@ -296,12 +296,12 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
             onClick={() => onOpenDetail(product)}
             className="text-left block w-full"
           >
-            <h3 className="line-clamp-1 text-xs font-semibold uppercase tracking-[0.1em] text-white group-hover:text-[#A1A1AA] transition-colors">
+            <h3 className="line-clamp-1 text-xs font-semibold uppercase tracking-[0.1em] text-white group-hover:text-[#00D4FF] transition-colors">
               {product.generatedTitle}
             </h3>
           </button>
           <div className="flex items-baseline gap-2 font-mono">
-            <span className="text-xs font-medium text-[#E4E4E7]">
+            <span className="text-xs font-bold text-[#00D4FF]">
               {formatCents(priceCents)}
             </span>
             {compareAtCents && (
