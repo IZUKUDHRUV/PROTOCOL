@@ -20,13 +20,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { api, formatCents } from '../../api/client';
-import {
-  AuthUser,
-  ProductImage,
-  ProductListing,
-  ProductReview,
-  ReviewSentimentSummary,
-} from '../../types/catalog';
+import { AuthUser, ProductImage, ProductListing, ProductReview } from '../../types/catalog';
 import { ImageDisclosureBadge } from '../ImageDisclosureBadge';
 import { StatusBadge } from '../StatusBadge';
 import { EditorialProductCard } from './EditorialProductCard';
@@ -114,23 +108,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
-  const [reviewSummary, setReviewSummary] = useState<ReviewSentimentSummary | null>(null);
-  const [shopLang, setShopLang] = useState<'en' | 'hi' | 'kn'>('en');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
-
-  const orderedSpinImages = React.useMemo(() => {
-    const scoreAngle = (img: ProductImage) => {
-      const label = `${img.angleLabel || ''} ${img.name || ''}`.toLowerCase();
-      if (/front|primary|white|packshot/.test(label)) return 1;
-      if (/three|3\/4|angle/.test(label)) return 2;
-      if (/side/.test(label)) return 3;
-      if (/rear|back/.test(label)) return 4;
-      return 5;
-    };
-    return [...product.images].sort((a, b) => scoreAngle(a) - scoreAngle(b));
-  }, [product.images]);
 
   useEffect(() => {
     setPhotoIdx(0);
@@ -140,48 +120,37 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     setSpinDegrees(0);
     setAutoSpin(false);
     setColorToneIdx(0);
-    setShopLang('en');
     const nextSizes = extractAttributeList(product, /size|dimension/i);
     const nextColors = extractAttributeList(product, /colou?r|finish|tone/i);
     setSelectedSize(nextSizes[0] || '');
     setSelectedColor(nextColors[0] || '');
-    // Preload multi-angle frames so 360 scrubbing feels crisp
-    for (const img of product.images) {
-      const pre = new Image();
-      pre.src = img.url;
-    }
   }, [product]);
 
   useEffect(() => {
-    if (!spinMode || !autoSpin || orderedSpinImages.length < 2) return;
+    if (!spinMode || !autoSpin) return;
     const timer = window.setInterval(() => {
-      setPhotoIdx((prev) => {
-        const nextIdx = (prev + 1) % orderedSpinImages.length;
-        setSpinDegrees(Math.round((nextIdx / orderedSpinImages.length) * 360));
-        return nextIdx;
+      setSpinDegrees((prev) => {
+        const next = (prev + 4) % 360;
+        if (product.images.length > 1) {
+          const nextIdx = Math.floor((next / 360) * product.images.length) % product.images.length;
+          setPhotoIdx(nextIdx);
+        }
+        return next;
       });
-    }, 680);
+    }, 55);
     return () => window.clearInterval(timer);
-  }, [spinMode, autoSpin, orderedSpinImages.length]);
+  }, [spinMode, autoSpin, product.images.length]);
 
   useEffect(() => {
     let cancelled = false;
     setReviewsLoading(true);
-    Promise.all([
-      api.listReviews(product.id),
-      api.getReviewSummary(product.id).catch(() => ({ summary: null })),
-    ])
-      .then(([list, sumRes]) => {
-        if (!cancelled) {
-          setReviews(list);
-          setReviewSummary(sumRes?.summary || null);
-        }
+    api
+      .listReviews(product.id)
+      .then((list) => {
+        if (!cancelled) setReviews(list);
       })
       .catch(() => {
-        if (!cancelled) {
-          setReviews([]);
-          setReviewSummary(null);
-        }
+        if (!cancelled) setReviews([]);
       })
       .finally(() => {
         if (!cancelled) setReviewsLoading(false);
@@ -201,10 +170,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         comment: reviewComment.trim(),
       });
       setReviews((prev) => [created, ...prev]);
-      api
-        .getReviewSummary(product.id)
-        .then((res) => setReviewSummary(res.summary))
-        .catch(() => {});
       setReviewComment('');
       setReviewRating(5);
       onToast('Your review has been published.');
@@ -220,16 +185,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const compareAtCents = getCompareAtCents(product);
   const discountPct = getDiscountPercent(product);
   const isWishlisted = wishlistIds.includes(product.id);
-  const displayedImages = spinMode ? orderedSpinImages : product.images;
-  const activeImage = displayedImages[photoIdx] || displayedImages[0];
-  const hasMultiAngle360 = orderedSpinImages.length >= 2;
-  const localizedCopy =
-    shopLang !== 'en' ? product.translations?.[shopLang] || null : null;
-  const displayTitle = localizedCopy?.title || product.generatedTitle;
-  const displayDescription = localizedCopy?.description || product.generatedDescription;
-  const displayHighlights = localizedCopy?.highlights?.length
-    ? localizedCopy.highlights
-    : product.highlights || [];
+  const activeImage = product.images[photoIdx] || product.images[0];
   const reviewStats = getReviewStats(reviews);
 
   const variantLabel = [selectedColor, selectedSize].filter(Boolean).join(' / ') || undefined;
@@ -287,14 +243,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   setAutoSpin(false);
                 }}
                 onPointerMove={(e) => {
-                  if (spinMode && dragStartXRef.current !== null && orderedSpinImages.length >= 2) {
+                  if (spinMode && dragStartXRef.current !== null) {
                     const delta = e.clientX - dragStartXRef.current;
                     const normalized = ((dragBaseDegRef.current + Math.round(delta * 1.1)) % 360 + 360) % 360;
                     setSpinDegrees(normalized);
-                    const nextIdx =
-                      Math.floor((normalized / 360) * orderedSpinImages.length) %
-                      orderedSpinImages.length;
-                    setPhotoIdx(nextIdx);
+                    if (product.images.length > 1) {
+                      const nextIdx = Math.floor((normalized / 360) * product.images.length) % product.images.length;
+                      setPhotoIdx(nextIdx);
+                    }
                     return;
                   }
                   if (!zoomed) return;
@@ -336,15 +292,20 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                           transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
                           transform: 'scale(1.85)',
                         }
+                      : spinMode
+                      ? {
+                          transform:
+                            product.images.length > 1
+                              ? `perspective(1100px) rotateY(${((spinDegrees % 90) - 45) * 0.45}deg)`
+                              : `perspective(1100px) rotateY(${spinDegrees}deg)`,
+                        }
                       : {}),
                   }}
                   className="h-full w-full object-contain p-5 transition-transform duration-150"
                 />
                 {spinMode && (
                   <span className="pointer-events-none absolute left-3 top-3 border border-[#444444] bg-[#111111]/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-white keep-dark-pill">
-                    {hasMultiAngle360
-                      ? `360° Angle ${photoIdx + 1}/${orderedSpinImages.length} (${spinDegrees}°) · Drag to step`
-                      : `Single Angle Only (${orderedSpinImages.length}/2+ angles needed)`}
+                    360° {spinDegrees}° · Drag to rotate
                   </span>
                 )}
               </div>
@@ -456,53 +417,42 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           {/* 360 Multi-Angle Turntable Controls */}
           {spinMode && product.images.length > 0 && (
             <div className="rounded-none border border-[#262626] bg-[#121212] p-3.5 space-y-2">
-              {!hasMultiAngle360 ? (
-                <div className="flex items-start gap-2 text-xs text-[#FBBF24]">
-                  <Info className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>
-                    More angle views are required for true 360° rotation ({orderedSpinImages.length}/2+ photos present). Add Front, Three-Quarter, Side, and Rear views in AI Studio instead of rotating a static image.
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wider text-white">
+                <span className="inline-flex items-center gap-1.5">
+                  <Rotate3d className="h-3.5 w-3.5" />
+                  360° Interactive Turntable ({spinDegrees}°)
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] text-[#8E8E93]">
+                    {activeImage?.angleLabel || `View ${photoIdx + 1}`}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => setAutoSpin((a) => !a)}
+                    className="inline-flex items-center gap-1 border border-[#333333] bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white hover:border-white"
+                  >
+                    {autoSpin ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                    {autoSpin ? 'Pause' : 'Auto Spin'}
+                  </button>
                 </div>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wider text-white">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Rotate3d className="h-3.5 w-3.5" />
-                      360° Multi-Angle Sequence ({photoIdx + 1}/{orderedSpinImages.length} · {spinDegrees}°)
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] text-[#8E8E93]">
-                        {activeImage?.angleLabel || `View ${photoIdx + 1}`}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setAutoSpin((a) => !a)}
-                        className="inline-flex items-center gap-1 border border-[#333333] bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white hover:border-white"
-                      >
-                        {autoSpin ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                        {autoSpin ? 'Pause' : 'Auto Spin'}
-                      </button>
-                    </div>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={359}
-                    value={spinDegrees}
-                    onChange={(e) => {
-                      const deg = Number(e.target.value);
-                      setAutoSpin(false);
-                      setSpinDegrees(deg);
-                      const nextIdx =
-                        Math.floor((deg / 360) * orderedSpinImages.length) %
-                        orderedSpinImages.length;
-                      setPhotoIdx(nextIdx);
-                    }}
-                    aria-label="Rotate product across angle photos"
-                    className="w-full accent-white"
-                  />
-                </>
-              )}
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={359}
+                value={spinDegrees}
+                onChange={(e) => {
+                  const deg = Number(e.target.value);
+                  setAutoSpin(false);
+                  setSpinDegrees(deg);
+                  if (product.images.length > 1) {
+                    const nextIdx = Math.floor((deg / 360) * product.images.length) % product.images.length;
+                    setPhotoIdx(nextIdx);
+                  }
+                }}
+                aria-label="Rotate product 360 degrees"
+                className="w-full accent-white"
+              />
             </div>
           )}
 
@@ -588,31 +538,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </div>
 
             <h1 className="font-display text-4xl sm:text-5xl font-bold uppercase leading-[0.95] tracking-wide text-white">
-              {displayTitle}
+              {product.generatedTitle}
             </h1>
-
-            {(product.translations?.hi || product.translations?.kn) && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[10px] uppercase tracking-wider text-[#8E8E93]">Language:</span>
-                {(['en', 'hi', 'kn'] as const).map((lang) => {
-                  if (lang !== 'en' && !product.translations?.[lang]) return null;
-                  return (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => setShopLang(lang)}
-                      className={`border px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                        shopLang === lang
-                          ? 'border-white bg-white text-[#0A0A0A]'
-                          : 'border-[#333333] text-[#8E8E93]'
-                      }`}
-                    >
-                      {lang === 'en' ? 'EN' : lang === 'hi' ? 'हिन्दी' : 'ಕನ್ನಡ'}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <div className="flex items-baseline gap-3 font-mono">
@@ -647,22 +574,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </div>
 
           <p className="whitespace-pre-line text-sm leading-relaxed text-[#A1A1AA]">
-            {displayDescription}
+            {product.generatedDescription}
           </p>
-
-          {displayHighlights.length > 0 && (
-            <ul className="border border-[#262626] bg-[#121212] p-4 space-y-1.5 text-xs text-[#E4E4E7]">
-              <li className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
-                Product Highlights
-              </li>
-              {displayHighlights.map((h, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#34D399]" />
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ul>
-          )}
 
           {/* Attribute Variant Selectors */}
           {(colors.length > 0 || sizes.length > 0) && (
@@ -851,51 +764,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </div>
           )}
         </div>
-
-        {/* AI Customer Review Analysis Card (Strict real-review summary) */}
-        {reviewSummary && reviewSummary.reviewsAnalyzed > 0 && (
-          <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-3 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
-                Customer Review Summary ({reviewSummary.reviewsAnalyzed} review
-                {reviewSummary.reviewsAnalyzed === 1 ? '' : 's'} analyzed)
-              </span>
-              <span className="border border-[#333333] bg-[#121212] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                Sentiment: {reviewSummary.overallSentiment}
-              </span>
-            </div>
-            <p className="leading-relaxed text-[#E4E4E7]">{reviewSummary.summary}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {reviewSummary.positiveThemes.length > 0 && (
-                <div>
-                  <p className="text-[10px] font-semibold uppercase text-[#34D399]">
-                    Common Positive Feedback
-                  </p>
-                  <ul className="mt-1 list-disc list-inside text-[11px] text-[#A1A1AA]">
-                    {reviewSummary.positiveThemes.map((t, i) => (
-                      <li key={i}>{t}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {(reviewSummary.concernThemes.length > 0 || reviewSummary.recurringIssues.length > 0) && (
-                <div>
-                  <p className="text-[10px] font-semibold uppercase text-[#FBBF24]">
-                    Concerns &amp; Recurring Notes
-                  </p>
-                  <ul className="mt-1 list-disc list-inside text-[11px] text-[#A1A1AA]">
-                    {(reviewSummary.recurringIssues.length > 0
-                      ? reviewSummary.recurringIssues
-                      : reviewSummary.concernThemes
-                    ).map((t, i) => (
-                      <li key={i}>{t}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <form

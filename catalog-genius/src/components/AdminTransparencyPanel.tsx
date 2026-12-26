@@ -16,14 +16,10 @@ import {
   AdminImageDisclosureRecord,
   DisclosureHistoryEntry,
   DisclosureStatusCode,
-  ProductListing,
 } from '../types/catalog';
-import { AdminForensicsLab } from './AdminForensicsLab';
 import { ImageDisclosureBadge } from './ImageDisclosureBadge';
 
 interface AdminTransparencyPanelProps {
-  products?: ProductListing[];
-  onProductUpdated?: (product: ProductListing) => void;
   onDisclosureUpdated: () => void;
   onToast: (message: string) => void;
 }
@@ -53,8 +49,6 @@ const ACTION_TARGET_STATUS: Partial<Record<AdminActionType, DisclosureStatusCode
 };
 
 export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
-  products = [],
-  onProductUpdated,
   onDisclosureUpdated,
   onToast,
 }) => {
@@ -213,16 +207,6 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
           Refresh
         </button>
       </div>
-
-      {/* Multi-Image Forensics & Heatmap Lab */}
-      <AdminForensicsLab
-        products={products}
-        onProductUpdated={(prod) => {
-          if (onProductUpdated) onProductUpdated(prod);
-          void loadDisclosures();
-        }}
-        onToast={onToast}
-      />
 
       {/* Metrics Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

@@ -1,36 +1,47 @@
 # Catalog Genius
 
-AI-powered e-commerce catalog creation, content-based image authenticity forensics, storefront preview, and Shopify-first export platform.
+Product catalog storefront, listing builder, and role-based inventory management.
 
-## Core Workflows
+## Roles & Access
 
-1. **Dashboard** — Real metrics, Monthly Revenue, Product Views & Value, Weekly View Pulse, and Category Stock graphs.
-2. **AI Studio — Product Creation** — Unified 5-step workspace: Product Input (incl. Batch CSV 50+ rows) → AI Multi-View Generation & Enhancement (`@google/genai` / Qwen) + Marketplace Guideline Checker → Visual Product Fidelity Review → Grounded Listing, SEO & Multilingual Translations (`EN`, `HI`, `KN`) → Final Canonical Approval.
-3. **Product Catalog** — Canonical single-source-of-truth product catalog with search, sorting, low-stock/needs-review filters, inline editing, and bulk actions.
-4. **Authenticity & Trust** — Multi-image Drag & Drop Image Forensics Lab (`server/imageForensics.mjs`: PNG pixel Laplacian noise/chroma variance, localized splicing/manipulation detection, JPEG DQT quantization, C2PA Content Credentials, interactive `4×4` heatmap overlay, calibrated confidence) + Immutable Per-Image Disclosure Audit History + Customer Review AI Copilot.
-5. **Storefront Preview** — Responsive customer storefront using the canonical product record, genuine multi-angle 360° turntable viewer, per-image disclosure badges, review sentiment summary, and fixed bottom-right customer support chatbot.
-6. **Shopify Export & WooCommerce** — Validated 32-column official Shopify Product CSV (with public HTTPS `Image Src` URLs, variants, SEO fields), direct Shopify Admin API push, WooCommerce CSV export, and complete ZIP bundle.
-7. **Integrations & Settings** — HMAC-verified Shopify Order Webhooks (`/api/webhooks/shopify/orders`), Google Gmail OAuth 2.0 / SMTP seller email alerts with event deduplication & retries, Light / Dark / System theme mode, and workspace RBAC.
+- **Public Users (`role: 'user'`)**: Register via **Create Account** or sign in to browse published products, inspect specs, add items to bag, place orders, and view **My Orders**.
+- **Owner / Admin (`role: 'admin'`)**: Sign in with your Admin credentials to access the **Admin Panel** (products, pricing, stock, authenticity overrides, user roles, listing builder, and order fulfillment). Public registration cannot create admin accounts.
 
-## Environment Variables (`server/.env` or Vercel Env Vars)
+### Admin Setup
 
-Configure strictly server-side (never prefix secrets with `VITE_`; see `.env.example`):
+- **Local (`server/catalog.db`)**:
+  ```bash
+  npm run create-admin <username> <password> "Your Name"
+  ```
+- **Vercel Deployment**: Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` privately in Vercel Project Settings → Environment Variables, and connect **Upstash Redis / Vercel KV** (`KV_REST_API_URL` & `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`) or **Vercel Blob** (`BLOB_READ_WRITE_TOKEN`) for persistent cloud storage.
 
-- `GEMINI_API_KEY` — Google AI Studio / Gemini API key used directly by `@google/genai` on the backend.
-- `GEMINI_TEXT_MODEL`, `GEMINI_IMAGE_MODEL`, `GEMINI_REVIEW_MODEL` — Configurable Gemini model IDs.
-- `DASHSCOPE_API_KEY`, `QWEN_IMAGE_MODEL` *(optional)* — Alibaba Cloud Model Studio (`qwen-image-3.0`) image provider.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_REDIRECT_URI` *(optional)* — Enables live Gmail OAuth 2.0 seller order notifications.
-- `GMAIL_USER`, `GMAIL_APP_PASSWORD` *(optional)* — SMTP fallback for Gmail alerts.
-- `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_TOKEN`, `SHOPIFY_WEBHOOK_SECRET` *(optional)* — Direct Shopify Admin API push and HMAC webhook signature verification.
-- `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `BLOB_READ_WRITE_TOKEN` — Persistent cloud storage on Vercel.
-- `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `AUTH_SECRET` — Admin bootstrap credentials and HMAC session signing secret.
+### AI Product Studio Environment Variables
+
+Configure these strictly on the backend (never expose via `VITE_*` frontend variables; see `.env.example`):
+
+- `GEMINI_API_KEY` — Google AI Studio / Gemini API key used directly by `@google/genai` on the backend (stored in `server/.env` locally or Vercel Environment Variables; never Vercel AI Gateway).
+- `GEMINI_TEXT_MODEL` — Configurable Gemini text/multimodal model ID used for image classification and review fallback (defaults to `gemini-3.5-flash-lite`).
+- `GEMINI_IMAGE_MODEL` — Configurable Gemini image model ID (defaults to `gemini-2.5-flash-image`; supports `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image`).
+- `GEMINI_REVIEW_MODEL` — Multimodal fidelity-review model ID (defaults to `GEMINI_TEXT_MODEL` or `gemini-3.5-flash-lite`).
+- `STUDIO_RATE_LIMIT_MAX` / `STUDIO_RATE_LIMIT_WINDOW_MS` — Optional per-admin sliding-window rate limits for generation/review routes.
+- `BLOB_READ_WRITE_TOKEN` (optional) — Stores studio reference and generated images in Vercel Blob when deployed on Vercel; otherwise uses dedicated Upstash Redis / Vercel KV keys on Vercel or `server/uploads/studio/` locally.
+
+### AI Transparency & Image Disclosures
+
+Every individual product image tracks a persistent disclosure record (`image_disclosures` and immutable `image_disclosure_history` audit trail in SQLite / Upstash KV) across five statuses:
+- `AI_GENERATED` (`AI-generated image`)
+- `AI_MODIFIED` (`AI-modified image`)
+- `SELLER_DECLARED_ORIGINAL` (`Seller-declared original` — not independently verified)
+- `AI_SUSPECTED` (`Possible AI-generated image`)
+- `ORIGIN_UNVERIFIED` (`Image origin unverified` — default for missing evidence or legacy images)
+
+Manage disclosures and audit history from the **AI Transparency** tab in the Admin Dashboard.
 
 ## Run Locally
 
 ```bash
 cd catalog-genius
 npm install
-npm run create-admin Admin1 admin1234 "Catalog Admin"
 npm run dev
 ```
 

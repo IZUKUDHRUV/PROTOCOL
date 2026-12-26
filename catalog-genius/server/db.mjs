@@ -64,28 +64,6 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
       draft_status TEXT NOT NULL DEFAULT 'draft',
       is_published INTEGER NOT NULL DEFAULT 0,
       is_edited INTEGER NOT NULL DEFAULT 0,
-      extra_json TEXT NOT NULL DEFAULT '{}',
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS app_settings (
-      key TEXT PRIMARY KEY,
-      value_json TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS gmail_delivery_logs (
-      id TEXT PRIMARY KEY,
-      event_key TEXT NOT NULL UNIQUE,
-      event_type TEXT NOT NULL,
-      recipient TEXT NOT NULL,
-      subject TEXT NOT NULL,
-      payload_json TEXT NOT NULL,
-      sent INTEGER NOT NULL DEFAULT 0,
-      provider TEXT NOT NULL,
-      error_text TEXT,
-      attempts INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
 
@@ -230,12 +208,6 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
     // Column already exists
   }
 
-  try {
-    db.exec("ALTER TABLE products ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'");
-  } catch {
-    // Column already exists
-  }
-
   if (seedProducts) {
     const productCount = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
     if (productCount === 0) {
@@ -300,14 +272,7 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
 }
 
 export function rowToProduct(row) {
-  let extra = {};
-  try {
-    extra = row.extra_json ? JSON.parse(row.extra_json) : {};
-  } catch {
-    extra = {};
-  }
   return {
-    ...extra,
     id: row.id,
     productNameInput: row.product_name_input,
     sellerNotes: row.seller_notes,
@@ -329,31 +294,6 @@ export function rowToProduct(row) {
     isEdited: Boolean(row.is_edited),
     updatedAt: row.updated_at,
   };
-}
-
-export function extractProductExtra(product = {}) {
-  const extra = {};
-  const keys = [
-    'compareAtPriceCents',
-    'shortDescription',
-    'highlights',
-    'productType',
-    'vendor',
-    'sku',
-    'weightGrams',
-    'seoTitle',
-    'seoDescription',
-    'variants',
-    'translations',
-    'listingConfidenceNotes',
-    'approvalStatus',
-  ];
-  for (const key of keys) {
-    if (product[key] !== undefined) {
-      extra[key] = product[key];
-    }
-  }
-  return extra;
 }
 
 export function rowToOrder(row) {

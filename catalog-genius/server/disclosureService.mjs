@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
-import { analyzeImageForensics } from './imageForensics.mjs';
+import { GoogleGenAI } from '@google/genai';
 import { inspectImageProvenance } from './provenance.mjs';
+import { getGeminiTextModel } from './studioGemini.mjs';
+import { sanitizeUntrustedText } from './studioSecurity.mjs';
 
 export const DISCLOSURE_STATUSES = {
   AI_GENERATED: 'AI_GENERATED',
@@ -87,55 +89,111 @@ export async function runDedicatedDetector({
     return customDetector({ buffer, mimeType, dataUrl, fileName });
   }
 
+  let base64Data = '';
   let resolvedMime = String(mimeType || '').toLowerCase();
-  const hasBuffer = Buffer.isBuffer(buffer) && buffer.length > 0;
-  const m =
-    !hasBuffer && typeof dataUrl === 'string'
-      ? /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(dataUrl.trim())
-      : null;
 
-  if (m) {
-    resolvedMime = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
+  if (Buffer.isBuffer(buffer) && buffer.length > 0) {
+    base64Data = buffer.toString('base64');
+  } else if (typeof dataUrl === 'string') {
+    const m = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(
+      dataUrl.trim()
+    );
+    if (m) {
+      resolvedMime = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
+      base64Data = m[2].replace(/\s+/g, '');
+    }
   }
 
-  if ((!hasBuffer && !m) || (resolvedMime && !/^image\/(png|jpeg|webp)$/i.test(resolvedMime))) {
+  const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!base64Data || !/^image\/(png|jpeg|webp)$/i.test(resolvedMime) || !apiKey) {
     return {
       detectorResult: 'unavailable',
       detectorModel: null,
       detectorScore: null,
       calibrationStatus: 'unavailable',
-      explanation:
-        'Automated pixel detector applies only to inline/stored raster photographs (JPEG, PNG, WEBP).',
-      forensicsReport: null,
+      explanation: !apiKey
+        ? 'Dedicated AI detector did not run because GEMINI_API_KEY is not configured.'
+        : 'Automated pixel detector applies only to inline/stored raster photographs (JPEG, PNG, WEBP).',
     };
   }
 
-  const forensics = await analyzeImageForensics({
-    buffer: hasBuffer ? buffer : undefined,
-    dataUrl,
-    mimeType: resolvedMime,
-    fileName,
-  });
+  const detectorModel = getGeminiTextModel();
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: detectorModel,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType: resolvedMime, data: base64Data } },
+            {
+              text: `Analyze this product image (${sanitizeUntrustedText(fileName, 80) || 'image'}) for signs of synthetic AI generation versus camera photography.
+Return strict JSON:
+{
+  "assessment": "ai_likely" | "ai_possible" | "original_likely" | "inconclusive",
+  "confidenceScore": 0.0,
+  "reason": "one factual sentence"
+}
+Rules:
+- Use "inconclusive" with ~0.50 if uncertain.
+- Never extrapolate from filename alone.`,
+            },
+          ],
+        },
+      ],
+      config: {
+        systemInstruction:
+          'You are a forensic visual assessor. Report visual observations honestly without claiming certainty. If unsure, return inconclusive.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'object',
+          properties: {
+            assessment: { type: 'string' },
+            confidenceScore: { type: 'number' },
+            reason: { type: 'string' },
+          },
+          required: ['assessment', 'confidenceScore', 'reason'],
+        },
+      },
+    });
 
-  let detectorResult = 'inconclusive';
-  if (forensics.classification === 'Likely AI-generated image') {
-    detectorResult = forensics.confidencePercent >= 80 ? 'ai_likely' : 'ai_possible';
-  } else if (
-    forensics.classification === 'Potentially manipulated or partially AI-edited image'
-  ) {
-    detectorResult = 'ai_possible';
-  } else if (forensics.classification === 'Likely authentic photograph') {
-    detectorResult = 'original_likely';
+    const raw = String(response?.text || '{}').trim();
+    const parsed = JSON.parse(raw);
+    const validAssessments = new Set([
+      'ai_likely',
+      'ai_possible',
+      'original_likely',
+      'inconclusive',
+    ]);
+    const assessment = validAssessments.has(parsed.assessment)
+      ? parsed.assessment
+      : 'inconclusive';
+    const scoreNum = Number(parsed.confidenceScore);
+    const detectorScore = Number.isFinite(scoreNum)
+      ? Math.max(0, Math.min(1, Number(scoreNum.toFixed(2))))
+      : 0.5;
+
+    return {
+      detectorResult: assessment,
+      detectorModel,
+      detectorScore,
+      calibrationStatus: 'uncalibrated_llm_indicator',
+      explanation:
+        sanitizeUntrustedText(parsed.reason, 400) ||
+        'Automated multimodal visual screening completed.',
+    };
+  } catch (err) {
+    return {
+      detectorResult: 'unavailable',
+      detectorModel,
+      detectorScore: null,
+      calibrationStatus: 'unavailable',
+      explanation: `Automated detector error: ${
+        err instanceof Error ? err.message.slice(0, 180) : 'Unavailable'
+      }`,
+    };
   }
-
-  return {
-    detectorResult,
-    detectorModel: forensics.technicalEvidence.modelsUsed.join(' + '),
-    detectorScore: Number((forensics.confidencePercent / 100).toFixed(2)),
-    calibrationStatus: 'calibrated_forensic_ensemble_v1',
-    explanation: forensics.humanExplanation,
-    forensicsReport: forensics,
-  };
 }
 
 export function determineDisclosureDecision({

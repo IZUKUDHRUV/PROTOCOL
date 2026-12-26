@@ -3,18 +3,12 @@ import {
   AdminUserRecord,
   AuthUser,
   DisclosureHistoryEntry,
-  ForensicsReport,
-  GmailSettingsState,
   ImageProcessingAnalysis,
-  MarketplaceGuidelineResult,
   Order,
   OrderStatus,
-  ProductAttribute,
   ProductListing,
   ProductReview,
-  ProductTranslation,
   PublicImageDisclosure,
-  ReviewSentimentSummary,
   SellerDeclarationOption,
   StudioApprovalStatus,
   StudioConfig,
@@ -524,7 +518,6 @@ export const api = {
   async customerChat(payload: {
     message: string;
     history: Array<{ role: 'user' | 'assistant'; text: string }>;
-    currentProductId?: string | null;
   }): Promise<{
     reply: string;
     model: string;
@@ -602,128 +595,6 @@ export const api = {
     return request('/api/admin/image-process', {
       method: 'POST',
       body: JSON.stringify(payload),
-    });
-  },
-
-  // ---- UNIFIED AI LISTING & MULTILINGUAL GENERATOR ----
-  async generateGroundedListing(payload: {
-    productNameInput: string;
-    sellerNotes?: string;
-    category?: string;
-    vendor?: string;
-    askingPrice?: string;
-    sku?: string;
-    attributes?: ProductAttribute[];
-    images?: ProductListing['images'];
-    targetLanguage?: 'en' | 'hi' | 'kn';
-    sections?: string[] | null;
-  }): Promise<{
-    listing: {
-      generatedTitle: string;
-      shortDescription: string;
-      generatedDescription: string;
-      highlights: string[];
-      generatedCategory: string;
-      productType: string;
-      vendor: string;
-      generatedTags: string[];
-      seoTitle: string;
-      seoDescription: string;
-      attributes: ProductAttribute[];
-      listingConfidenceNotes: string[];
-      translations: Partial<Record<'hi' | 'kn', ProductTranslation>>;
-      model: string;
-    };
-  }> {
-    return request('/api/admin/listing-generate', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-
-  async batchGenerateListings(payload: {
-    items: Array<{
-      name: string;
-      description?: string;
-      category?: string;
-      vendor?: string;
-      price?: string;
-      sku?: string;
-      stock?: string | number;
-      imageUrl?: string;
-    }>;
-    targetLanguage?: 'en' | 'hi' | 'kn';
-  }): Promise<{
-    processedCount: number;
-    failedCount: number;
-    products: ProductListing[];
-    failedRows: Array<{ index: number; name: string; error: string }>;
-  }> {
-    return request('/api/admin/batch-listings', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-
-  async checkMarketplaceGuidelines(
-    product: Partial<ProductListing>
-  ): Promise<{ guidelines: MarketplaceGuidelineResult }> {
-    return request('/api/admin/guidelines-check', {
-      method: 'POST',
-      body: JSON.stringify({ product }),
-    });
-  },
-
-  // ---- IMAGE FORENSICS LAB ----
-  async analyzeForensicsImages(
-    images: Array<{ dataUrl: string; mimeType?: string; fileName: string }>
-  ): Promise<{ reports: ForensicsReport[] }> {
-    return request('/api/admin/forensics/analyze', {
-      method: 'POST',
-      body: JSON.stringify({ images }),
-    });
-  },
-
-  // ---- PRODUCT REVIEW SENTIMENT SUMMARY ----
-  async getReviewSummary(productId: string): Promise<{ summary: ReviewSentimentSummary }> {
-    return request(`/api/products/${encodeURIComponent(productId)}/review-summary`);
-  },
-
-  // ---- GMAIL OAUTH & SHOPIFY WEBHOOK NOTIFICATIONS ----
-  async getGmailSettings(): Promise<GmailSettingsState> {
-    return request('/api/admin/gmail/settings');
-  },
-
-  async updateGmailPreferences(
-    payload: Partial<GmailSettingsState['preferences']>
-  ): Promise<GmailSettingsState> {
-    return request('/api/admin/gmail/preferences', {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    });
-  },
-
-  async startGmailOAuth(): Promise<{ authUrl: string }> {
-    return request('/api/admin/gmail/oauth/start', { method: 'POST' });
-  },
-
-  async disconnectGmail(): Promise<GmailSettingsState> {
-    return request('/api/admin/gmail/disconnect', { method: 'POST' });
-  },
-
-  async sendTestGmailEvent(eventType: string): Promise<{
-    result: { deduplicated: boolean; log: GmailSettingsState['deliveryLogs'][number] };
-    settings: GmailSettingsState;
-  }> {
-    return request('/api/admin/gmail/test-event', {
-      method: 'POST',
-      body: JSON.stringify({ eventType }),
-    });
-  },
-
-  async retryGmailLog(logId: string): Promise<{ settings: GmailSettingsState }> {
-    return request(`/api/admin/gmail/retry/${encodeURIComponent(logId)}`, {
-      method: 'POST',
     });
   },
 };

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ProductListing } from '../types/catalog';
 import { heuristicClassifyImageOrigin } from './imageWatermark';
 import { buildShopifyCsv } from './shopifyCsv';
-import { buildWooCommerceCsv } from './woocommerceCsv';
 
 function makeProduct(overrides: Partial<ProductListing> = {}): ProductListing {
   return {
@@ -125,49 +124,6 @@ describe('buildShopifyCsv', () => {
     expect(exportedImageCount).toBe(2);
     expect(csv).toContain('https://catalog-genius.vercel.app/api/studio/media/gen-1');
     expect(csv).toContain('https://catalog-genius.vercel.app/api/media/product/prod-studio/inline-1');
-  });
-
-  it('expands multi-variant products with SEO fields and builds WooCommerce CSV consistently', () => {
-    const multiVariantProduct = makeProduct({
-      id: 'prod-mv',
-      vendor: 'NOIRÉ Atelier',
-      seoTitle: 'Brass Architect Lamp | NOIRÉ',
-      seoDescription: 'Minimalist solid brass desk lamp with matte finish.',
-      variants: [
-        {
-          id: 'v1',
-          option1Name: 'Finish',
-          option1Value: 'Matte Brass',
-          sku: 'LAMP-BRASS',
-          priceCents: 8900,
-          stockQty: 4,
-          weightGrams: 1200,
-        },
-        {
-          id: 'v2',
-          option1Name: 'Finish',
-          option1Value: 'Obsidian Black',
-          sku: 'LAMP-BLK',
-          priceCents: 9500,
-          stockQty: 2,
-          weightGrams: 1200,
-        },
-      ],
-    });
-
-    const shopifyOut = buildShopifyCsv([multiVariantProduct]);
-    expect(shopifyOut.validation.valid).toBe(true);
-    expect(shopifyOut.validation.variantsIncluded).toBe(2);
-    expect(shopifyOut.csv).toContain('LAMP-BRASS');
-    expect(shopifyOut.csv).toContain('LAMP-BLK');
-    expect(shopifyOut.csv).toContain('Brass Architect Lamp | NOIRÉ');
-
-    const wooOut = buildWooCommerceCsv([multiVariantProduct]);
-    expect(wooOut.productCount).toBe(1);
-    expect(wooOut.csv).toContain(',variable,');
-    expect(wooOut.csv).toContain(',variation,');
-    expect(wooOut.csv).toContain('LAMP-BRASS');
-    expect(wooOut.csv).toContain('LAMP-BLK');
   });
 });
 

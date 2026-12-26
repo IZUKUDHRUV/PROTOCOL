@@ -172,12 +172,10 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
   return (
     <motion.article
       layout
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      whileHover={{ y: -4 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="group flex flex-col overflow-hidden rounded-none border border-[#222222] bg-[#0E0E0E] transition-colors duration-300 hover:border-white/60 hover:shadow-elevated"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="group flex flex-col overflow-hidden rounded-none border border-[#222222] bg-[#0E0E0E] transition-colors duration-300 hover:border-[#444444]"
     >
       {/* Image Container: Tall 3:4 Dark Studio Backdrop (#2A2A2A) */}
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#2A2A2A] border-b border-[#222222]">

@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   Loader2,
   MessageCircle,
-  Minus,
   Send,
   Sparkles,
   X,
@@ -26,15 +25,8 @@ interface ChatTurn {
 
 interface CustomerAssistantWidgetProps {
   onAction: (action: AssistantAction) => void;
-  currentProductId?: string | null;
   elevateMobile?: boolean;
 }
-
-const DEFAULT_WELCOME_TURN: ChatTurn = {
-  id: 'welcome',
-  role: 'assistant',
-  text: 'Hi! I’m your Catalog Genius assistant. Ask me about products, stock, your orders, checkout steps, or what any AI Transparency photo badge means.',
-};
 
 const STARTER_PROMPTS = [
   'What do the AI image transparency labels mean?',
@@ -45,33 +37,18 @@ const STARTER_PROMPTS = [
 
 export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = ({
   onAction,
-  currentProductId = null,
   elevateMobile = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [turns, setTurns] = useState<ChatTurn[]>(() => {
-    try {
-      const saved = localStorage.getItem('cg_assistant_turns');
-      if (saved) {
-        const parsed = JSON.parse(saved) as ChatTurn[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed.slice(-24);
-      }
-    } catch {
-      // ignore
-    }
-    return [DEFAULT_WELCOME_TURN];
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('cg_assistant_turns', JSON.stringify(turns.slice(-24)));
-    } catch {
-      // ignore
-    }
-  }, [turns]);
+  const [turns, setTurns] = useState<ChatTurn[]>([
+    {
+      id: 'welcome',
+      role: 'assistant',
+      text: 'Hi! I’m your Catalog Genius assistant. Ask me about products, stock, your orders, checkout steps, or what any AI Transparency photo badge means.',
+    },
+  ]);
 
   const sendMessage = async (textToSend: string) => {
     const clean = textToSend.trim();
@@ -92,7 +69,6 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
       const res = await api.customerChat({
         message: clean,
         history,
-        currentProductId,
       });
       setTurns((prev) => [
         ...prev,
@@ -128,18 +104,15 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
           : 'bottom-[max(0.85rem,env(safe-area-inset-bottom))]'
       }`}
     >
-      {!isOpen || isMinimized ? (
+      {!isOpen ? (
         <button
           type="button"
-          onClick={() => {
-            setIsOpen(true);
-            setIsMinimized(false);
-          }}
+          onClick={() => setIsOpen(true)}
           aria-label="Open Catalog Genius shopping assistant"
-          title="Catalog Genius AI Assistant"
-          className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#444444] bg-[#121212] text-white shadow-elevated transition hover:scale-105 hover:border-white hover:bg-white hover:text-[#0A0A0A]"
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-none border border-[#444444] bg-[#121212] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white shadow-elevated transition hover:border-white hover:bg-white hover:text-[#0A0A0A]"
         >
-          <MessageCircle className="h-5 w-5" aria-hidden="true" />
+          <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          Assistant
         </button>
       ) : (
         <div
@@ -160,27 +133,14 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setIsMinimized(true)}
-                aria-label="Minimize assistant"
-                className="rounded-none p-1 text-[#8E8E93] hover:bg-[#1F1F1F] hover:text-white"
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  setIsMinimized(false);
-                }}
-                aria-label="Close assistant"
-                className="rounded-none p-1 text-[#8E8E93] hover:bg-[#1F1F1F] hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              aria-label="Close assistant"
+              className="rounded-none p-1 text-[#8E8E93] hover:bg-[#1F1F1F] hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
           {/* Messages */}

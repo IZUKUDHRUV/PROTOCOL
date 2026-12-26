@@ -138,7 +138,6 @@ export async function runCustomerSupportChat({
   publishedReviews = [],
   customerOrders = [],
   customerDisplayName = 'Shopper',
-  currentProductId = null,
 }) {
   const cleanMessage = sanitizeUntrustedText(message, 1200);
   if (!cleanMessage) {
@@ -172,18 +171,7 @@ export async function runCustomerSupportChat({
     )
     .join('\n');
 
-  const activeProd = currentProductId
-    ? publishedProducts.find((p) => p.id === currentProductId)
-    : null;
   const promptPayload = [
-    activeProd
-      ? `<CURRENTLY_VIEWED_PRODUCT id="${activeProd.id}" title="${sanitizeUntrustedText(
-          activeProd.generatedTitle || activeProd.productNameInput,
-          120
-        )}" price="${sanitizeUntrustedText(activeProd.askingPrice, 40)}" stock="${
-          activeProd.stockQty ?? 0
-        }" />`
-      : '',
     `<PUBLISHED_CATALOG>\n${JSON.stringify(buildCatalogContext(publishedProducts, publishedReviews))}\n</PUBLISHED_CATALOG>`,
     `<CUSTOMER_OWN_ORDERS customer="${sanitizeUntrustedText(customerDisplayName, 60)}">\n${JSON.stringify(
       buildOrderContext(customerOrders)
