@@ -18,7 +18,6 @@ import {
   servePublishedProductImage,
 } from '../server/orderAutomation.mjs';
 import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from '../server/sampleCatalog.mjs';
-import { runRedisUrlCommand } from '../server/redisResp.mjs';
 import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
@@ -52,16 +51,10 @@ function emptyState() {
 function getKvConfig() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  const readOnlyToken = process.env.KV_REST_API_READ_ONLY_TOKEN;
   if (url && token) {
-    return { url: url.replace(/\/$/, ''), token, readOnlyToken: readOnlyToken || null };
+    return { url: url.replace(/\/$/, ''), token };
   }
   return null;
-}
-
-function getRedisTcpUrl() {
-  const u = String(process.env.REDIS_URL || process.env.KV_URL || '').trim();
-  return /^rediss?:\/\//i.test(u) ? u : null;
 }
 
 async function migrateLoadedState(state) {
@@ -101,59 +94,34 @@ function loadFromLocalFallback() {
 async function loadState() {
   const kv = getKvConfig();
   if (kv) {
-    for (const authTok of [kv.token, kv.readOnlyToken].filter(Boolean)) {
-      try {
-        const res = await fetch(`${kv.url}/get/${encodeURIComponent(STORE_KEY)}`, {
-          headers: { Authorization: `Bearer ${authTok}` },
-        });
-        if (res.ok) {
-          lastKvStatus = { ok: true, mode: 'vercel-kv', error: null };
-          const payload = await res.json();
-          if (payload && typeof payload.result === 'string' && payload.result) {
-            const parsed = JSON.parse(payload.result);
-            const stateObj = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
-            memoryState = stateObj;
-            return await migrateLoadedState(stateObj);
-          }
-          return await migrateLoadedState(loadFromLocalFallback());
-        }
-        const errBody = await res.text().catch(() => '');
-        lastKvStatus = {
-          ok: false,
-          mode: 'kv-fallback-tmp',
-          error: `KV read HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`,
-        };
-        console.warn(`[kv] GET fallback (${res.status}) -> ${errBody.slice(0, 140)}`);
-      } catch (err) {
-        lastKvStatus = {
-          ok: false,
-          mode: 'kv-fallback-tmp',
-          error: err instanceof Error ? err.message : 'KV read network error',
-        };
-        console.warn('[kv] GET error:', lastKvStatus.error);
-      }
-    }
-  }
-
-  const redisUrl = getRedisTcpUrl();
-  if (redisUrl) {
     try {
-      const raw = await runRedisUrlCommand(redisUrl, ['GET', STORE_KEY]);
-      if (typeof raw === 'string' && raw) {
-        lastKvStatus = { ok: true, mode: 'redis-tcp', error: null };
-        const parsed = JSON.parse(raw);
-        const stateObj = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
-        memoryState = stateObj;
-        return await migrateLoadedState(stateObj);
+      const res = await fetch(`${kv.url}/get/${encodeURIComponent(STORE_KEY)}`, {
+        headers: { Authorization: `Bearer ${kv.token}` },
+      });
+      if (res.ok) {
+        lastKvStatus = { ok: true, mode: 'vercel-kv', error: null };
+        const payload = await res.json();
+        if (payload && typeof payload.result === 'string' && payload.result) {
+          const parsed = JSON.parse(payload.result);
+          const stateObj = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
+          memoryState = stateObj;
+          return await migrateLoadedState(stateObj);
+        }
+        return await migrateLoadedState(loadFromLocalFallback());
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Redis TCP GET failed';
       lastKvStatus = {
         ok: false,
         mode: 'kv-fallback-tmp',
-        error: `${lastKvStatus.error ? `${lastKvStatus.error} | ` : ''}Redis TCP: ${msg}`,
+        error: `KV read returned HTTP ${res.status}`,
       };
-      console.warn('[redis-tcp] GET failed:', msg);
+      console.warn(`[kv] GET fallback (${res.status}) -> using /tmp + memory state`);
+    } catch (err) {
+      lastKvStatus = {
+        ok: false,
+        mode: 'kv-fallback-tmp',
+        error: err instanceof Error ? err.message : 'KV read network error',
+      };
+      console.warn('[kv] GET error -> using /tmp + memory state:', lastKvStatus.error);
     }
   }
 
@@ -179,35 +147,23 @@ async function saveState(state) {
         },
         body: JSON.stringify(['SET', STORE_KEY, JSON.stringify(state)]),
       });
-      if (res.ok) {
-        lastKvStatus = { ok: true, mode: 'vercel-kv', error: null };
+      if (!res.ok) {
+        lastKvStatus = {
+          ok: false,
+          mode: 'kv-fallback-tmp',
+          error: `KV write returned HTTP ${res.status}`,
+        };
+        console.warn(`[kv] SET fallback (${res.status}) -> persisted locally in /tmp + memory`);
         return;
       }
-      const errBody = await res.text().catch(() => '');
-      lastKvStatus = {
-        ok: false,
-        mode: 'kv-fallback-tmp',
-        error: `KV write HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`,
-      };
-      console.warn(`[kv] SET fallback (${res.status}) -> ${errBody.slice(0, 140)}`);
+      lastKvStatus = { ok: true, mode: 'vercel-kv', error: null };
     } catch (err) {
       lastKvStatus = {
         ok: false,
         mode: 'kv-fallback-tmp',
         error: err instanceof Error ? err.message : 'KV write network error',
       };
-      console.warn('[kv] SET error:', lastKvStatus.error);
-    }
-  }
-
-  const redisUrl = getRedisTcpUrl();
-  if (redisUrl) {
-    try {
-      await runRedisUrlCommand(redisUrl, ['SET', STORE_KEY, JSON.stringify(state)]);
-      lastKvStatus = { ok: true, mode: 'redis-tcp', error: null };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Redis TCP SET failed';
-      console.warn('[redis-tcp] SET failed:', msg);
+      console.warn('[kv] SET error -> persisted locally in /tmp + memory:', lastKvStatus.error);
     }
   }
 }
@@ -364,35 +320,28 @@ function sanitizeUser(u) {
 export default async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   const pathName = resolveApiPath(req);
-  const configuredStorageMode =
-    getKvConfig() || getRedisTcpUrl()
-      ? lastKvStatus.ok
-        ? lastKvStatus.mode || 'vercel-kv'
-        : 'kv-fallback-tmp'
-      : 'ephemeral-tmp';
+  const configuredStorageMode = getKvConfig()
+    ? lastKvStatus.ok
+      ? 'vercel-kv'
+      : 'kv-fallback-tmp'
+    : 'ephemeral-tmp';
 
   if (method === 'GET' && pathName === '/api/health') {
     await loadState().catch(() => null);
     return sendJson(res, 200, {
       ok: true,
-      storageMode:
-        getKvConfig() || getRedisTcpUrl()
-          ? lastKvStatus.ok
-            ? lastKvStatus.mode || 'vercel-kv'
-            : 'kv-fallback-tmp'
-          : 'ephemeral-tmp',
+      storageMode: getKvConfig() ? (lastKvStatus.ok ? 'vercel-kv' : 'kv-fallback-tmp') : 'ephemeral-tmp',
       kvWarning: lastKvStatus.ok ? null : lastKvStatus.error,
     });
   }
 
   try {
     const state = await loadState();
-    const storageMode =
-      getKvConfig() || getRedisTcpUrl()
-        ? lastKvStatus.ok
-          ? lastKvStatus.mode || 'vercel-kv'
-          : 'kv-fallback-tmp'
-        : configuredStorageMode;
+    const storageMode = getKvConfig()
+      ? lastKvStatus.ok
+        ? 'vercel-kv'
+        : 'kv-fallback-tmp'
+      : configuredStorageMode;
 
     // Optional private env-configured admin (set only in private Vercel/server env)
     const envAdminUser = String(process.env.ADMIN_USERNAME || '').trim();
