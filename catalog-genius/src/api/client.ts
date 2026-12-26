@@ -173,6 +173,8 @@ export const api = {
     items: Array<{ productId: string; quantity: number }>;
     shippingName: string;
     shippingAddress: string;
+    customerEmail?: string;
+    autoFulfill?: boolean;
   }): Promise<Order> {
     const res = await request<{ order: Order }>('/api/orders', {
       method: 'POST',
@@ -181,12 +183,33 @@ export const api = {
     return res.order;
   },
 
-  async updateOrderStatus(orderId: string, status: OrderStatus): Promise<Order> {
-    const res = await request<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}`, {
+  async updateOrderStatus(
+    orderId: string,
+    status: OrderStatus,
+    options?: { autoFulfill?: boolean; note?: string; customerEmail?: string }
+  ): Promise<{ order: Order; emailResult?: unknown }> {
+    return request(`/api/orders/${encodeURIComponent(orderId)}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, ...options }),
     });
-    return res.order;
+  },
+
+  async runOrderAutomation(): Promise<{
+    progressedCount: number;
+    progressed: Array<{ orderId: string; status: OrderStatus; emailSent: boolean }>;
+    orders: Order[];
+    gmailConfigured: boolean;
+  }> {
+    return request('/api/orders/automate', { method: 'POST' });
+  },
+
+  async getGmailNotificationStatus(): Promise<{
+    configured: boolean;
+    user: string | null;
+    host: string;
+    port: number;
+  }> {
+    return request('/api/orders/gmail-status');
   },
 
   async listUsers(): Promise<AdminUserRecord[]> {

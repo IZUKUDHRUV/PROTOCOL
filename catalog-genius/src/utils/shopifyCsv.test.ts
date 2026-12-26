@@ -91,6 +91,40 @@ describe('buildShopifyCsv', () => {
     expect(lines[3]).toContain(',FALSE,');
     expect(lines[3]).toContain(',draft');
   });
+
+  it('resolves studio relative URLs and published inline images when origin is provided', () => {
+    const studioProduct = makeProduct({
+      id: 'prod-studio',
+      isPublished: true,
+      images: [
+        {
+          id: 'studio-gallery-gen-1',
+          name: 'studio.png',
+          url: '/api/studio/media/gen-1',
+          angleLabel: 'White BG',
+          isPrimary: true,
+          originType: 'ai-generated',
+        },
+        {
+          id: 'inline-1',
+          name: 'inline.png',
+          url: 'data:image/png;base64,AAA',
+          angleLabel: 'Processed',
+          isPrimary: false,
+          originType: 'ai-generated',
+        },
+      ],
+    });
+
+    const { csv, skippedInlineImageCount, exportedImageCount } = buildShopifyCsv(
+      [studioProduct],
+      { origin: 'https://catalog-genius.vercel.app' }
+    );
+    expect(skippedInlineImageCount).toBe(0);
+    expect(exportedImageCount).toBe(2);
+    expect(csv).toContain('https://catalog-genius.vercel.app/api/studio/media/gen-1');
+    expect(csv).toContain('https://catalog-genius.vercel.app/api/media/product/prod-studio/inline-1');
+  });
 });
 
 describe('heuristicClassifyImageOrigin', () => {

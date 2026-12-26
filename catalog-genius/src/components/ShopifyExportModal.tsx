@@ -63,9 +63,14 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
     [products, selectedIds]
   );
 
+  const origin =
+    typeof window !== 'undefined' && /^https?:/i.test(window.location.origin)
+      ? window.location.origin
+      : 'https://catalog-genius.vercel.app';
+
   const csvPreview = useMemo(
-    () => buildShopifyCsv(selectedProducts),
-    [selectedProducts]
+    () => buildShopifyCsv(selectedProducts, { origin }),
+    [selectedProducts, origin]
   );
 
   if (!isOpen) return null;
@@ -89,13 +94,17 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
       onToast('Select at least one product to export.');
       return;
     }
-    const { skippedInlineImageCount } = downloadShopifyCsv(selectedProducts);
+    const { skippedInlineImageCount, exportedImageCount } = downloadShopifyCsv(
+      selectedProducts,
+      'shopify-products.csv',
+      { origin }
+    );
     if (skippedInlineImageCount > 0) {
       onToast(
-        `Downloaded Shopify CSV (${selectedProducts.length} products, ${skippedInlineImageCount} inline data image(s) skipped — use Shopify API to upload generated/local images).`
+        `Downloaded Shopify CSV (${selectedProducts.length} products, ${exportedImageCount} image URLs included, ${skippedInlineImageCount} draft inline image(s) skipped).`
       );
     } else {
-      onToast(`Downloaded Shopify CSV for ${selectedProducts.length} product(s).`);
+      onToast(`Downloaded Shopify CSV (${selectedProducts.length} product(s), ${exportedImageCount} image URLs).`);
     }
   };
 
@@ -276,12 +285,26 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
                 </button>
               </div>
 
-              {csvPreview.skippedInlineImageCount > 0 && (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-                  Note: {csvPreview.skippedInlineImageCount} local/AI-generated inline image(s) use{' '}
-                  <code>data:</code> URIs, which Shopify CSV files do not accept in{' '}
-                  <code>Image Src</code>. CSV export skips inline image URIs; switch to the{' '}
-                  <strong>Shopify Admin API</strong> tab to upload generated &amp; watermarked images directly as attachments.
+              <div className="grid grid-cols-3 gap-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-2.5 text-center text-[11px]">
+                <div>
+                  <span className="block text-[#78716C]">Products</span>
+                  <span className="font-mono font-bold text-[#1C1917]">{selectedProducts.length}</span>
+                </div>
+                <div>
+                  <span className="block text-[#78716C]">Exported Image URLs</span>
+                  <span className="font-mono font-bold text-[#1B4332]">{csvPreview.exportedImageCount}</span>
+                </div>
+                <div>
+                  <span className="block text-[#78716C]">Draft Images Skipped</span>
+                  <span className="font-mono font-bold text-[#57534E]">{csvPreview.skippedInlineImageCount}</span>
+                </div>
+              </div>
+
+              {csvPreview.warnings.length > 0 && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 space-y-1">
+                  {csvPreview.warnings.map((w, idx) => (
+                    <p key={idx}>{w}</p>
+                  ))}
                 </div>
               )}
 

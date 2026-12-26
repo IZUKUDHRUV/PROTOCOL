@@ -16,31 +16,31 @@ const BADGE_STYLES: Record<
 > = {
   AI_GENERATED: {
     label: 'AI-generated image',
-    style: 'border-[#444444] bg-[#111111]/95 text-[#FDE68A] hover:border-white',
+    style: 'keep-dark-pill border-[#444444] bg-[#111111]/95 text-[#FDE68A] hover:border-white',
     dot: 'bg-[#F59E0B]',
     Icon: Sparkles,
   },
   AI_MODIFIED: {
     label: 'AI-modified image',
-    style: 'border-[#444444] bg-[#111111]/95 text-[#FDBA74] hover:border-white',
+    style: 'keep-dark-pill border-[#444444] bg-[#111111]/95 text-[#FDBA74] hover:border-white',
     dot: 'bg-[#EA580C]',
     Icon: Wand2,
   },
   SELLER_DECLARED_ORIGINAL: {
     label: 'Seller-declared original',
-    style: 'border-[#333333] bg-[#111111]/95 text-[#FFFFFF] hover:border-white',
+    style: 'keep-dark-pill border-[#333333] bg-[#111111]/95 text-[#F4F4F5] hover:border-white',
     dot: 'bg-[#10B981]',
     Icon: UserCheck,
   },
   AI_SUSPECTED: {
     label: 'Possible AI-generated image',
-    style: 'border-[#52302B] bg-[#1A100E]/95 text-[#FCA5A5] hover:border-white',
+    style: 'keep-dark-pill border-[#52302B] bg-[#1A100E]/95 text-[#FCA5A5] hover:border-white',
     dot: 'bg-[#EF4444]',
     Icon: ShieldAlert,
   },
   ORIGIN_UNVERIFIED: {
     label: 'Image origin unverified',
-    style: 'border-[#333333] bg-[#111111]/95 text-[#A1A1AA] hover:border-white',
+    style: 'keep-dark-pill border-[#333333] bg-[#111111]/95 text-[#D4D4D8] hover:border-white',
     dot: 'bg-[#8E8E93]',
     Icon: HelpCircle,
   },

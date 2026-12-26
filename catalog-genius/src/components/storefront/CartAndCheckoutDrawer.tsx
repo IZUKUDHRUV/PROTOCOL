@@ -36,7 +36,11 @@ interface CartAndCheckoutDrawerProps {
   isCheckingOut: boolean;
   checkoutError: string | null;
   onUpdateQty: (productId: string, delta: number) => void;
-  onPlaceOrder: (payload: { shippingName: string; shippingAddress: string }) => Promise<void>;
+  onPlaceOrder: (payload: {
+    shippingName: string;
+    shippingAddress: string;
+    customerEmail?: string;
+  }) => Promise<void>;
   onOpenDisclosure: (product: ProductListing, image: ProductImage) => void;
 }
 
@@ -59,6 +63,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
   const [step, setStep] = useState<'cart' | 'shipping' | 'delivery' | 'review'>('cart');
   const [shippingName, setShippingName] = useState(defaultName);
   const [shippingAddress, setShippingAddress] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
@@ -120,6 +125,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
     await onPlaceOrder({
       shippingName: shippingName.trim(),
       shippingAddress: `${shippingAddress.trim()} (${shippingMethod === 'express' ? 'Express Shipping' : 'Standard Shipping'} · ${paymentChoice === 'cod' ? 'Pay on Delivery' : 'Order Invoice'})`,
+      customerEmail: customerEmail.trim() || undefined,
     });
     setStep('cart');
   };
@@ -416,6 +422,19 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                         required
                         value={shippingName}
                         onChange={(e) => setShippingName(e.target.value)}
+                        className="w-full rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-white focus:border-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="checkout-email" className="mb-1 block text-[10px] uppercase tracking-wider text-[#A1A1AA]">
+                        Gmail / Email for Delivery Alerts
+                      </label>
+                      <input
+                        id="checkout-email"
+                        type="email"
+                        value={customerEmail}
+                        onChange={(e) => setCustomerEmail(e.target.value)}
+                        placeholder="you@gmail.com (for live order & delivery updates)"
                         className="w-full rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-white focus:border-white focus:outline-none"
                       />
                     </div>

@@ -197,6 +197,23 @@ export const AccountAndWishlistView: React.FC<AccountAndWishlistViewProps> = ({
                       <p className="text-xs text-[#8E8E93]">
                         {new Date(order.createdAt).toLocaleString()} · Ship to {order.shippingName} ({order.shippingAddress})
                       </p>
+                      {(order.trackingNumber || order.estimatedDelivery) && (
+                        <p className="mt-1 font-mono text-[11px] text-[#A1A1AA]">
+                          {order.carrier ? `${order.carrier} · ` : ''}
+                          {order.trackingNumber ? `Tracking: ${order.trackingNumber}` : ''}
+                          {order.estimatedDelivery ? ` · Est. ${order.estimatedDelivery}` : ''}
+                        </p>
+                      )}
+                      {order.customerEmail && (
+                        <p className="mt-0.5 text-[11px] text-[#34D399]">
+                          Gmail updates → {order.customerEmail}
+                          {order.emailNotifications && order.emailNotifications.length > 0
+                            ? order.emailNotifications[order.emailNotifications.length - 1].sent
+                              ? ' (Delivered)'
+                              : ' (Logged — awaiting Gmail SMTP credentials)'
+                            : ''}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="inline-flex items-center gap-1 border border-[#333333] bg-[#0A0A0A] px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#34D399]">

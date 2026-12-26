@@ -118,20 +118,24 @@ async function handleStudioRouteInner({
 }) {
   // Public-ish binary media reader with strict authorization check
   if (method === 'GET' && pathName.startsWith('/api/studio/media/')) {
-    if (!user) {
-      sendJson(res, 401, { error: 'Authentication required to view studio media.' });
-      return true;
-    }
     const mediaId = decodeURIComponent(pathName.slice('/api/studio/media/'.length));
     const record = await store.findMediaRecordById(mediaId);
     if (!record) {
+      if (!user) {
+        sendJson(res, 401, { error: 'Authentication required to view studio media.' });
+        return true;
+      }
       sendJson(res, 404, { error: 'Studio media asset not found.' });
       return true;
     }
 
-    if (user.role !== 'admin') {
-      const publishedOk = await store.isMediaUrlPublished(record.publicUrl);
-      if (!publishedOk) {
+    const publishedOk = await store.isMediaUrlPublished(record.publicUrl);
+    if (!publishedOk) {
+      if (!user) {
+        sendJson(res, 401, { error: 'Authentication required to view studio media.' });
+        return true;
+      }
+      if (user.role !== 'admin') {
         sendJson(res, 403, { error: 'Unauthorized access to private studio asset.' });
         return true;
       }

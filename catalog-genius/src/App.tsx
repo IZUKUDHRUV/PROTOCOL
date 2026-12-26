@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck } fr
 import { api } from './api/client';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
+import { ThemeToggle, useThemeMode } from './components/ThemeToggle';
 import { UserStorefrontView } from './components/UserStorefrontView';
 import { generateListingFromInput } from './engine/aiCatalogEngine';
 import {
@@ -19,6 +20,7 @@ import {
 } from './types/catalog';
 
 export function App() {
+  useThemeMode();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [storageMode, setStorageMode] = useState<string | undefined>(undefined);
   const [authLoading, setAuthLoading] = useState(true);
@@ -476,11 +478,19 @@ export function App() {
     }
   };
 
-  const handleUpdateOrderStatus = async (orderId: string, status: OrderStatus) => {
+  const handleUpdateOrderStatus = async (
+    orderId: string,
+    status: OrderStatus,
+    options?: { autoFulfill?: boolean }
+  ) => {
     try {
-      const updated = await api.updateOrderStatus(orderId, status);
+      const { order: updated, emailResult } = await api.updateOrderStatus(orderId, status, options);
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
-      showToast(`Order ${orderId} marked ${status}.`);
+      const sentInfo =
+        emailResult && typeof emailResult === 'object' && 'sent' in emailResult && (emailResult as { sent: boolean }).sent
+          ? ' · Gmail update sent'
+          : '';
+      showToast(`Order ${orderId} marked ${updated.status}${sentInfo}.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Order update failed.');
     }
@@ -560,6 +570,7 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
+              <ThemeToggle />
               <span className="hidden sm:inline text-[11px] uppercase tracking-wider text-[#8E8E93]">
                 {user.displayName}
               </span>
@@ -632,6 +643,7 @@ export function App() {
             onQuickUpdateProduct={handleQuickUpdateProduct}
             onDeleteProduct={handleDeleteProduct}
             onUpdateOrderStatus={handleUpdateOrderStatus}
+            onOrdersReplaced={(nextOrders) => setOrders(nextOrders)}
             onUpdateUserRole={handleUpdateUserRole}
             onDeleteUser={handleDeleteUser}
             onCreateProductWithImage={handleCreateProductWithImage}

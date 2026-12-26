@@ -139,6 +139,24 @@ export interface OrderItem {
 
 export type OrderStatus = 'Confirmed' | 'Packed' | 'Shipped' | 'Delivered';
 
+export interface OrderTimelineEvent {
+  status: OrderStatus;
+  note: string;
+  timestamp: string;
+  automated?: boolean;
+}
+
+export interface OrderEmailNotification {
+  sent: boolean;
+  configured: boolean;
+  recipient: string | null;
+  status?: OrderStatus;
+  subject?: string;
+  provider?: string;
+  reason?: string;
+  timestamp: string;
+}
+
 export interface Order {
   id: string;
   userId: number;
@@ -149,6 +167,13 @@ export interface Order {
   shippingAddress: string;
   status: OrderStatus;
   createdAt: string;
+  customerEmail?: string | null;
+  trackingNumber?: string;
+  carrier?: string;
+  estimatedDelivery?: string;
+  autoFulfill?: boolean;
+  timeline?: OrderTimelineEvent[];
+  emailNotifications?: OrderEmailNotification[];
 }
 
 export interface ProductReview {

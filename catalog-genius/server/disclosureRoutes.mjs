@@ -69,8 +69,13 @@ export async function syncProductDisclosures({
       if (!record) {
         // Check if this image came from internal AI Product Studio (studio-gallery-<studioImageId>)
         const studioMatch = /^studio-gallery-(.+)$/.exec(String(img.id || ''));
-        const studioRecord = studioMatch
-          ? await store.getStudioImageRecord(studioMatch[1])
+        const urlMediaMatch =
+          typeof img.url === 'string' && img.url.startsWith('/api/studio/media/')
+            ? decodeURIComponent(img.url.slice('/api/studio/media/'.length))
+            : null;
+        const resolvedStudioId = studioMatch?.[1] || urlMediaMatch;
+        const studioRecord = resolvedStudioId
+          ? await store.getStudioImageRecord(resolvedStudioId)
           : null;
 
         let buffer;
@@ -179,7 +184,12 @@ export async function handleDisclosureRoute({
         if (!product || (!product.isPublished && user.role !== 'admin')) {
           return sendJson(res, 404, { error: 'Product not found.' });
         }
-        await syncProductDisclosures({ store, products: [product], customDetector });
+        await syncProductDisclosures({
+          store,
+          products: [product],
+          customDetector,
+          mediaStorage,
+        });
         const list = await store.listDisclosures({ productId });
         return sendJson(res, 200, {
           disclosures: list.map(formatPublicDisclosure),
@@ -187,7 +197,12 @@ export async function handleDisclosureRoute({
       }
 
       const products = await store.listProducts({ publishedOnly: user.role !== 'admin' });
-      await syncProductDisclosures({ store, products, customDetector });
+      await syncProductDisclosures({
+        store,
+        products,
+        customDetector,
+        mediaStorage,
+      });
       const allowedProductIds = new Set(products.map((p) => p.id));
       const all = (await store.listDisclosures()).filter((d) =>
         allowedProductIds.has(d.productId)
@@ -208,7 +223,12 @@ export async function handleDisclosureRoute({
       if (!product || (!product.isPublished && user.role !== 'admin')) {
         return sendJson(res, 404, { error: 'Product not found.' });
       }
-      await syncProductDisclosures({ store, products: [product], customDetector });
+      await syncProductDisclosures({
+        store,
+        products: [product],
+        customDetector,
+        mediaStorage,
+      });
       const record = await store.getDisclosure(productId, imageId);
       if (!record) {
         return sendJson(res, 404, { error: 'Image disclosure record not found.' });
@@ -336,7 +356,13 @@ export async function handleDisclosureRoute({
       }
 
       const products = await store.listProducts();
-      await syncProductDisclosures({ store, products, actorUser: user, customDetector });
+      await syncProductDisclosures({
+        store,
+        products,
+        actorUser: user,
+        customDetector,
+        mediaStorage,
+      });
       const disclosures = await store.listDisclosures();
 
       const productMap = new Map(products.map((p) => [p.id, p]));
@@ -427,9 +453,8 @@ export async function handleDisclosureRoute({
         let detMime;
         if (mediaStorage && img?.url?.startsWith('/api/studio/media/')) {
           const studioMatch = /^studio-gallery-(.+)$/.exec(String(img.id || ''));
-          const studioRecord = studioMatch
-            ? await store.getStudioImageRecord(studioMatch[1])
-            : null;
+          const urlMediaId = decodeURIComponent(img.url.slice('/api/studio/media/'.length));
+          const studioRecord = await store.getStudioImageRecord(studioMatch?.[1] || urlMediaId);
           if (studioRecord) {
             const loaded = await mediaStorage
               .readImage({

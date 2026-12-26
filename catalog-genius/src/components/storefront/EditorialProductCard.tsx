@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { Eye, Heart, Plus, Star } from 'lucide-react';
 import { formatCents } from '../../api/client';
 import { ProductImage, ProductListing, ProductReview } from '../../types/catalog';
 import { ImageDisclosureBadge } from '../ImageDisclosureBadge';
 import {
-  extractAttributeList,
   extractAttributeValue,
   getCompareAtCents,
   getDiscountPercent,
@@ -26,24 +25,6 @@ interface EditorialProductCardProps {
   onOpenDisclosure: (product: ProductListing, image: ProductImage) => void;
 }
 
-const DEFAULT_NOIRE_SWATCHES = [
-  { name: 'Obsidian', hex: '#141414' },
-  { name: 'Ash Slate', hex: '#52525B' },
-  { name: 'Chalk White', hex: '#F5F5F5' },
-];
-
-function colorNameToHex(name: string, index: number): string {
-  const n = name.toLowerCase();
-  if (n.includes('black') || n.includes('noir') || n.includes('ebony') || n.includes('obsidian')) return '#141414';
-  if (n.includes('white') || n.includes('ivory') || n.includes('cream') || n.includes('chalk')) return '#F5F5F5';
-  if (n.includes('charcoal') || n.includes('grey') || n.includes('gray') || n.includes('graphite')) return '#52525B';
-  if (n.includes('brown') || n.includes('tan') || n.includes('cognac') || n.includes('brass')) return '#785A3C';
-  if (n.includes('olive') || n.includes('green') || n.includes('sage')) return '#3F5E4D';
-  if (n.includes('navy') || n.includes('blue') || n.includes('indigo')) return '#1E3A5F';
-  if (n.includes('red') || n.includes('crimson') || n.includes('maroon')) return '#7F1D1D';
-  return DEFAULT_NOIRE_SWATCHES[index % DEFAULT_NOIRE_SWATCHES.length].hex;
-}
-
 export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
   product,
   reviews,
@@ -56,7 +37,6 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
   onAddToBag,
   onOpenDisclosure,
 }) => {
-  const [selectedSwatchIdx, setSelectedSwatchIdx] = useState(0);
   const primary = product.images.find((i) => i.isPrimary) || product.images[0];
   const secondary = product.images.find((i) => i.id !== primary?.id);
   const stock = product.stockQty ?? 1;
@@ -64,11 +44,6 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
   const compareAtCents = getCompareAtCents(product);
   const discountPct = getDiscountPercent(product);
   const brand = extractAttributeValue(product, /brand|maker|artisan|vendor/i);
-  const colorList = extractAttributeList(product, /colou?r|finish|tone/i);
-  const swatches =
-    colorList.length > 0
-      ? colorList.slice(0, 4).map((c, idx) => ({ name: c, hex: colorNameToHex(c, idx) }))
-      : DEFAULT_NOIRE_SWATCHES;
   const reviewStats = getReviewStats(reviews);
   const shortCat = product.generatedCategory.split('>').pop()?.trim() || 'Collection';
 
@@ -337,29 +312,11 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
           </div>
         </div>
 
-        {/* Circular Color-Variant Swatch Dots + Active White Ring Indicator */}
-        <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-2" role="group" aria-label="Color variants">
-            {swatches.map((sw, idx) => {
-              const active = idx === selectedSwatchIdx;
-              return (
-                <button
-                  key={`${sw.name}-${idx}`}
-                  type="button"
-                  title={sw.name}
-                  aria-label={`Select color ${sw.name}`}
-                  aria-pressed={active}
-                  onClick={() => setSelectedSwatchIdx(idx)}
-                  style={{ backgroundColor: sw.hex }}
-                  className={`h-3 w-3 rounded-full border border-[#444444] transition ${
-                    active
-                      ? 'ring-1 ring-white ring-offset-2 ring-offset-[#0E0E0E]'
-                      : 'opacity-70 hover:opacity-100'
-                  }`}
-                />
-              );
-            })}
-          </div>
+        {/* Stock Availability Row */}
+        <div className="flex items-center justify-between pt-1 border-t border-[#1F1F1F]">
+          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#8E8E93]">
+            {shortCat}
+          </span>
           <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8E8E93]">
             {stock > 0 ? (stock <= 3 ? `LOW (${stock})` : 'IN STOCK') : 'OUT'}
           </span>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -8,6 +8,9 @@ import {
   Heart,
   Info,
   Minus,
+  Palette,
+  Pause,
+  Play,
   Plus,
   Rotate3d,
   ShieldCheck,
@@ -44,6 +47,34 @@ interface ProductDetailPageProps {
   onToast: (msg: string) => void;
 }
 
+const IMAGE_COLOR_PRESETS = [
+  { id: 'original', label: 'Original', filter: 'none', swatch: '#D4D4D8' },
+  { id: 'noir', label: 'Obsidian', filter: 'grayscale(0.65) contrast(1.18) brightness(0.92)', swatch: '#18181B' },
+  { id: 'warm', label: 'Warm Copper', filter: 'sepia(0.32) saturate(1.25) contrast(1.06)', swatch: '#A85D35' },
+  { id: 'cool', label: 'Cool Slate', filter: 'hue-rotate(195deg) saturate(1.15) contrast(1.04)', swatch: '#3B82F6' },
+  { id: 'mono', label: 'High Mono', filter: 'grayscale(1) contrast(1.3)', swatch: '#71717A' },
+];
+
+function colorLabelToFilter(colorLabel: string): string {
+  const c = colorLabel.toLowerCase();
+  if (c.includes('black') || c.includes('noir') || c.includes('obsidian') || c.includes('midnight')) {
+    return 'grayscale(0.55) contrast(1.16) brightness(0.9)';
+  }
+  if (c.includes('gold') || c.includes('brass') || c.includes('warm') || c.includes('brown') || c.includes('tan') || c.includes('cream')) {
+    return 'sepia(0.28) saturate(1.2) contrast(1.05)';
+  }
+  if (c.includes('blue') || c.includes('navy') || c.includes('indigo') || c.includes('slate') || c.includes('stone')) {
+    return 'hue-rotate(190deg) saturate(1.15)';
+  }
+  if (c.includes('red') || c.includes('crimson') || c.includes('burgundy')) {
+    return 'hue-rotate(330deg) saturate(1.35) contrast(1.06)';
+  }
+  if (c.includes('green') || c.includes('olive') || c.includes('sage')) {
+    return 'hue-rotate(90deg) saturate(1.15)';
+  }
+  return 'none';
+}
+
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   user,
   product,
@@ -61,6 +92,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const [zoomed, setZoomed] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const [spinMode, setSpinMode] = useState(false);
+  const [spinDegrees, setSpinDegrees] = useState(0);
+  const [autoSpin, setAutoSpin] = useState(false);
+  const dragStartXRef = useRef<number | null>(null);
+  const dragBaseDegRef = useRef<number>(0);
+  const [colorToneIdx, setColorToneIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
 
   const sizes = extractAttributeList(product, /size|dimension/i);
@@ -81,11 +117,29 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     setQuantity(1);
     setZoomed(false);
     setSpinMode(false);
+    setSpinDegrees(0);
+    setAutoSpin(false);
+    setColorToneIdx(0);
     const nextSizes = extractAttributeList(product, /size|dimension/i);
     const nextColors = extractAttributeList(product, /colou?r|finish|tone/i);
     setSelectedSize(nextSizes[0] || '');
     setSelectedColor(nextColors[0] || '');
   }, [product]);
+
+  useEffect(() => {
+    if (!spinMode || !autoSpin) return;
+    const timer = window.setInterval(() => {
+      setSpinDegrees((prev) => {
+        const next = (prev + 4) % 360;
+        if (product.images.length > 1) {
+          const nextIdx = Math.floor((next / 360) * product.images.length) % product.images.length;
+          setPhotoIdx(nextIdx);
+        }
+        return next;
+      });
+    }, 55);
+    return () => window.clearInterval(timer);
+  }, [spinMode, autoSpin, product.images.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -182,31 +236,78 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           <div className="relative overflow-hidden rounded-none border border-[#262626] bg-[#2A2A2A]">
             {activeImage ? (
               <div
-                onMouseMove={(e) => {
+                onPointerDown={(e) => {
+                  if (!spinMode) return;
+                  dragStartXRef.current = e.clientX;
+                  dragBaseDegRef.current = spinDegrees;
+                  setAutoSpin(false);
+                }}
+                onPointerMove={(e) => {
+                  if (spinMode && dragStartXRef.current !== null) {
+                    const delta = e.clientX - dragStartXRef.current;
+                    const normalized = ((dragBaseDegRef.current + Math.round(delta * 1.1)) % 360 + 360) % 360;
+                    setSpinDegrees(normalized);
+                    if (product.images.length > 1) {
+                      const nextIdx = Math.floor((normalized / 360) * product.images.length) % product.images.length;
+                      setPhotoIdx(nextIdx);
+                    }
+                    return;
+                  }
                   if (!zoomed) return;
                   const rect = e.currentTarget.getBoundingClientRect();
                   const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
                   const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
                   setZoomOrigin({ x, y });
                 }}
-                onClick={() => setZoomed((z) => !z)}
-                className={`relative h-[340px] sm:h-[480px] w-full overflow-hidden ${
-                  zoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'
+                onPointerUp={() => {
+                  dragStartXRef.current = null;
+                }}
+                onPointerLeave={() => {
+                  dragStartXRef.current = null;
+                }}
+                onClick={() => {
+                  if (!spinMode) setZoomed((z) => !z);
+                }}
+                className={`relative h-[340px] sm:h-[480px] w-full overflow-hidden select-none ${
+                  spinMode
+                    ? 'cursor-grab active:cursor-grabbing'
+                    : zoomed
+                    ? 'cursor-zoom-out'
+                    : 'cursor-zoom-in'
                 }`}
               >
                 <img
                   src={activeImage.url}
                   alt={activeImage.angleLabel || product.generatedTitle}
-                  style={
-                    zoomed
+                  draggable={false}
+                  style={{
+                    filter:
+                      colorToneIdx > 0
+                        ? IMAGE_COLOR_PRESETS[colorToneIdx]?.filter
+                        : selectedColor && colors.length > 1 && selectedColor !== colors[0]
+                        ? colorLabelToFilter(selectedColor)
+                        : undefined,
+                    ...(zoomed && !spinMode
                       ? {
                           transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
                           transform: 'scale(1.85)',
                         }
-                      : undefined
-                  }
-                  className="h-full w-full object-contain p-5 transition-transform duration-200"
+                      : spinMode
+                      ? {
+                          transform:
+                            product.images.length > 1
+                              ? `perspective(1100px) rotateY(${((spinDegrees % 90) - 45) * 0.45}deg)`
+                              : `perspective(1100px) rotateY(${spinDegrees}deg)`,
+                        }
+                      : {}),
+                  }}
+                  className="h-full w-full object-contain p-5 transition-transform duration-150"
                 />
+                {spinMode && (
+                  <span className="pointer-events-none absolute left-3 top-3 border border-[#444444] bg-[#111111]/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-white keep-dark-pill">
+                    360° {spinDegrees}° · Drag to rotate
+                  </span>
+                )}
               </div>
             ) : (
               <div className="flex h-[340px] items-center justify-center text-xs uppercase tracking-widest text-[#8E8E93]">
@@ -214,12 +315,37 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </div>
             )}
 
-            {/* Top Controls: Zoom & 360 Spin */}
-            <div className="absolute right-3 top-3 flex items-center gap-2 z-10">
-              {product.images.length > 1 && (
+            {/* Top Controls: Image Color Switcher, 360 Spin & Zoom */}
+            <div className="absolute right-3 top-3 flex flex-wrap items-center justify-end gap-1.5 z-10">
+              {activeImage && (
                 <button
                   type="button"
-                  onClick={() => setSpinMode((s) => !s)}
+                  onClick={() => {
+                    const nextIdx = (colorToneIdx + 1) % IMAGE_COLOR_PRESETS.length;
+                    setColorToneIdx(nextIdx);
+                    onToast(`Image finish preview: ${IMAGE_COLOR_PRESETS[nextIdx].label}`);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-none border px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
+                    colorToneIdx > 0
+                      ? 'border-white bg-white text-[#0A0A0A]'
+                      : 'border-[#444444] bg-[#111111]/95 text-white hover:border-white'
+                  }`}
+                >
+                  <Palette className="h-3.5 w-3.5" />
+                  Color: {IMAGE_COLOR_PRESETS[colorToneIdx].label}
+                </button>
+              )}
+              {product.images.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setZoomed(false);
+                    setSpinMode((s) => {
+                      const next = !s;
+                      setAutoSpin(next);
+                      return next;
+                    });
+                  }}
                   className={`inline-flex items-center gap-1 rounded-none border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
                     spinMode
                       ? 'border-white bg-white text-[#0A0A0A]'
@@ -233,7 +359,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               {activeImage && (
                 <button
                   type="button"
-                  onClick={() => setZoomed((z) => !z)}
+                  onClick={() => {
+                    setSpinMode(false);
+                    setAutoSpin(false);
+                    setZoomed((z) => !z);
+                  }}
                   aria-label={zoomed ? 'Exit image zoom' : 'Zoom image'}
                   className={`inline-flex items-center gap-1 rounded-none border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
                     zoomed
@@ -284,27 +414,79 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             )}
           </div>
 
-          {/* 360 Multi-Angle Scrubber */}
-          {spinMode && product.images.length > 1 && (
-            <div className="rounded-none border border-[#262626] bg-[#121212] p-3.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-white">
+          {/* 360 Multi-Angle Turntable Controls */}
+          {spinMode && product.images.length > 0 && (
+            <div className="rounded-none border border-[#262626] bg-[#121212] p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wider text-white">
                 <span className="inline-flex items-center gap-1.5">
                   <Rotate3d className="h-3.5 w-3.5" />
-                  360° Angle Inspection
+                  360° Interactive Turntable ({spinDegrees}°)
                 </span>
-                <span className="font-mono text-[#8E8E93]">
-                  {activeImage?.angleLabel || `View ${photoIdx + 1}`}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] text-[#8E8E93]">
+                    {activeImage?.angleLabel || `View ${photoIdx + 1}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAutoSpin((a) => !a)}
+                    className="inline-flex items-center gap-1 border border-[#333333] bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white hover:border-white"
+                  >
+                    {autoSpin ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                    {autoSpin ? 'Pause' : 'Auto Spin'}
+                  </button>
+                </div>
               </div>
               <input
                 type="range"
                 min={0}
-                max={product.images.length - 1}
-                value={photoIdx}
-                onChange={(e) => setPhotoIdx(Number(e.target.value))}
-                aria-label="Rotate product angles"
+                max={359}
+                value={spinDegrees}
+                onChange={(e) => {
+                  const deg = Number(e.target.value);
+                  setAutoSpin(false);
+                  setSpinDegrees(deg);
+                  if (product.images.length > 1) {
+                    const nextIdx = Math.floor((deg / 360) * product.images.length) % product.images.length;
+                    setPhotoIdx(nextIdx);
+                  }
+                }}
+                aria-label="Rotate product 360 degrees"
                 className="w-full accent-white"
               />
+            </div>
+          )}
+
+          {/* Customer Image Color / Finish Switcher Bar */}
+          {activeImage && (
+            <div className="rounded-none border border-[#262626] bg-[#121212] p-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
+                <Palette className="h-3.5 w-3.5 text-white" />
+                Image Color Tone
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {IMAGE_COLOR_PRESETS.map((preset, idx) => {
+                  const active = colorToneIdx === idx;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setColorToneIdx(idx)}
+                      className={`inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] transition ${
+                        active
+                          ? 'border-white bg-white text-[#0A0A0A]'
+                          : 'border-[#333333] bg-[#0A0A0A] text-white hover:border-white'
+                      }`}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full border border-[#555555]"
+                        style={{ backgroundColor: preset.swatch }}
+                        aria-hidden="true"
+                      />
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 

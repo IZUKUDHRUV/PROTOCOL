@@ -60,15 +60,60 @@ function descriptionToHtml(text: string): string {
     .join('');
 }
 
-export function buildShopifyCsv(products: ProductListing[]): {
+export interface ShopifyCsvOptions {
+  origin?: string;
+}
+
+export interface ShopifyCsvResult {
   csv: string;
   skippedInlineImageCount: number;
-} {
+  exportedImageCount: number;
+  warnings: string[];
+}
+
+function resolveShopifyImageUrl(
+  rawUrl: string,
+  product: ProductListing,
+  imageId: string,
+  origin?: string
+): string | null {
+  const url = String(rawUrl || '').trim();
+  if (/^https?:\/\//i.test(url)) return url;
+
+  const cleanOrigin = origin ? origin.replace(/\/+$/, '') : '';
+  if (!cleanOrigin) return null;
+
+  if (url.startsWith('/api/')) {
+    return `${cleanOrigin}${url}`;
+  }
+
+  // For published products with inline uploaded images, map to public Catalog Genius media route
+  if (product.isPublished && /^data:image\//i.test(url)) {
+    return `${cleanOrigin}/api/media/product/${encodeURIComponent(product.id)}/${encodeURIComponent(imageId)}`;
+  }
+
+  return null;
+}
+
+export function buildShopifyCsv(
+  products: ProductListing[],
+  options?: ShopifyCsvOptions
+): ShopifyCsvResult {
   const rows: string[] = [SHOPIFY_HEADERS.map(csvEscape).join(',')];
+  const origin =
+    options?.origin ?? (typeof window !== 'undefined' ? window.location.origin : undefined);
   let skippedInlineImageCount = 0;
+  let exportedImageCount = 0;
+  const warnings: string[] = [];
+  const seenHandles = new Set<string>();
 
   for (const product of products) {
-    const handle = slugifyHandle(product.generatedTitle || product.productNameInput, product.id);
+    let handle = slugifyHandle(product.generatedTitle || product.productNameInput, product.id);
+    if (seenHandles.has(handle)) {
+      handle = `${handle}-${product.id.slice(-4).toLowerCase()}`;
+    }
+    seenHandles.add(handle);
+
     const brandAttr = product.attributes.find((a) =>
       /brand|vendor|maker/i.test(a.key)
     )?.value;
@@ -80,9 +125,24 @@ export function buildShopifyCsv(products: ProductListing[]): {
     const isPublished = Boolean(product.isPublished);
     const status = isPublished ? 'active' : 'draft';
 
-    // Shopify CSV Image Src requires public HTTP(S) URLs (inline data: URIs are pushed via Shopify Admin API)
-    const publicImages = product.images.filter((img) => /^https?:\/\//i.test(img.url));
-    skippedInlineImageCount += product.images.length - publicImages.length;
+    const publicImages = product.images
+      .map((img) => ({
+        img,
+        resolvedUrl: resolveShopifyImageUrl(img.url, product, img.id, origin),
+      }))
+      .filter((entry): entry is { img: typeof product.images[number]; resolvedUrl: string } =>
+        Boolean(entry.resolvedUrl)
+      );
+
+    const skippedForProd = product.images.length - publicImages.length;
+    skippedInlineImageCount += skippedForProd;
+    exportedImageCount += publicImages.length;
+
+    if (!isPublished && skippedForProd > 0) {
+      warnings.push(
+        `"${product.generatedTitle}" is a draft with inline images — publish it or use Shopify Admin API to push draft media.`
+      );
+    }
 
     const firstImg = publicImages[0];
     rows.push(
@@ -104,9 +164,9 @@ export function buildShopifyCsv(products: ProductListing[]): {
         price,
         'TRUE',
         'TRUE',
-        firstImg ? firstImg.url : '',
+        firstImg ? firstImg.resolvedUrl : '',
         firstImg ? 1 : '',
-        firstImg ? `${product.generatedTitle} — ${firstImg.angleLabel}` : '',
+        firstImg ? `${product.generatedTitle} — ${firstImg.img.angleLabel}` : '',
         status,
       ]
         .map(csvEscape)
@@ -115,7 +175,7 @@ export function buildShopifyCsv(products: ProductListing[]): {
 
     // Additional image rows for Shopify CSV
     for (let i = 1; i < publicImages.length; i++) {
-      const img = publicImages[i];
+      const { img, resolvedUrl } = publicImages[i];
       rows.push(
         [
           handle,
@@ -135,7 +195,7 @@ export function buildShopifyCsv(products: ProductListing[]): {
           '',
           '',
           '',
-          img.url,
+          resolvedUrl,
           i + 1,
           `${product.generatedTitle} — ${img.angleLabel}`,
           '',
@@ -149,12 +209,22 @@ export function buildShopifyCsv(products: ProductListing[]): {
   return {
     csv: rows.join('\r\n'),
     skippedInlineImageCount,
+    exportedImageCount,
+    warnings,
   };
 }
 
-export function downloadShopifyCsv(products: ProductListing[], filename = 'shopify-products.csv') {
-  const { csv, skippedInlineImageCount } = buildShopifyCsv(products);
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+export function downloadShopifyCsv(
+  products: ProductListing[],
+  filename = 'shopify-products.csv',
+  options?: ShopifyCsvOptions
+) {
+  const { csv, skippedInlineImageCount, exportedImageCount, warnings } = buildShopifyCsv(
+    products,
+    options
+  );
+  // Prepend UTF-8 BOM so Shopify & Excel decode ₹ and non-ASCII text accurately
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -163,5 +233,5 @@ export function downloadShopifyCsv(products: ProductListing[], filename = 'shopi
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  return { skippedInlineImageCount };
+  return { skippedInlineImageCount, exportedImageCount, warnings };
 }

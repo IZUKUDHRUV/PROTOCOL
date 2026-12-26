@@ -90,10 +90,23 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
         items: [{ productId: 'v-prod-1', quantity: 1 }],
         shippingName: 'Vercel Buyer',
         shippingAddress: '500 Market St, SF CA',
+        customerEmail: 'buyer@gmail.com',
       }),
     });
     assert.equal(orderRes.status, 201);
     assert.equal(orderRes.data.order.totalCents, 15000);
+    assert.ok(orderRes.data.order.trackingNumber.startsWith('CG-TRK-'));
+    assert.equal(orderRes.data.order.customerEmail, 'buyer@gmail.com');
+
+    // Run automated fulfilment cycle -> advances order to Packed and records Gmail status
+    const autoRes = await api('/api/index?route=orders/automate', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(autoRes.status, 200);
+    assert.equal(autoRes.data.progressedCount, 1);
+    assert.equal(autoRes.data.progressed[0].status, 'Packed');
+    assert.equal(autoRes.data.orders[0].timeline.length, 2);
 
     // Also verify realistic sample products are pre-populated for buyers
     const listRes = await api('/api/index?route=products', {

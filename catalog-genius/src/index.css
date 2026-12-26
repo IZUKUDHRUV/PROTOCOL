@@ -109,6 +109,163 @@
   border-radius: 0px !important;
 }
 
+/* Crisp Warm Editorial Light Mode (html.light) */
+html.light {
+  color-scheme: light;
+}
+
+html.light body {
+  background-color: #f8f7f3;
+  color: #191919;
+}
+
+html.light a:focus-visible,
+html.light button:focus-visible,
+html.light input:focus-visible,
+html.light select:focus-visible,
+html.light textarea:focus-visible,
+html.light [role='button']:focus-visible,
+html.light [tabindex]:not([tabindex='-1']):focus-visible {
+  outline: 2px solid #191919;
+}
+
+html.light .noire-hero-texture {
+  background-color: #f3f0e8;
+  background-image:
+    radial-gradient(circle at 75% 40%, rgba(25, 25, 25, 0.05) 0%, transparent 55%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(25, 25, 25, 0.025) 0px,
+      rgba(25, 25, 25, 0.025) 1px,
+      transparent 1px,
+      transparent 14px
+    );
+}
+
+html.light .bg-\[\#0A0A0A\],
+html.light .bg-\[\#0A0A0A\]\/95,
+html.light .bg-\[\#0A0A0A\]\/90 {
+  background-color: #f8f7f3 !important;
+}
+
+html.light .bg-\[\#0E0E0E\]:not(.keep-dark-pill),
+html.light .bg-\[\#121212\]:not(.keep-dark-pill),
+html.light .bg-\[\#111111\]:not(.keep-dark-pill),
+html.light .bg-\[\#111111\]\/95:not(.keep-dark-pill),
+html.light .bg-\[\#111111\]\/90:not(.keep-dark-pill) {
+  background-color: #ffffff !important;
+}
+
+html.light .keep-dark-pill,
+html.light .keep-dark-pill * {
+  color: inherit;
+}
+
+html.light .keep-dark-pill {
+  background-color: rgba(17, 17, 17, 0.94) !important;
+  border-color: #2c2c2c !important;
+}
+
+html.light .bg-\[\#1A1A1A\],
+html.light .bg-\[\#2A2A2A\] {
+  background-color: #eeece5 !important;
+}
+
+html.light .bg-\[\#1F1F1F\] {
+  background-color: #e4e0d8 !important;
+}
+
+html.light .border-\[\#1F1F1F\],
+html.light .border-\[\#222222\],
+html.light .border-\[\#262626\],
+html.light .border-\[\#333333\],
+html.light .border-\[\#444444\] {
+  border-color: #d6d3cd !important;
+}
+
+html.light .text-white,
+html.light .text-\[\#FFFFFF\],
+html.light .text-\[\#E4E4E7\] {
+  color: #191919 !important;
+}
+
+html.light .text-\[\#A1A1AA\],
+html.light .text-\[\#8E8E93\] {
+  color: #57534e !important;
+}
+
+html.light .bg-white:not(.keep-badge-bg) {
+  background-color: #191919 !important;
+  color: #ffffff !important;
+}
+
+html.light .bg-white:not(.keep-badge-bg) .text-\[\#0A0A0A\] {
+  color: #ffffff !important;
+}
+
+html.light .text-\[\#0A0A0A\] {
+  color: #ffffff !important;
+}
+
+html.light .border-white {
+  border-color: #191919 !important;
+}
+
+html.light .hover\:bg-white:hover {
+  background-color: #191919 !important;
+  color: #ffffff !important;
+}
+
+html.light .hover\:border-white:hover {
+  border-color: #191919 !important;
+}
+
+html.light .noire-admin-scope input:not([type='checkbox']):not([type='radio']):not([type='range']),
+html.light .noire-admin-scope select,
+html.light .noire-admin-scope textarea {
+  background-color: #ffffff;
+  color: #191919;
+  border-color: #d6d3cd;
+}
+
+html.light .noire-admin-scope .bg-white,
+html.light .noire-admin-scope .bg-\[\#FAF9F6\],
+html.light .noire-admin-scope .bg-\[\#F7F6F2\] {
+  background-color: #ffffff !important;
+  color: #191919 !important;
+}
+
+html.light .noire-admin-scope .bg-\[\#EFF6F2\] {
+  background-color: #eeece5 !important;
+  color: #191919 !important;
+}
+
+html.light .noire-admin-scope .border-\[\#E5E2DC\],
+html.light .noire-admin-scope .border-\[\#D6D3CD\],
+html.light .noire-admin-scope .border-\[\#E4E0D8\],
+html.light .noire-admin-scope .border-\[\#F0EDE8\] {
+  border-color: #d6d3cd !important;
+}
+
+html.light .noire-admin-scope .text-\[\#1C1917\],
+html.light .noire-admin-scope .text-\[\#111827\],
+html.light .noire-admin-scope .text-\[\#191919\],
+html.light .noire-admin-scope .text-\[\#1B4332\] {
+  color: #191919 !important;
+}
+
+html.light .noire-admin-scope .bg-\[\#1B4332\] {
+  background-color: #191919 !important;
+  color: #ffffff !important;
+}
+
+html.light .noire-admin-scope .text-\[\#57534E\],
+html.light .noire-admin-scope .text-\[\#78716C\],
+html.light .noire-admin-scope .text-\[\#44403C\],
+html.light .noire-admin-scope .text-\[\#A8A29E\] {
+  color: #57534e !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;

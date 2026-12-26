@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { FormattedAiMessage } from './FormattedAiMessage';
 
 export interface AssistantAction {
   type: 'open_product' | 'open_cart' | 'open_orders';
@@ -152,13 +153,13 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-none border px-3 py-2 leading-relaxed whitespace-pre-line ${
+                  className={`max-w-[85%] rounded-none border px-3 py-2 leading-relaxed ${
                     t.role === 'user'
                       ? 'border-white bg-white text-[#0A0A0A]'
                       : 'border-[#262626] bg-[#121212] text-white'
                   }`}
                 >
-                  {t.text}
+                  {t.role === 'assistant' ? <FormattedAiMessage text={t.text} /> : t.text}
                 </div>
                 {t.actions && t.actions.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5">

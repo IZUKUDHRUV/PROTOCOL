@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { Order, ProductListing, ProductReview } from '../types/catalog';
+import { FormattedAiMessage, stripMarkdownForPlainCopy } from './FormattedAiMessage';
 
 interface AdminReviewChatPanelProps {
   products: ProductListing[];
@@ -410,13 +411,17 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
+                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${
                     turn.role === 'user'
                       ? 'bg-[#1C1917] text-white rounded-br-sm'
                       : 'bg-white border border-[#E5E2DC] text-[#1C1917] rounded-bl-sm shadow-sm'
                   }`}
                 >
-                  {turn.text}
+                  {turn.role === 'assistant' ? (
+                    <FormattedAiMessage text={turn.text} />
+                  ) : (
+                    turn.text
+                  )}
                 </div>
                 {turn.targetReviewId && turn.role === 'assistant' && (
                   <button
@@ -424,7 +429,7 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                     onClick={() =>
                       setReplyDrafts((prev) => ({
                         ...prev,
-                        [turn.targetReviewId!]: turn.text,
+                        [turn.targetReviewId!]: stripMarkdownForPlainCopy(turn.text),
                       }))
                     }
                     className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[#1B4332] bg-[#EFF6F2] px-2.5 py-1 text-[11px] font-semibold text-[#1B4332] hover:bg-[#DCFCE7]"

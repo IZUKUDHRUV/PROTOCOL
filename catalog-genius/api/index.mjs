@@ -5,9 +5,17 @@ import { runAdminReviewChat, runCustomerSupportChat } from '../server/customerCh
 import { checkStudioRateLimit } from '../server/studioSecurity.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from '../server/disclosureRoutes.mjs';
 import { createStateDisclosureStore } from '../server/disclosureStore.mjs';
+import { getGmailConfigStatus, sendOrderStatusGmail } from '../server/emailNotifier.mjs';
 import { runImageGenerationAgent } from '../server/imageAgent.mjs';
 import { classifyImageOrigin } from '../server/imageClassifier.mjs';
 import { analyzeImageForProcessing } from '../server/imageProcessor.mjs';
+import {
+  applyOrderStatusTransition,
+  buildOrderLogistics,
+  ensureOrderLogistics,
+  runAutomatedFulfilmentCycle,
+  servePublishedProductImage,
+} from '../server/orderAutomation.mjs';
 import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from '../server/sampleCatalog.mjs';
 import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
@@ -403,6 +411,41 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { user });
     }
 
+    const studioMediaStorage = createStudioMediaStorage();
+    const disclosureStore = createStateDisclosureStore(state, () => saveState(state));
+
+    // ---- PUBLIC MEDIA FOR PUBLISHED PRODUCTS (Shopify CSV & Storefront) ----
+    const prodMediaMatch = /^\/api\/media\/product\/([^/]+)\/([^/]+)$/.exec(pathName);
+    if (method === 'GET' && prodMediaMatch) {
+      const prod = state.products.find((p) => p.id === decodeURIComponent(prodMediaMatch[1]));
+      return servePublishedProductImage({
+        res,
+        product: prod,
+        imageId: decodeURIComponent(prodMediaMatch[2]),
+      });
+    }
+
+    if (method === 'GET' && pathName.startsWith('/api/studio/media/')) {
+      const optionalUser = getAuthUser();
+      const studioStore = createStateStudioStore(state, () => saveState(state));
+      const studioGeminiService = createStudioGeminiService();
+      const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
+      const handled = await handleStudioRoute({
+        method,
+        pathName,
+        url: urlObj,
+        req,
+        res,
+        user: optionalUser,
+        readBody: readJsonBody,
+        store: studioStore,
+        mediaStorage: studioMediaStorage,
+        geminiService: studioGeminiService,
+        disclosureStore,
+      });
+      if (handled) return;
+    }
+
     // ---- PROTECTED ROUTES ----
     const user = getAuthUser();
     if (!user) {
@@ -410,8 +453,6 @@ export default async function handler(req, res) {
     }
 
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
-    const disclosureStore = createStateDisclosureStore(state, () => saveState(state));
-    const studioMediaStorage = createStudioMediaStorage();
     if (pathName.startsWith('/api/studio/')) {
       const studioStore = createStateStudioStore(state, () => saveState(state));
       const studioGeminiService = createStudioGeminiService();
@@ -767,12 +808,47 @@ export default async function handler(req, res) {
       }
     }
 
-    // ---- ORDERS ----
+    // ---- ORDERS & AUTOMATED FULFILMENT + GMAIL NOTIFICATIONS ----
+    if (method === 'GET' && pathName === '/api/orders/gmail-status') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      return sendJson(res, 200, getGmailConfigStatus());
+    }
+
+    if (method === 'POST' && pathName === '/api/orders/automate') {
+      if (user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin privileges required.' });
+      }
+      const { progressed, emailLogs } = await runAutomatedFulfilmentCycle({
+        orders: state.orders,
+        forceAdvance: true,
+      });
+      if (progressed.length > 0) {
+        await saveState(state);
+      }
+      return sendJson(res, 200, {
+        progressedCount: progressed.length,
+        progressed,
+        emailLogs,
+        orders: [...state.orders].reverse().map(ensureOrderLogistics),
+        gmailConfigured: getGmailConfigStatus().configured,
+      });
+    }
+
     if (method === 'GET' && pathName === '/api/orders') {
+      const { progressed } = await runAutomatedFulfilmentCycle({
+        orders: state.orders,
+        forceAdvance: false,
+      });
+      if (progressed.length > 0) {
+        await saveState(state);
+      }
+      const normalized = state.orders.map(ensureOrderLogistics);
       const orders =
         user.role === 'admin'
-          ? [...state.orders].reverse()
-          : [...state.orders].reverse().filter((o) => o.userId === user.id);
+          ? [...normalized].reverse()
+          : [...normalized].reverse().filter((o) => o.userId === user.id);
       return sendJson(res, 200, { orders });
     }
 
@@ -781,6 +857,8 @@ export default async function handler(req, res) {
       const requestedItems = Array.isArray(body.items) ? body.items : [];
       const shippingName = String(body.shippingName || user.displayName || '').trim();
       const shippingAddress = String(body.shippingAddress || '').trim();
+      const customerEmail = String(body.customerEmail || '').trim();
+      const autoFulfill = body.autoFulfill !== false;
 
       if (requestedItems.length === 0) {
         return sendJson(res, 400, { error: 'Cart is empty.' });
@@ -831,8 +909,18 @@ export default async function handler(req, res) {
         product.stockQty -= qty;
       }
 
+      const orderId = `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      const createdAt = new Date().toISOString();
+      const logistics = buildOrderLogistics({
+        orderId,
+        shippingAddress,
+        customerEmail,
+        autoFulfill,
+        createdAt,
+      });
+
       const order = {
-        id: `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+        id: orderId,
         userId: user.id,
         username: user.username,
         items: resolvedItems,
@@ -840,8 +928,16 @@ export default async function handler(req, res) {
         shippingName,
         shippingAddress,
         status: 'Confirmed',
-        createdAt: new Date().toISOString(),
+        createdAt,
+        ...logistics,
       };
+      if (order.customerEmail) {
+        const emailResult = await sendOrderStatusGmail({
+          order,
+          recipientEmail: order.customerEmail,
+        });
+        order.emailNotifications.push(emailResult);
+      }
       state.orders.push(order);
       await saveState(state);
       return sendJson(res, 201, { order });
@@ -853,17 +949,25 @@ export default async function handler(req, res) {
       }
       const orderId = decodeURIComponent(pathName.slice('/api/orders/'.length));
       const body = await readJsonBody(req);
-      const status = String(body.status || '');
-      if (!['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(status)) {
+      const nextStatus = body.status !== undefined ? String(body.status || '') : undefined;
+      if (nextStatus !== undefined && !['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(nextStatus)) {
         return sendJson(res, 400, { error: 'Invalid order status.' });
       }
-      const order = state.orders.find((o) => o.id === orderId);
-      if (!order) {
+      const idx = state.orders.findIndex((o) => o.id === orderId);
+      if (idx === -1) {
         return sendJson(res, 404, { error: 'Order not found.' });
       }
-      order.status = status;
+      const { order: updated, emailResult } = await applyOrderStatusTransition({
+        order: state.orders[idx],
+        nextStatus,
+        note: body.note ? String(body.note).slice(0, 240) : undefined,
+        autoFulfill: typeof body.autoFulfill === 'boolean' ? body.autoFulfill : undefined,
+        customerEmail: body.customerEmail,
+        automated: false,
+      });
+      state.orders[idx] = updated;
       await saveState(state);
-      return sendJson(res, 200, { order });
+      return sendJson(res, 200, { order: updated, emailResult });
     }
 
     // ---- ADMIN USER MANAGEMENT ----

@@ -10,9 +10,17 @@ import {
 } from './db.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from './disclosureRoutes.mjs';
 import { createSqliteDisclosureStore } from './disclosureStore.mjs';
+import { getGmailConfigStatus, sendOrderStatusGmail } from './emailNotifier.mjs';
 import { runImageGenerationAgent } from './imageAgent.mjs';
 import { classifyImageOrigin } from './imageClassifier.mjs';
 import { analyzeImageForProcessing } from './imageProcessor.mjs';
+import {
+  applyOrderStatusTransition,
+  buildOrderLogistics,
+  ensureOrderLogistics,
+  runAutomatedFulfilmentCycle,
+  servePublishedProductImage,
+} from './orderAutomation.mjs';
 import { exportProductsToShopify } from './shopifyExport.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
@@ -258,6 +266,38 @@ export function createRequestHandler(db, options = {}) {
           return sendJson(res, 401, { error: 'Not authenticated.' });
         }
         return sendJson(res, 200, { user: auth.user });
+      }
+
+      // Public product media for published listings (Shopify CSV & Storefront)
+      const prodMediaMatch = /^\/api\/media\/product\/([^/]+)\/([^/]+)$/.exec(path);
+      if (method === 'GET' && prodMediaMatch) {
+        const row = db
+          .prepare('SELECT * FROM products WHERE id = ?')
+          .get(decodeURIComponent(prodMediaMatch[1]));
+        return servePublishedProductImage({
+          res,
+          product: row ? rowToProduct(row) : null,
+          imageId: decodeURIComponent(prodMediaMatch[2]),
+        });
+      }
+
+      if (method === 'GET' && path.startsWith('/api/studio/media/')) {
+        const optionalAuth = getAuthenticatedUser(req);
+        const handled = await handleStudioRoute({
+          method,
+          pathName: path,
+          url,
+          req,
+          res,
+          user: optionalAuth?.user || null,
+          readBody: readJsonBody,
+          store: studioStore,
+          mediaStorage: studioMediaStorage,
+          geminiService: studioGeminiService,
+          disclosureStore,
+          customDetector,
+        });
+        if (handled) return;
       }
 
       // Require auth for all product, studio & order routes
@@ -685,6 +725,42 @@ export function createRequestHandler(db, options = {}) {
       }
 
       // ---- ORDERS ----
+      // ---- ORDERS & AUTOMATED FULFILMENT + GMAIL NOTIFICATIONS ----
+      if (method === 'GET' && path === '/api/orders/gmail-status') {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        return sendJson(res, 200, getGmailConfigStatus());
+      }
+
+      if (method === 'POST' && path === '/api/orders/automate') {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Admin privileges required.' });
+        }
+        const rows = db.prepare('SELECT * FROM orders ORDER BY created_at ASC').all();
+        const loadedOrders = rows.map(rowToOrder);
+        const { progressed, emailLogs } = await runAutomatedFulfilmentCycle({
+          orders: loadedOrders,
+          forceAdvance: true,
+        });
+        const updateStmt = db.prepare(
+          'UPDATE orders SET status = ?, metadata_json = ? WHERE id = ?'
+        );
+        for (const o of loadedOrders) {
+          if (progressed.some((p) => p.orderId === o.id)) {
+            const { id, userId, username, items, totalCents, shippingName, shippingAddress, status, createdAt, ...meta } = o;
+            updateStmt.run(status, JSON.stringify(meta), id);
+          }
+        }
+        return sendJson(res, 200, {
+          progressedCount: progressed.length,
+          progressed,
+          emailLogs,
+          orders: [...loadedOrders].reverse().map(ensureOrderLogistics),
+          gmailConfigured: getGmailConfigStatus().configured,
+        });
+      }
+
       if (method === 'GET' && path === '/api/orders') {
         const rows =
           user.role === 'admin'
@@ -692,7 +768,23 @@ export function createRequestHandler(db, options = {}) {
             : db
                 .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC')
                 .all(user.id);
-        return sendJson(res, 200, { orders: rows.map(rowToOrder) });
+        const loaded = rows.map(rowToOrder);
+        const { progressed } = await runAutomatedFulfilmentCycle({
+          orders: loaded,
+          forceAdvance: false,
+        });
+        if (progressed.length > 0) {
+          const updateStmt = db.prepare(
+            'UPDATE orders SET status = ?, metadata_json = ? WHERE id = ?'
+          );
+          for (const o of loaded) {
+            if (progressed.some((p) => p.orderId === o.id)) {
+              const { id, userId, username, items, totalCents, shippingName, shippingAddress, status, createdAt, ...meta } = o;
+              updateStmt.run(status, JSON.stringify(meta), id);
+            }
+          }
+        }
+        return sendJson(res, 200, { orders: loaded.map(ensureOrderLogistics) });
       }
 
       if (method === 'POST' && path === '/api/orders') {
@@ -700,6 +792,8 @@ export function createRequestHandler(db, options = {}) {
         const requestedItems = Array.isArray(body.items) ? body.items : [];
         const shippingName = String(body.shippingName || user.displayName || '').trim();
         const shippingAddress = String(body.shippingAddress || '').trim();
+        const customerEmail = String(body.customerEmail || '').trim();
+        const autoFulfill = body.autoFulfill !== false;
 
         if (requestedItems.length === 0) {
           return sendJson(res, 400, { error: 'Cart is empty.' });
@@ -749,10 +843,17 @@ export function createRequestHandler(db, options = {}) {
 
           const orderId = `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
           const createdAt = new Date().toISOString();
+          const logistics = buildOrderLogistics({
+            orderId,
+            shippingAddress,
+            customerEmail,
+            autoFulfill,
+            createdAt,
+          });
 
           db.prepare(`
-            INSERT INTO orders (id, user_id, username, items_json, total_cents, shipping_name, shipping_address, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO orders (id, user_id, username, items_json, total_cents, shipping_name, shipping_address, status, metadata_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).run(
             orderId,
             user.id,
@@ -762,12 +863,26 @@ export function createRequestHandler(db, options = {}) {
             shippingName,
             shippingAddress,
             'Confirmed',
+            JSON.stringify(logistics),
             createdAt
           );
 
           db.exec('COMMIT;');
-          const created = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-          return sendJson(res, 201, { order: rowToOrder(created) });
+          const createdRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+          let createdOrder = rowToOrder(createdRow);
+          if (createdOrder.customerEmail) {
+            const emailResult = await sendOrderStatusGmail({
+              order: createdOrder,
+              recipientEmail: createdOrder.customerEmail,
+            });
+            logistics.emailNotifications.push(emailResult);
+            db.prepare('UPDATE orders SET metadata_json = ? WHERE id = ?').run(
+              JSON.stringify(logistics),
+              orderId
+            );
+            createdOrder = { ...createdOrder, emailNotifications: logistics.emailNotifications };
+          }
+          return sendJson(res, 201, { order: createdOrder });
         } catch (err) {
           db.exec('ROLLBACK;');
           const msg = err instanceof Error ? err.message : '';
@@ -787,17 +902,29 @@ export function createRequestHandler(db, options = {}) {
         }
         const orderId = decodeURIComponent(path.slice('/api/orders/'.length));
         const body = await readJsonBody(req);
-        const status = String(body.status || '');
-        if (!['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(status)) {
+        const nextStatus = body.status !== undefined ? String(body.status || '') : undefined;
+        if (nextStatus !== undefined && !['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(nextStatus)) {
           return sendJson(res, 400, { error: 'Invalid order status.' });
         }
-        const existing = db.prepare('SELECT id FROM orders WHERE id = ?').get(orderId);
-        if (!existing) {
+        const existingRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+        if (!existingRow) {
           return sendJson(res, 404, { error: 'Order not found.' });
         }
-        db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, orderId);
-        const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-        return sendJson(res, 200, { order: rowToOrder(updated) });
+        const { order: updated, emailResult } = await applyOrderStatusTransition({
+          order: rowToOrder(existingRow),
+          nextStatus,
+          note: body.note ? String(body.note).slice(0, 240) : undefined,
+          autoFulfill: typeof body.autoFulfill === 'boolean' ? body.autoFulfill : undefined,
+          customerEmail: body.customerEmail,
+          automated: false,
+        });
+        const { id, userId, username, items, totalCents, shippingName, shippingAddress, status, createdAt, ...meta } = updated;
+        db.prepare('UPDATE orders SET status = ?, metadata_json = ? WHERE id = ?').run(
+          status,
+          JSON.stringify(meta),
+          orderId
+        );
+        return sendJson(res, 200, { order: updated, emailResult });
       }
 
       // ---- ADMIN USER MANAGEMENT ----

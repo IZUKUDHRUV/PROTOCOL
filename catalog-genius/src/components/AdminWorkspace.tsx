@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownUp,
@@ -9,8 +9,10 @@ import {
   FileEdit,
   IndianRupee,
   LayoutGrid,
+  Mail,
   MessageSquareText,
   Package,
+  Play,
   Plus,
   Search,
   ShieldCheck,
@@ -21,7 +23,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { formatCents } from '../api/client';
+import { api, formatCents } from '../api/client';
 import {
   AdminUserRecord,
   AuthenticityStatus,
@@ -44,13 +46,16 @@ import { UserStorefrontView } from './UserStorefrontView';
 
 export type AdminTab =
   | 'overview'
+  | 'studio-hub'
   | 'builder'
   | 'product-studio'
-  | 'transparency'
   | 'image-processing'
+  | 'transparency'
   | 'review-chat'
   | 'orders'
   | 'storefront';
+
+type StudioSubMode = 'builder' | 'product-studio' | 'image-processing';
 
 interface AdminWorkspaceProps {
   currentUser: AuthUser;
@@ -70,7 +75,8 @@ interface AdminWorkspaceProps {
   onSaveBuilder: (publish: boolean) => void;
   onQuickUpdateProduct: (id: string, patch: Partial<ProductListing>, msg: string) => void;
   onDeleteProduct: (id: string) => void;
-  onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onUpdateOrderStatus: (orderId: string, status: OrderStatus, options?: { autoFulfill?: boolean }) => void;
+  onOrdersReplaced?: (orders: Order[]) => void;
   onUpdateUserRole: (userId: number, role: 'admin' | 'user') => void;
   onDeleteUser: (userId: number) => void;
   onCreateProductWithImage: (promptText: string, image: ProductImage) => void;
@@ -104,6 +110,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onQuickUpdateProduct,
   onDeleteProduct,
   onUpdateOrderStatus,
+  onOrdersReplaced,
   onUpdateUserRole,
   onDeleteUser,
   onCreateProductWithImage,
@@ -128,6 +135,50 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   } | null>(null);
   const [userQuery, setUserQuery] = useState('');
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [studioMode, setStudioMode] = useState<StudioSubMode>('builder');
+  const [isRunningAutomation, setIsRunningAutomation] = useState(false);
+  const [gmailStatus, setGmailStatus] = useState<{
+    configured: boolean;
+    user: string | null;
+  } | null>(null);
+
+  const effectiveStudioMode: StudioSubMode =
+    activeTab === 'builder' || activeTab === 'product-studio' || activeTab === 'image-processing'
+      ? activeTab
+      : studioMode;
+  const isStudioHubOpen =
+    activeTab === 'studio-hub' ||
+    activeTab === 'builder' ||
+    activeTab === 'product-studio' ||
+    activeTab === 'image-processing';
+
+  useEffect(() => {
+    if (activeTab === 'orders') {
+      api
+        .getGmailNotificationStatus()
+        .then((res) => setGmailStatus({ configured: res.configured, user: res.user }))
+        .catch(() => setGmailStatus(null));
+    }
+  }, [activeTab]);
+
+  const handleRunAutomation = async () => {
+    if (isRunningAutomation) return;
+    setIsRunningAutomation(true);
+    try {
+      const res = await api.runOrderAutomation();
+      if (onOrdersReplaced) onOrdersReplaced(res.orders);
+      const sentCount = res.progressed.filter((p) => p.emailSent).length;
+      onToast(
+        res.progressedCount === 0
+          ? 'No pending auto-fulfilment orders needed advancing.'
+          : `Advanced ${res.progressedCount} order(s) (${sentCount} Gmail alert(s) sent).`
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Order automation failed.');
+    } finally {
+      setIsRunningAutomation(false);
+    }
+  };
 
   const activeListing = products.find((p) => p.id === activeProductId) || products[0];
 
@@ -223,15 +274,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         <div className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
           {[
             { id: 'overview', label: 'Admin Panel', Icon: LayoutGrid },
-            { id: 'builder', label: 'Listing Builder', Icon: FileEdit },
-            { id: 'product-studio', label: 'AI Product Studio', Icon: Camera },
+            { id: 'studio-hub', label: 'Product & Image Studio', Icon: Camera },
             { id: 'transparency', label: 'AI Transparency', Icon: ShieldCheck },
-            { id: 'image-processing', label: 'Image Processing', Icon: SlidersHorizontal },
             { id: 'review-chat', label: 'Customer Review AI', Icon: MessageSquareText },
             { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
             { id: 'storefront', label: 'Storefront View', Icon: Store },
           ].map(({ id, label, Icon }) => {
-            const active = activeTab === id;
+            const active =
+              activeTab === id || (id === 'studio-hub' && isStudioHubOpen);
             return (
               <button
                 key={id}
@@ -762,86 +812,114 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         </div>
       )}
 
-      {/* LISTING BUILDER */}
-      {activeTab === 'builder' && (
-        <>
-          {!activeListing ? (
-            <div className="mx-auto max-w-lg rounded-xl border border-dashed border-[#D6D3CD] bg-white p-10 text-center">
-              <h2 className="text-base font-bold text-[#1C1917]">No products yet</h2>
-              <p className="mt-1 text-xs text-[#78716C]">
-                Create your first product to upload photos, generate listing copy, and publish to
-                the Storefront.
-              </p>
-              <button
-                type="button"
-                onClick={onCreateProduct}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white"
-              >
-                <Plus className="h-3.5 w-3.5" /> Create Product
-              </button>
+      {/* UNIFIED PRODUCT & IMAGE STUDIO HUB (Listing Builder + AI Product Studio + Image Processing) */}
+      {isStudioHubOpen && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white px-4 py-3 shadow-card">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'builder' as StudioSubMode, label: '1. Listing Builder & Publish', Icon: FileEdit },
+                { id: 'product-studio' as StudioSubMode, label: '2. AI Photo Generation', Icon: Camera },
+                { id: 'image-processing' as StudioSubMode, label: '3. Image Processing & Optimize', Icon: SlidersHorizontal },
+              ].map(({ id, label, Icon }) => {
+                const selected = effectiveStudioMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setStudioMode(id);
+                      onChangeTab('studio-hub');
+                    }}
+                    className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition ${
+                      selected
+                        ? 'border-white bg-white text-[#0A0A0A]'
+                        : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA] hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {label}
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            <div className="space-y-4">
-              {products.length > 1 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E5E2DC] bg-white px-4 py-2.5">
-                  <span className="text-xs font-semibold text-[#78716C]">Editing:</span>
+
+            {products.length > 0 && (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-[11px] uppercase tracking-wider text-[#78716C]">Product:</span>
+                <select
+                  aria-label="Active workspace product"
+                  value={activeListing?.id || ''}
+                  onChange={(e) => onSelectProduct(e.target.value)}
+                  className="border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1C1917]"
+                >
                   {products.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onSelectProduct(item.id)}
-                      className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                        item.id === activeListing.id
-                          ? 'border-[#1B4332] bg-[#EFF6F2] text-[#1B4332]'
-                          : 'border-[#E5E2DC] bg-[#FAF9F6] text-[#57534E]'
-                      }`}
-                    >
-                      {item.productNameInput.slice(0, 24)}
-                    </button>
+                    <option key={item.id} value={item.id}>
+                      {item.generatedTitle.slice(0, 42)}
+                    </option>
                   ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {effectiveStudioMode === 'builder' && (
+            <>
+              {!activeListing ? (
+                <div className="mx-auto max-w-lg rounded-xl border border-dashed border-[#D6D3CD] bg-white p-10 text-center">
+                  <h2 className="text-base font-bold text-[#1C1917]">No products yet</h2>
+                  <p className="mt-1 text-xs text-[#78716C]">
+                    Create your first product to upload photos, generate listing copy, and publish to
+                    the Storefront.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onCreateProduct}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Create Product
+                  </button>
                 </div>
+              ) : (
+                <AdminListingBuilder
+                  listing={activeListing}
+                  isGenerating={isGenerating}
+                  isSaving={isSaving}
+                  onChangeField={onChangeField}
+                  onAddImages={onAddImages}
+                  onRemoveImage={onRemoveImage}
+                  onSetPrimaryImage={onSetPrimaryImage}
+                  onRegenerate={onRegenerate}
+                  onSave={onSaveBuilder}
+                />
               )}
-
-              <AdminListingBuilder
-                listing={activeListing}
-                isGenerating={isGenerating}
-                isSaving={isSaving}
-                onChangeField={onChangeField}
-                onAddImages={onAddImages}
-                onRemoveImage={onRemoveImage}
-                onSetPrimaryImage={onSetPrimaryImage}
-                onRegenerate={onRegenerate}
-                onSave={onSaveBuilder}
-              />
-            </div>
+            </>
           )}
-        </>
-      )}
 
-      {/* AI PRODUCT STUDIO (Unified studio + conversational image generator) */}
-      {activeTab === 'product-studio' && (
-        <AdminProductStudio
-          products={products}
-          activeProductId={activeProductId}
-          onProductUpdated={onProductUpdated}
-          onCreateProductWithImage={onCreateProductWithImage}
-          onToast={onToast}
-        />
+          {effectiveStudioMode === 'product-studio' && (
+            <AdminProductStudio
+              products={products}
+              activeProductId={activeProductId}
+              onProductUpdated={onProductUpdated}
+              onCreateProductWithImage={onCreateProductWithImage}
+              onToast={onToast}
+            />
+          )}
+
+          {effectiveStudioMode === 'image-processing' && (
+            <AdminImageProcessingPanel
+              products={products}
+              onProductUpdated={onProductUpdated}
+              onToast={onToast}
+            />
+          )}
+        </div>
       )}
 
       {/* AI TRANSPARENCY & DISCLOSURES */}
       {activeTab === 'transparency' && (
         <AdminTransparencyPanel
           onDisclosureUpdated={onRefreshDisclosures}
-          onToast={onToast}
-        />
-      )}
-
-      {/* GEMINI IMAGE PROCESSING PANEL */}
-      {activeTab === 'image-processing' && (
-        <AdminImageProcessingPanel
-          products={products}
-          onProductUpdated={onProductUpdated}
           onToast={onToast}
         />
       )}
@@ -858,61 +936,130 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {/* ORDERS TAB */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white px-5 py-4 shadow-card">
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-[#1C1917]">
+                  Automated Order Fulfilment &amp; Gmail Alerts
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                    gmailStatus?.configured
+                      ? 'border-[#166534] bg-[#EFF6F2] text-[#34D399]'
+                      : 'border-[#4D3B1A] bg-[#1A150E] text-[#FBBF24]'
+                  }`}
+                >
+                  <Mail className="h-3 w-3" />
+                  {gmailStatus?.configured
+                    ? `Gmail Connected (${gmailStatus.user})`
+                    : 'Set GMAIL_USER & GMAIL_APP_PASSWORD for live Gmail send'}
+                </span>
+              </div>
+              <p className="text-xs text-[#78716C]">
+                Orders auto-assign courier tracking and progress through Confirmed → Packed → Shipped → Delivered with Gmail customer notifications.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={isRunningAutomation || orders.length === 0}
+              onClick={handleRunAutomation}
+              className="inline-flex items-center gap-1.5 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#0A0A0A] disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {isRunningAutomation ? 'Processing Cycle…' : 'Run Auto-Fulfilment Cycle'}
+            </button>
+          </div>
+
           {orders.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-white py-14 text-center text-xs text-[#78716C]">
               No customer orders yet.
             </div>
           ) : (
-            orders.map((order) => (
-              <div
-                key={order.id}
-                className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EDE8] pb-3">
-                  <div>
-                    <p className="font-mono text-sm font-bold text-[#1C1917]">
-                      {order.id} <span className="font-sans text-xs font-normal text-[#78716C]">• @{order.username}</span>
-                    </p>
-                    <p className="text-xs text-[#57534E]">
-                      {order.shippingName} — {order.shippingAddress}
-                    </p>
+            orders.map((order) => {
+              const lastEmail =
+                order.emailNotifications && order.emailNotifications.length > 0
+                  ? order.emailNotifications[order.emailNotifications.length - 1]
+                  : null;
+              return (
+                <div
+                  key={order.id}
+                  className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EDE8] pb-3">
+                    <div className="space-y-1">
+                      <p className="font-mono text-sm font-bold text-[#1C1917]">
+                        {order.id} <span className="font-sans text-xs font-normal text-[#78716C]">• @{order.username}</span>
+                      </p>
+                      <p className="text-xs text-[#57534E]">
+                        {order.shippingName} — {order.shippingAddress}
+                      </p>
+                      {(order.trackingNumber || order.customerEmail) && (
+                        <p className="font-mono text-[11px] text-[#78716C]">
+                          {order.trackingNumber ? `${order.carrier || 'Express'} • ${order.trackingNumber}` : ''}
+                          {order.customerEmail ? ` • Gmail: ${order.customerEmail}` : ''}
+                        </p>
+                      )}
+                      {lastEmail && (
+                        <p className="text-[11px] text-[#57534E]">
+                          Email Alert ({lastEmail.status}):{' '}
+                          <span className="font-semibold">
+                            {lastEmail.sent
+                              ? `Sent to ${lastEmail.recipient}`
+                              : lastEmail.reason || 'Not sent'}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#57534E] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={order.autoFulfill !== false}
+                          onChange={(e) =>
+                            onUpdateOrderStatus(order.id, order.status, {
+                              autoFulfill: e.target.checked,
+                            })
+                          }
+                        />
+                        Auto-Fulfill
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-xs">
+                        <Truck className="h-3.5 w-3.5 text-[#1B4332]" />
+                        <select
+                          value={order.status}
+                          onChange={(e) =>
+                            onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
+                          }
+                          className="rounded border border-[#D6D3CD] bg-white px-2.5 py-1 text-xs font-semibold"
+                        >
+                          {ORDER_STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <span className="font-mono text-sm font-bold text-[#1C1917]">
+                        {formatCents(order.totalCents)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <label className="inline-flex items-center gap-1.5 text-xs">
-                      <Truck className="h-3.5 w-3.5 text-[#1B4332]" />
-                      <select
-                        value={order.status}
-                        onChange={(e) =>
-                          onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
-                        }
-                        className="rounded border border-[#D6D3CD] bg-white px-2.5 py-1 text-xs font-semibold"
-                      >
-                        {ORDER_STATUSES.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <span className="font-mono text-sm font-bold text-[#1C1917]">
-                      {formatCents(order.totalCents)}
-                    </span>
-                  </div>
+                  <ul className="divide-y divide-[#F0EDE8] text-xs">
+                    {order.items.map((item, idx) => (
+                      <li key={idx} className="flex justify-between py-1.5">
+                        <span>
+                          {item.title} × {item.quantity}
+                        </span>
+                        <span className="font-mono font-semibold">
+                          {formatCents(item.lineTotalCents)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="divide-y divide-[#F0EDE8] text-xs">
-                  {order.items.map((item, idx) => (
-                    <li key={idx} className="flex justify-between py-1.5">
-                      <span>
-                        {item.title} × {item.quantity}
-                      </span>
-                      <span className="font-mono font-semibold">
-                        {formatCents(item.lineTotalCents)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

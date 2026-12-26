@@ -30,6 +30,7 @@ import {
 import { AssistantAction, CustomerAssistantWidget } from './CustomerAssistantWidget';
 import { getCustomerDisclosureLabel, resolveDisclosureStatus } from './ImageDisclosureBadge';
 import { ImageDisclosureModal } from './ImageDisclosureModal';
+import { ThemeToggle } from './ThemeToggle';
 import { AccountAndWishlistView } from './storefront/AccountAndWishlistView';
 import { CartAndCheckoutDrawer, CartEntry } from './storefront/CartAndCheckoutDrawer';
 import { EditorialProductCard } from './storefront/EditorialProductCard';
@@ -487,7 +488,11 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handlePlaceOrder = async (payload: { shippingName: string; shippingAddress: string }) => {
+  const handlePlaceOrder = async (payload: {
+    shippingName: string;
+    shippingAddress: string;
+    customerEmail?: string;
+  }) => {
     setCheckoutError(null);
     setIsCheckingOut(true);
     try {
@@ -495,6 +500,8 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         items: cart.map((c) => ({ productId: c.product.id, quantity: c.quantity })),
         shippingName: payload.shippingName,
         shippingAddress: payload.shippingAddress,
+        customerEmail: payload.customerEmail,
+        autoFulfill: true,
       });
       setCart([]);
       setIsCartOpen(false);
@@ -729,6 +736,8 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               </span>
             </button>
 
+            <ThemeToggle compact />
+
             {onLogout && (
               <button
                 type="button"
@@ -809,6 +818,12 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   </button>
                 ))}
               </nav>
+              <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-3">
+                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8E8E93]">
+                  Appearance
+                </span>
+                <ThemeToggle />
+              </div>
               {onLogout && (
                 <button
                   type="button"

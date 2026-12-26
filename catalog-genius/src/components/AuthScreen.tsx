@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { AuthUser } from '../types/catalog';
+import { ThemeToggle } from './ThemeToggle';
 
 export type LoginPortal = 'user' | 'admin';
 
@@ -139,7 +140,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] noire-hero-texture text-white flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className="relative min-h-[100dvh] noire-hero-texture text-white flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto mb-4 flex w-full max-w-5xl justify-end">
+        <ThemeToggle />
+      </div>
       <div className="mx-auto w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Laptop / Desktop Overview Column */}
         <div className="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-6 pr-6">

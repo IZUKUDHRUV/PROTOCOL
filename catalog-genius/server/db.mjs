@@ -76,6 +76,7 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
       shipping_name TEXT NOT NULL,
       shipping_address TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'Confirmed',
+      metadata_json TEXT NOT NULL DEFAULT '{}',
       created_at TEXT NOT NULL
     );
 
@@ -201,6 +202,12 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
     );
   `);
 
+  try {
+    db.exec("ALTER TABLE orders ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'");
+  } catch {
+    // Column already exists
+  }
+
   if (seedProducts) {
     const productCount = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
     if (productCount === 0) {
@@ -290,11 +297,19 @@ export function rowToProduct(row) {
 }
 
 export function rowToOrder(row) {
+  let meta = {};
+  try {
+    meta = row.metadata_json ? JSON.parse(row.metadata_json) : {};
+  } catch {
+    meta = {};
+  }
   return {
+    ...meta,
     id: row.id,
     userId: row.user_id,
     username: row.username,
     items: JSON.parse(row.items_json),
+    total_cents: undefined,
     totalCents: row.total_cents,
     shippingName: row.shipping_name,
     shippingAddress: row.shipping_address,
