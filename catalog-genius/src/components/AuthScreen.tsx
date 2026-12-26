@@ -140,16 +140,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="relative min-h-[100dvh] forma-grid-backdrop text-white flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className="relative min-h-[100dvh] noire-hero-texture text-white flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto mb-4 flex w-full max-w-5xl justify-end">
         <ThemeToggle />
       </div>
       <div className="mx-auto w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Laptop / Desktop Overview Column */}
         <div className="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-6 pr-6">
-          <div className="inline-flex w-fit items-center gap-2 rounded-none border border-[#00D4FF]/40 bg-[#0B1117] px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#00D4FF]">
-            <Sparkles className="h-3.5 w-3.5 text-[#00D4FF]" aria-hidden="true" />
-            FORMA STOREFRONT · ESALE MERCHANT OS
+          <div className="inline-flex w-fit items-center gap-2 rounded-none border border-[#333333] bg-[#121212] px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A1A1AA]">
+            <Sparkles className="h-3.5 w-3.5 text-white" aria-hidden="true" />
+            NOIRÉ EDITORIAL · AI BUYER TRANSPARENCY
           </div>
 
           <div className="space-y-3">

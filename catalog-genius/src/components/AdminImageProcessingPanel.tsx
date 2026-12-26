@@ -18,6 +18,7 @@ import {
   ProductListing,
   SellerDeclarationOption,
 } from '../types/catalog';
+import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
 
 interface AdminImageProcessingPanelProps {
   products: ProductListing[];
@@ -33,6 +34,7 @@ interface ProcessingControls {
   rotationDeg: 0 | 90 | 180 | 270;
   targetWidth: number;
   outputFormat: 'image/png' | 'image/jpeg' | 'image/webp';
+  addAiWatermark: boolean;
 }
 
 const DEFAULT_CONTROLS: ProcessingControls = {
@@ -43,6 +45,7 @@ const DEFAULT_CONTROLS: ProcessingControls = {
   rotationDeg: 0,
   targetWidth: 1024,
   outputFormat: 'image/png',
+  addAiWatermark: false,
 };
 
 const GOAL_CHIPS = [
@@ -128,7 +131,10 @@ async function renderProcessedDataUrl(
   ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
   ctx.restore();
 
-  const dataUrl = canvas.toDataURL(controls.outputFormat, 0.92);
+  let dataUrl = canvas.toDataURL(controls.outputFormat, 0.92);
+  if (controls.addAiWatermark) {
+    dataUrl = await applyAiWatermarkToDataUrl(dataUrl);
+  }
   return { dataUrl, width: outW, height: outH };
 }
 
@@ -696,6 +702,18 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                   className="rounded accent-[#1B4332]"
                 />
                 1:1 White Square Pad
+              </label>
+
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={controls.addAiWatermark}
+                  onChange={(e) =>
+                    setControls((p) => ({ ...p, addAiWatermark: e.target.checked }))
+                  }
+                  className="rounded accent-[#1B4332]"
+                />
+                Stamp AI Warning Watermark
               </label>
 
               <button

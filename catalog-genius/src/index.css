@@ -4,7 +4,7 @@
 
 @layer base {
   html {
-    font-family: 'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Space Grotesk', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;
@@ -12,8 +12,8 @@
   }
 
   body {
-    background-color: #05080b;
-    color: #f5f5f5;
+    background-color: #0a0a0a;
+    color: #ffffff;
     overflow-x: clip;
     min-height: 100dvh;
   }
@@ -25,7 +25,7 @@
   textarea:focus-visible,
   [role='button']:focus-visible,
   [tabindex]:not([tabindex='-1']):focus-visible {
-    outline: 2px solid #00d4ff;
+    outline: 2px solid #ffffff;
     outline-offset: 2px;
   }
 
@@ -38,98 +38,85 @@
   }
 }
 
-.forma-grid-backdrop {
-  background-color: #05080b;
+.noire-hero-texture {
+  background-color: #0a0a0a;
   background-image:
-    radial-gradient(circle at 75% 32%, rgba(0, 212, 255, 0.14) 0%, transparent 50%),
-    radial-gradient(circle at 18% 72%, rgba(0, 229, 255, 0.06) 0%, transparent 45%),
-    linear-gradient(rgba(0, 212, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 212, 255, 0.035) 1px, transparent 1px);
-  background-size: auto, auto, 44px 44px, 44px 44px;
+    radial-gradient(circle at 75% 40%, rgba(255, 255, 255, 0.06) 0%, transparent 55%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.02) 0px,
+      rgba(255, 255, 255, 0.02) 1px,
+      transparent 1px,
+      transparent 14px
+    );
 }
 
-.esale-olive-active {
-  background: linear-gradient(90deg, rgba(230, 255, 79, 0.18) 0%, rgba(212, 240, 60, 0.04) 100%);
-  color: #e6ff4f;
-  border-color: rgba(230, 255, 79, 0.35);
-}
-
-/* Harmonize nested admin child modules (Listing Builder, Studio, Transparency, Reviews) into Esale Dark SaaS UI */
-.esale-admin-scope input:not([type='checkbox']):not([type='radio']):not([type='range']),
-.esale-admin-scope select,
-.esale-admin-scope textarea {
+/* Harmonize nested admin studios inside NOIRÉ dark canvas without breaking logic */
+.noire-admin-scope input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.noire-admin-scope select,
+.noire-admin-scope textarea {
   background-color: #121212;
-  color: #f5f5f5;
-  border-color: #2a2a2a;
-  border-radius: 12px;
+  color: #ffffff;
+  border-color: #333333;
+  border-radius: 0px;
 }
 
-.esale-admin-scope input:focus,
-.esale-admin-scope select:focus,
-.esale-admin-scope textarea:focus {
-  border-color: #e6ff4f !important;
+.noire-admin-scope .bg-white,
+.noire-admin-scope .bg-\[\#FAF9F6\],
+.noire-admin-scope .bg-\[\#F7F6F2\] {
+  background-color: #121212 !important;
+  color: #ffffff;
 }
 
-.esale-admin-scope .bg-white,
-.esale-admin-scope .bg-\[\#FAF9F6\],
-.esale-admin-scope .bg-\[\#F7F6F2\],
-.esale-admin-scope .bg-\[\#121212\] {
-  background-color: #181818 !important;
-  color: #f5f5f5;
+.noire-admin-scope .bg-\[\#EFF6F2\] {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
 }
 
-.esale-admin-scope .bg-\[\#EFF6F2\],
-.esale-admin-scope .bg-\[\#0A0A0A\] {
-  background-color: #222616 !important;
-  color: #e6ff4f !important;
+.noire-admin-scope .border-\[\#E5E2DC\],
+.noire-admin-scope .border-\[\#D6D3CD\],
+.noire-admin-scope .border-\[\#E4E0D8\],
+.noire-admin-scope .border-\[\#F0EDE8\] {
+  border-color: #262626 !important;
 }
 
-.esale-admin-scope .border-\[\#E5E2DC\],
-.esale-admin-scope .border-\[\#D6D3CD\],
-.esale-admin-scope .border-\[\#E4E0D8\],
-.esale-admin-scope .border-\[\#F0EDE8\],
-.esale-admin-scope .border-\[\#262626\],
-.esale-admin-scope .border-\[\#333333\] {
-  border-color: #282828 !important;
+.noire-admin-scope .text-\[\#1C1917\],
+.noire-admin-scope .text-\[\#111827\],
+.noire-admin-scope .text-\[\#191919\] {
+  color: #ffffff !important;
 }
 
-.esale-admin-scope .text-\[\#1C1917\],
-.esale-admin-scope .text-\[\#111827\],
-.esale-admin-scope .text-\[\#191919\] {
-  color: #f5f5f5 !important;
+.noire-admin-scope .text-\[\#57534E\],
+.noire-admin-scope .text-\[\#78716C\],
+.noire-admin-scope .text-\[\#44403C\],
+.noire-admin-scope .text-\[\#A8A29E\] {
+  color: #a1a1aa !important;
 }
 
-.esale-admin-scope .text-\[\#57534E\],
-.esale-admin-scope .text-\[\#78716C\],
-.esale-admin-scope .text-\[\#44403C\],
-.esale-admin-scope .text-\[\#A8A29E\] {
-  color: #9ca3af !important;
+.noire-admin-scope .text-\[\#1B4332\] {
+  color: #ffffff !important;
 }
 
-.esale-admin-scope .text-\[\#1B4332\] {
-  color: #e6ff4f !important;
+.noire-admin-scope .bg-\[\#1B4332\] {
+  background-color: #ffffff !important;
+  color: #0a0a0a !important;
 }
 
-.esale-admin-scope .bg-\[\#1B4332\],
-.esale-admin-scope .bg-\[\#1C1917\] {
-  background-color: #e6ff4f !important;
-  color: #0f0f0f !important;
+.noire-admin-scope .rounded-xl,
+.noire-admin-scope .rounded-2xl,
+.noire-admin-scope .rounded-lg,
+.noire-admin-scope .rounded-md {
+  border-radius: 0px !important;
 }
 
-.esale-admin-scope .rounded-none {
-  border-radius: 12px !important;
-}
-
-/* =====================================================================
-   ENHANCED LIGHT MODE UI (html.light) — Crisp Porcelain + Sky Cyan + Fresh Olive
-   ===================================================================== */
+/* Crisp Warm Editorial Light Mode (html.light) */
 html.light {
   color-scheme: light;
 }
 
 html.light body {
-  background-color: #f4f7fb;
-  color: #0f172a;
+  background-color: #f8f7f3;
+  color: #191919;
 }
 
 html.light a:focus-visible,
@@ -139,130 +126,76 @@ html.light select:focus-visible,
 html.light textarea:focus-visible,
 html.light [role='button']:focus-visible,
 html.light [tabindex]:not([tabindex='-1']):focus-visible {
-  outline: 2px solid #0284c7;
+  outline: 2px solid #191919;
 }
 
-html.light .forma-grid-backdrop {
-  background-color: #f4f8fc;
+html.light .noire-hero-texture {
+  background-color: #f3f0e8;
   background-image:
-    radial-gradient(circle at 75% 30%, rgba(2, 132, 199, 0.1) 0%, transparent 50%),
-    linear-gradient(rgba(2, 132, 199, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(2, 132, 199, 0.045) 1px, transparent 1px);
-  background-size: auto, 44px 44px, 44px 44px;
+    radial-gradient(circle at 75% 40%, rgba(25, 25, 25, 0.05) 0%, transparent 55%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(25, 25, 25, 0.025) 0px,
+      rgba(25, 25, 25, 0.025) 1px,
+      transparent 1px,
+      transparent 14px
+    );
 }
 
-html.light .esale-olive-active {
-  background: linear-gradient(90deg, rgba(132, 204, 22, 0.22) 0%, rgba(132, 204, 22, 0.06) 100%);
-  color: #365314 !important;
-  border-color: rgba(101, 163, 13, 0.45);
-}
-
-/* Surface Elevation & Cards in Light Mode */
-html.light .bg-\[\#05080B\],
-html.light .bg-\[\#05080B\]\/90,
-html.light .bg-\[\#05080B\]\/95,
 html.light .bg-\[\#0A0A0A\],
-html.light .bg-\[\#0A0A0A\]\/85,
 html.light .bg-\[\#0A0A0A\]\/95,
-html.light .bg-\[\#0F0F0F\],
-html.light .bg-\[\#0F0F0F\]\/95 {
-  background-color: #f4f7fb !important;
+html.light .bg-\[\#0A0A0A\]\/90 {
+  background-color: #f8f7f3 !important;
 }
 
-html.light .bg-\[\#0B1117\],
 html.light .bg-\[\#0E0E0E\]:not(.keep-dark-pill),
 html.light .bg-\[\#121212\]:not(.keep-dark-pill),
-html.light .bg-\[\#181818\],
 html.light .bg-\[\#111111\]:not(.keep-dark-pill),
 html.light .bg-\[\#111111\]\/95:not(.keep-dark-pill),
 html.light .bg-\[\#111111\]\/90:not(.keep-dark-pill) {
   background-color: #ffffff !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
 }
 
-html.light .bg-\[\#101922\],
-html.light .bg-\[\#1A1A1A\],
-html.light .bg-\[\#202020\],
-html.light .bg-\[\#2A2A2A\] {
-  background-color: #e9eff6 !important;
-}
-
-html.light .bg-\[\#1F1F1F\],
-html.light .bg-\[\#222222\],
-html.light .bg-\[\#262626\] {
-  background-color: #e2e8f0 !important;
-}
-
-/* Crisp Borders in Light Mode */
-html.light .border-\[\#1F1F1F\],
-html.light .border-\[\#222222\],
-html.light .border-\[\#242424\],
-html.light .border-\[\#262626\],
-html.light .border-\[\#282828\],
-html.light .border-\[\#2A2A2A\],
-html.light .border-\[\#333333\],
-html.light .border-\[\#444444\] {
-  border-color: #cbd5e1 !important;
-}
-
-/* Typography Contrast in Light Mode */
-html.light .text-white,
-html.light .text-\[\#FFFFFF\],
-html.light .text-\[\#F5F5F5\],
-html.light .text-\[\#E4E4E7\] {
-  color: #0f172a !important;
-}
-
-html.light .text-\[\#A1A1AA\],
-html.light .text-\[\#8E8E93\],
-html.light .text-\[\#9CA3AF\] {
-  color: #475569 !important;
-}
-
-/* Cyan Accent Contrast on Porcelain Light */
-html.light .text-\[\#00D4FF\],
-html.light .text-\[\#00E5FF\] {
-  color: #0284c7 !important;
-}
-
-html.light .border-\[\#00D4FF\],
-html.light .border-\[\#00D4FF\]\/60,
-html.light .border-\[\#00D4FF\]\/40,
-html.light .border-\[\#00E5FF\] {
-  border-color: #0284c7 !important;
-}
-
-html.light .bg-\[\#00D4FF\],
-html.light .bg-\[\#00E5FF\] {
-  background-color: #0284c7 !important;
-  color: #ffffff !important;
-}
-
-/* Esale Lime Accent Contrast in Light Mode */
-html.light .text-\[\#E6FF4F\],
-html.light .text-\[\#D4F03C\] {
-  color: #4d7c0f !important;
-}
-
-html.light .bg-\[\#E6FF4F\],
-html.light .bg-\[\#D4F03C\] {
-  background-color: #65a30d !important;
-  color: #ffffff !important;
-}
-
-/* High Contrast Keep-White / Keep-Dark Badges */
 html.light .keep-dark-pill,
 html.light .keep-dark-pill * {
   color: inherit;
 }
 
 html.light .keep-dark-pill {
-  background-color: rgba(15, 23, 42, 0.92) !important;
-  border-color: rgba(2, 132, 199, 0.35) !important;
+  background-color: rgba(17, 17, 17, 0.94) !important;
+  border-color: #2c2c2c !important;
+}
+
+html.light .bg-\[\#1A1A1A\],
+html.light .bg-\[\#2A2A2A\] {
+  background-color: #eeece5 !important;
+}
+
+html.light .bg-\[\#1F1F1F\] {
+  background-color: #e4e0d8 !important;
+}
+
+html.light .border-\[\#1F1F1F\],
+html.light .border-\[\#222222\],
+html.light .border-\[\#262626\],
+html.light .border-\[\#333333\],
+html.light .border-\[\#444444\] {
+  border-color: #d6d3cd !important;
+}
+
+html.light .text-white,
+html.light .text-\[\#FFFFFF\],
+html.light .text-\[\#E4E4E7\] {
+  color: #191919 !important;
+}
+
+html.light .text-\[\#A1A1AA\],
+html.light .text-\[\#8E8E93\] {
+  color: #57534e !important;
 }
 
 html.light .bg-white:not(.keep-badge-bg) {
-  background-color: #0f172a !important;
+  background-color: #191919 !important;
   color: #ffffff !important;
 }
 
@@ -270,69 +203,67 @@ html.light .bg-white:not(.keep-badge-bg) .text-\[\#0A0A0A\] {
   color: #ffffff !important;
 }
 
-html.light .text-\[\#0A0A0A\],
-html.light .text-\[\#05080B\],
-html.light .text-\[\#0F0F0F\] {
+html.light .text-\[\#0A0A0A\] {
   color: #ffffff !important;
 }
 
 html.light .border-white {
-  border-color: #0f172a !important;
+  border-color: #191919 !important;
 }
 
-/* Esale Light Nested Admin Modules */
-html.light .esale-admin-scope input:not([type='checkbox']):not([type='radio']):not([type='range']),
-html.light .esale-admin-scope select,
-html.light .esale-admin-scope textarea {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #cbd5e1 !important;
-}
-
-html.light .esale-admin-scope .bg-white,
-html.light .esale-admin-scope .bg-\[\#FAF9F6\],
-html.light .esale-admin-scope .bg-\[\#F7F6F2\],
-html.light .esale-admin-scope .bg-\[\#121212\],
-html.light .esale-admin-scope .bg-\[\#181818\] {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-}
-
-html.light .esale-admin-scope .bg-\[\#EFF6F2\],
-html.light .esale-admin-scope .bg-\[\#0A0A0A\] {
-  background-color: #f0fdf4 !important;
-  color: #166534 !important;
-}
-
-html.light .esale-admin-scope .border-\[\#E5E2DC\],
-html.light .esale-admin-scope .border-\[\#D6D3CD\],
-html.light .esale-admin-scope .border-\[\#E4E0D8\],
-html.light .esale-admin-scope .border-\[\#F0EDE8\],
-html.light .esale-admin-scope .border-\[\#282828\] {
-  border-color: #e2e8f0 !important;
-}
-
-html.light .esale-admin-scope .text-\[\#1C1917\],
-html.light .esale-admin-scope .text-\[\#111827\],
-html.light .esale-admin-scope .text-\[\#191919\] {
-  color: #0f172a !important;
-}
-
-html.light .esale-admin-scope .text-\[\#1B4332\] {
-  color: #365314 !important;
-}
-
-html.light .esale-admin-scope .bg-\[\#1B4332\],
-html.light .esale-admin-scope .bg-\[\#1C1917\] {
-  background-color: #0f172a !important;
+html.light .hover\:bg-white:hover {
+  background-color: #191919 !important;
   color: #ffffff !important;
 }
 
-html.light .esale-admin-scope .text-\[\#57534E\],
-html.light .esale-admin-scope .text-\[\#78716C\],
-html.light .esale-admin-scope .text-\[\#44403C\],
-html.light .esale-admin-scope .text-\[\#A8A29E\] {
-  color: #475569 !important;
+html.light .hover\:border-white:hover {
+  border-color: #191919 !important;
+}
+
+html.light .noire-admin-scope input:not([type='checkbox']):not([type='radio']):not([type='range']),
+html.light .noire-admin-scope select,
+html.light .noire-admin-scope textarea {
+  background-color: #ffffff;
+  color: #191919;
+  border-color: #d6d3cd;
+}
+
+html.light .noire-admin-scope .bg-white,
+html.light .noire-admin-scope .bg-\[\#FAF9F6\],
+html.light .noire-admin-scope .bg-\[\#F7F6F2\] {
+  background-color: #ffffff !important;
+  color: #191919 !important;
+}
+
+html.light .noire-admin-scope .bg-\[\#EFF6F2\] {
+  background-color: #eeece5 !important;
+  color: #191919 !important;
+}
+
+html.light .noire-admin-scope .border-\[\#E5E2DC\],
+html.light .noire-admin-scope .border-\[\#D6D3CD\],
+html.light .noire-admin-scope .border-\[\#E4E0D8\],
+html.light .noire-admin-scope .border-\[\#F0EDE8\] {
+  border-color: #d6d3cd !important;
+}
+
+html.light .noire-admin-scope .text-\[\#1C1917\],
+html.light .noire-admin-scope .text-\[\#111827\],
+html.light .noire-admin-scope .text-\[\#191919\],
+html.light .noire-admin-scope .text-\[\#1B4332\] {
+  color: #191919 !important;
+}
+
+html.light .noire-admin-scope .bg-\[\#1B4332\] {
+  background-color: #191919 !important;
+  color: #ffffff !important;
+}
+
+html.light .noire-admin-scope .text-\[\#57534E\],
+html.light .noire-admin-scope .text-\[\#78716C\],
+html.light .noire-admin-scope .text-\[\#44403C\],
+html.light .noire-admin-scope .text-\[\#A8A29E\] {
+  color: #57534e !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -364,18 +295,13 @@ html.light .esale-admin-scope .text-\[\#A8A29E\] {
 }
 
 ::-webkit-scrollbar-track {
-  background: #05080b;
+  background: #0a0a0a;
 }
 
 ::-webkit-scrollbar-thumb {
   background: #262626;
-  border-radius: 999px;
 }
 
-html.light ::-webkit-scrollbar-track {
-  background: #f4f7fb;
-}
-
-html.light ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+::-webkit-scrollbar-thumb:hover {
+  background: #52525b;
 }
