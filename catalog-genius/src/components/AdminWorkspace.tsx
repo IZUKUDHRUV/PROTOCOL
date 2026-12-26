@@ -38,6 +38,7 @@ import {
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminImageProcessingPanel } from './AdminImageProcessingPanel';
+import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
 import { AdminProductStudio } from './AdminProductStudio';
 import { AdminReviewChatPanel } from './AdminReviewChatPanel';
 import { AdminTransparencyPanel } from './AdminTransparencyPanel';
@@ -366,6 +367,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               <p className="mt-1 text-[11px] text-[#78716C]">{metrics.totalOrders} orders</p>
             </div>
           </div>
+
+          {/* Monthly Revenue, Product Views & Value, Weekly View & Category Breakdown Graphs */}
+          <AdminAnalyticsGraphs products={products} orders={orders} />
 
           {/* Product Inventory Table */}
           <section className="overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-card">
