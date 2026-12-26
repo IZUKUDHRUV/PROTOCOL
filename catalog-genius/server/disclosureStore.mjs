@@ -247,6 +247,15 @@ export function createSqliteDisclosureStore(db) {
         .all(productId, imageId);
       return rows.map(mapHistoryRow);
     },
+
+    async deleteDisclosuresByImageIds(imageIds = []) {
+      const ids = imageIds.filter(Boolean);
+      if (ids.length === 0) return 0;
+      const placeholders = ids.map(() => '?').join(', ');
+      db.prepare(`DELETE FROM image_disclosure_history WHERE image_id IN (${placeholders})`).run(...ids);
+      const info = db.prepare(`DELETE FROM image_disclosures WHERE image_id IN (${placeholders})`).run(...ids);
+      return Number(info?.changes || 0);
+    },
   };
 }
 
@@ -314,6 +323,16 @@ export function createStateDisclosureStore(state, persistFn) {
       return state.disclosureHistory
         .filter((h) => h.productId === productId && h.imageId === imageId)
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    },
+
+    async deleteDisclosuresByImageIds(imageIds = []) {
+      const set = new Set(imageIds.filter(Boolean));
+      if (set.size === 0) return 0;
+      const before = state.disclosures.length;
+      state.disclosures = state.disclosures.filter((d) => !set.has(d.imageId));
+      state.disclosureHistory = state.disclosureHistory.filter((h) => !set.has(h.imageId));
+      await persistFn();
+      return before - state.disclosures.length;
     },
   };
 }

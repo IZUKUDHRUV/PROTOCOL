@@ -150,6 +150,8 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
   const [isSavingSpecs, setIsSavingSpecs] = useState(false);
   const [isReviewingId, setIsReviewingId] = useState<string | null>(null);
   const [isSavingGalleryId, setIsSavingGalleryId] = useState<string | null>(null);
+  const [isDeletingImageId, setIsDeletingImageId] = useState<string | null>(null);
+  const [isDeletingSession, setIsDeletingSession] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -552,6 +554,55 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
     }
   };
 
+  const handleDeleteGeneratedImage = async (img: StudioGeneratedImage) => {
+    if (isDeletingImageId) return;
+    setIsDeletingImageId(img.id);
+    setError(null);
+    try {
+      const res = await api.deleteStudioImage(img.id);
+      setActiveData((prev) => (prev ? { ...prev, images: res.images } : prev));
+      if (selectedImageId === img.id) {
+        setSelectedImageId(res.images[0]?.id || null);
+      }
+      if (editTargetImageId === img.id) {
+        setEditTargetImageId(null);
+      }
+      for (const updatedProd of res.updatedProducts || []) {
+        onProductUpdated(updatedProd);
+      }
+      onToast('Generated studio image deleted.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete studio image.');
+    } finally {
+      setIsDeletingImageId(null);
+    }
+  };
+
+  const handleDeleteCurrentSession = async () => {
+    if (!activeData || isDeletingSession) return;
+    setIsDeletingSession(true);
+    setError(null);
+    try {
+      const removedId = activeData.session.id;
+      const res = await api.deleteStudioSession(removedId);
+      for (const updatedProd of res.updatedProducts || []) {
+        onProductUpdated(updatedProd);
+      }
+      const nextSessions = sessions.filter((s) => s.id !== removedId);
+      setSessions(nextSessions);
+      if (nextSessions.length > 0) {
+        await handleSwitchSession(nextSessions[0].id);
+      } else {
+        await handleStartNewSession();
+      }
+      onToast('Studio session deleted.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete studio session.');
+    } finally {
+      setIsDeletingSession(false);
+    }
+  };
+
   if (isLoadingSession) {
     return (
       <div className="flex items-center justify-center rounded-xl border border-[#E5E2DC] bg-white py-20 text-xs font-medium text-[#57534E]">
@@ -630,6 +681,19 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
             <Plus className="h-3.5 w-3.5 text-[#1B4332]" />
             New Session
           </button>
+
+          {activeData && (
+            <button
+              type="button"
+              disabled={isDeletingSession}
+              onClick={handleDeleteCurrentSession}
+              title="Delete current studio session and its images"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#F3C5C5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FDF2F2] disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Session
+            </button>
+          )}
         </div>
       </div>
 
@@ -1300,6 +1364,17 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   >
                     <Download className="h-3.5 w-3.5" />
                   </a>
+
+                  <button
+                    type="button"
+                    disabled={isDeletingImageId === selectedImage.id}
+                    onClick={() => handleDeleteGeneratedImage(selectedImage)}
+                    aria-label="Delete generated image"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#F3C5C5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FDF2F2] disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
                 </div>
 
                 {/* Fidelity Review Panel */}

@@ -380,6 +380,27 @@ export const api = {
     });
   },
 
+  async deleteStudioImage(imageId: string): Promise<{
+    deletedImageId: string;
+    images: StudioGeneratedImage[];
+    updatedProducts: ProductListing[];
+  }> {
+    return request(`/api/studio/images/${encodeURIComponent(imageId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async deleteStudioSession(sessionId: string): Promise<{
+    deletedSessionId: string;
+    deletedImagesCount: number;
+    deletedReferencesCount: number;
+    updatedProducts: ProductListing[];
+  }> {
+    return request(`/api/studio/sessions/${encodeURIComponent(sessionId)}`, {
+      method: 'DELETE',
+    });
+  },
+
   // ---- AI TRANSPARENCY & IMAGE DISCLOSURES ----
   async getPublicImageDisclosure(
     productId: string,

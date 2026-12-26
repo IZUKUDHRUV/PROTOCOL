@@ -63,6 +63,18 @@ function mapMessageRow(row) {
   };
 }
 
+function stripMediaUrlsFromImages(images, urlSet, galleryIds = new Set()) {
+  if (!Array.isArray(images) || images.length === 0) return { changed: false, next: images || [] };
+  const remaining = images.filter(
+    (img) => img && !urlSet.has(img.url) && !galleryIds.has(img.id)
+  );
+  if (remaining.length === images.length) return { changed: false, next: images };
+  if (remaining.length > 0 && !remaining.some((img) => img.isPrimary)) {
+    remaining[0] = { ...remaining[0], isPrimary: true };
+  }
+  return { changed: true, next: remaining };
+}
+
 export function createSqliteStudioStore(db) {
   return {
     async getProduct(productId) {
@@ -282,6 +294,53 @@ export function createSqliteStudioStore(db) {
       return this.getImage(imageId);
     },
 
+    async deleteImage(imageId) {
+      const existing = await this.getImage(imageId);
+      if (!existing) return null;
+      db.prepare('DELETE FROM studio_images WHERE id = ?').run(imageId);
+      const urlSet = new Set([existing.publicUrl]);
+      const galleryIds = new Set([`studio-gallery-${existing.id}`]);
+      const updatedProducts = [];
+      const rows = db.prepare('SELECT * FROM products').all();
+      for (const r of rows) {
+        const current = JSON.parse(r.images_json || '[]');
+        const { changed, next } = stripMediaUrlsFromImages(current, urlSet, galleryIds);
+        if (changed) {
+          updatedProducts.push(await this.updateProductImages(r.id, next, 'Just now'));
+        }
+      }
+      return { image: existing, updatedProducts };
+    },
+
+    async deleteSession(sessionId) {
+      const session = await this.getSession(sessionId);
+      if (!session) return null;
+      const references = await this.listReferences(sessionId);
+      const images = await this.listImages(sessionId);
+      db.prepare('DELETE FROM studio_messages WHERE session_id = ?').run(sessionId);
+      db.prepare('DELETE FROM studio_references WHERE session_id = ?').run(sessionId);
+      db.prepare('DELETE FROM studio_images WHERE session_id = ?').run(sessionId);
+      db.prepare('DELETE FROM studio_sessions WHERE id = ?').run(sessionId);
+
+      const urlSet = new Set([
+        ...references.map((r) => r.publicUrl),
+        ...images.map((i) => i.publicUrl),
+      ]);
+      const galleryIds = new Set(images.map((i) => `studio-gallery-${i.id}`));
+      const updatedProducts = [];
+      if (urlSet.size > 0 || galleryIds.size > 0) {
+        const rows = db.prepare('SELECT * FROM products').all();
+        for (const r of rows) {
+          const current = JSON.parse(r.images_json || '[]');
+          const { changed, next } = stripMediaUrlsFromImages(current, urlSet, galleryIds);
+          if (changed) {
+            updatedProducts.push(await this.updateProductImages(r.id, next, 'Just now'));
+          }
+        }
+      }
+      return { session, references, images, updatedProducts };
+    },
+
     async listMessages(sessionId) {
       const rows = db
         .prepare('SELECT * FROM studio_messages WHERE session_id = ? ORDER BY created_at ASC')
@@ -470,6 +529,55 @@ export function createStateStudioStore(state, persistFn) {
       Object.assign(item, patch);
       await persistFn();
       return item;
+    },
+
+    async deleteImage(imageId) {
+      const idx = studio.images.findIndex((i) => i.id === imageId);
+      if (idx === -1) return null;
+      const [removed] = studio.images.splice(idx, 1);
+      const urlSet = new Set([removed.publicUrl]);
+      const galleryIds = new Set([`studio-gallery-${removed.id}`]);
+      const updatedProducts = [];
+      for (const p of state.products) {
+        const { changed, next } = stripMediaUrlsFromImages(p.images, urlSet, galleryIds);
+        if (changed) {
+          p.images = next;
+          p.updatedAt = 'Just now';
+          updatedProducts.push(p);
+        }
+      }
+      await persistFn();
+      return { image: removed, updatedProducts };
+    },
+
+    async deleteSession(sessionId) {
+      const idx = studio.sessions.findIndex((s) => s.id === sessionId);
+      if (idx === -1) return null;
+      const [session] = studio.sessions.splice(idx, 1);
+      const references = studio.references.filter((r) => r.sessionId === sessionId);
+      const images = studio.images.filter((i) => i.sessionId === sessionId);
+      studio.references = studio.references.filter((r) => r.sessionId !== sessionId);
+      studio.images = studio.images.filter((i) => i.sessionId !== sessionId);
+      studio.messages = studio.messages.filter((m) => m.sessionId !== sessionId);
+
+      const urlSet = new Set([
+        ...references.map((r) => r.publicUrl),
+        ...images.map((i) => i.publicUrl),
+      ]);
+      const galleryIds = new Set(images.map((i) => `studio-gallery-${i.id}`));
+      const updatedProducts = [];
+      if (urlSet.size > 0 || galleryIds.size > 0) {
+        for (const p of state.products) {
+          const { changed, next } = stripMediaUrlsFromImages(p.images, urlSet, galleryIds);
+          if (changed) {
+            p.images = next;
+            p.updatedAt = 'Just now';
+            updatedProducts.push(p);
+          }
+        }
+      }
+      await persistFn();
+      return { session, references, images, updatedProducts };
     },
 
     async listMessages(sessionId) {

@@ -273,6 +273,32 @@ async function handleStudioRouteInner({
       sendJson(res, 200, await buildHydratedSession(updated, store));
       return true;
     }
+
+    if (method === 'DELETE') {
+      const removed = await store.deleteSession(sessionId);
+      if (!removed) {
+        sendJson(res, 404, { error: 'Studio session not found.' });
+        return true;
+      }
+      for (const ref of removed.references) {
+        await mediaStorage.deleteImage({ mediaId: ref.id, storagePath: ref.storagePath });
+      }
+      for (const img of removed.images) {
+        await mediaStorage.deleteImage({ mediaId: img.id, storagePath: img.generatedPath });
+      }
+      if (disclosureStore?.deleteDisclosuresByImageIds && removed.images.length > 0) {
+        await disclosureStore.deleteDisclosuresByImageIds(
+          removed.images.map((img) => `studio-gallery-${img.id}`)
+        );
+      }
+      sendJson(res, 200, {
+        deletedSessionId: sessionId,
+        deletedImagesCount: removed.images.length,
+        deletedReferencesCount: removed.references.length,
+        updatedProducts: removed.updatedProducts,
+      });
+      return true;
+    }
   }
 
   // ---- REFERENCE IMAGES UPLOAD ----
@@ -619,6 +645,31 @@ async function handleStudioRouteInner({
     }
     const updated = await store.updateImage(imageId, { approvalStatus });
     sendJson(res, 200, { image: updated });
+    return true;
+  }
+
+  // ---- DELETE GENERATED STUDIO IMAGE ----
+  const deleteImageMatch = /^\/api\/studio\/images\/([^/]+)$/.exec(pathName);
+  if (deleteImageMatch && method === 'DELETE') {
+    const imageId = decodeURIComponent(deleteImageMatch[1]);
+    const removed = await store.deleteImage(imageId);
+    if (!removed) {
+      sendJson(res, 404, { error: 'Generated studio image not found.' });
+      return true;
+    }
+    await mediaStorage.deleteImage({
+      mediaId: removed.image.id,
+      storagePath: removed.image.generatedPath,
+    });
+    if (disclosureStore?.deleteDisclosuresByImageIds) {
+      await disclosureStore.deleteDisclosuresByImageIds([`studio-gallery-${removed.image.id}`]);
+    }
+    const remainingImages = await store.listImages(removed.image.sessionId);
+    sendJson(res, 200, {
+      deletedImageId: imageId,
+      images: remainingImages,
+      updatedProducts: removed.updatedProducts,
+    });
     return true;
   }
 

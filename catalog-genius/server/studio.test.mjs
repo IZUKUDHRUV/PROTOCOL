@@ -574,4 +574,74 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
       else process.env.IMAGE_PROVIDER = prevProvider;
     }
   });
+
+  it('deletes individual studio images and full sessions cleanly across media storage and saved product galleries', async () => {
+    const prodRes = await reqJson(baseUrl, '/api/products', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        id: 'cleanup-prod-01',
+        productNameInput: 'Studio Cleanup Product',
+        askingPrice: '$49.00',
+        generatedTitle: 'Studio Cleanup Product',
+        isPublished: true,
+        draftStatus: 'published',
+      }),
+    });
+    assert.equal(prodRes.status, 201);
+
+    const sessRes = await reqJson(baseUrl, '/api/studio/sessions', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({ productId: 'cleanup-prod-01', productInfo: { name: 'Cleanup' } }),
+    });
+    assert.equal(sessRes.status, 201);
+    const sid = sessRes.data.session.id;
+
+    const genRes = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: 'White background packshot',
+        viewTypes: ['white-background', 'lifestyle'],
+        outputCount: 2,
+      }),
+    });
+    assert.equal(genRes.status, 200);
+    assert.equal(genRes.data.generatedImages.length, 2);
+
+    const [imgA, imgB] = genRes.data.generatedImages;
+    const saveA = await reqJson(baseUrl, `/api/studio/images/${imgA.id}/save-to-product`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({ productId: 'cleanup-prod-01' }),
+    });
+    assert.equal(saveA.status, 200);
+    assert.equal(saveA.data.product.images.length, 1);
+
+    // Deleting imgA removes it from studio, product gallery, and media storage
+    const delImg = await reqJson(baseUrl, `/api/studio/images/${imgA.id}`, adminToken, {
+      method: 'DELETE',
+    });
+    assert.equal(delImg.status, 200);
+    assert.equal(delImg.data.images.length, 1);
+    assert.equal(delImg.data.updatedProducts.length, 1);
+    assert.equal(delImg.data.updatedProducts[0].images.length, 0);
+
+    const mediaGone = await fetch(`${baseUrl}${imgA.publicUrl}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(mediaGone.status, 404);
+
+    // Saving imgB then deleting the whole session removes imgB from both session & product gallery
+    await reqJson(baseUrl, `/api/studio/images/${imgB.id}/save-to-product`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({ productId: 'cleanup-prod-01' }),
+    });
+    const delSess = await reqJson(baseUrl, `/api/studio/sessions/${sid}`, adminToken, {
+      method: 'DELETE',
+    });
+    assert.equal(delSess.status, 200);
+    assert.equal(delSess.data.deletedImagesCount, 1);
+
+    const prodAfter = await reqJson(baseUrl, '/api/products', adminToken);
+    const reloaded = prodAfter.data.products.find((p) => p.id === 'cleanup-prod-01');
+    assert.equal(reloaded.images.length, 0);
+  });
 });
