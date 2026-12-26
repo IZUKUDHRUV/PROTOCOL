@@ -447,6 +447,11 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
     assert.equal(pubGenMediaOk.status, 200);
     assert.equal(pubGenMediaOk.headers.get('content-type'), 'image/png');
 
+    // Public CSV importers (Shopify) can also fetch published studio media without cookies
+    const publicCsvMediaOk = await fetch(`${baseUrl}${editImg.publicUrl}`);
+    assert.equal(publicCsvMediaOk.status, 200);
+    assert.equal(publicCsvMediaOk.headers.get('content-type'), 'image/png');
+
     // Original reference remains strictly private to admins even after publish
     const refStillDenied = await fetch(
       `${baseUrl}${uploadRes.data.references[0].publicUrl}`,

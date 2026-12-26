@@ -154,7 +154,7 @@ async function handleStudioRouteInner({
     res.writeHead(200, {
       'Content-Type': fileData.mimeType || 'image/png',
       'Content-Length': String(fileData.buffer.length),
-      'Cache-Control': user.role === 'admin' ? 'private, max-age=300' : 'public, max-age=300',
+      'Cache-Control': user?.role === 'admin' ? 'private, max-age=300' : 'public, max-age=300',
       'X-Content-Type-Options': 'nosniff',
     });
     res.end(fileData.buffer);
