@@ -173,4 +173,31 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
     const signedDraftFetch = await fetch(`${baseUrl}${signedPath}`);
     assert.equal(signedDraftFetch.status, 200);
   });
+
+  it('gracefully falls back to /tmp & memory when external Upstash KV returns 403 instead of crashing with 500', async () => {
+    const kvErrServer = http.createServer((_req, res) => {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'quota exceeded or forbidden' }));
+    });
+    await new Promise((resolve) => kvErrServer.listen(0, '127.0.0.1', resolve));
+    const kvAddr = kvErrServer.address();
+    process.env.KV_REST_API_URL = `http://127.0.0.1:${kvAddr.port}`;
+    process.env.KV_REST_API_TOKEN = 'test-token';
+    try {
+      const healthRes = await api('/api/index?route=health');
+      assert.equal(healthRes.status, 200);
+      assert.equal(healthRes.data.storageMode, 'kv-fallback-tmp');
+
+      const loginRes = await api('/api/index?route=auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: 'vercel_admin', password: 'password123' }),
+      });
+      assert.equal(loginRes.status, 200);
+      assert.equal(loginRes.data.user.role, 'admin');
+    } finally {
+      delete process.env.KV_REST_API_URL;
+      delete process.env.KV_REST_API_TOKEN;
+      await new Promise((resolve) => kvErrServer.close(resolve));
+    }
+  });
 });

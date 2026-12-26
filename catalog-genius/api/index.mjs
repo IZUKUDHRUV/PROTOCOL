@@ -40,6 +40,7 @@ const TOKEN_SECRET =
   'catalog-genius-dev-hmac-secret-change-me';
 
 let memoryState = null;
+let lastKvStatus = { ok: true, mode: null, error: null };
 
 function emptyState() {
   return {
@@ -80,29 +81,13 @@ async function migrateLoadedState(state) {
   return state;
 }
 
-async function loadState() {
-  const kv = getKvConfig();
-  if (kv) {
-    const res = await fetch(`${kv.url}/get/${encodeURIComponent(STORE_KEY)}`, {
-      headers: { Authorization: `Bearer ${kv.token}` },
-    });
-    if (res.ok) {
-      const payload = await res.json();
-      if (payload && typeof payload.result === 'string' && payload.result) {
-        const parsed = JSON.parse(payload.result);
-        const stateObj = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
-        return await migrateLoadedState(stateObj);
-      }
-    }
-    return emptyState();
-  }
-
-  if (memoryState) return await migrateLoadedState(memoryState);
+function loadFromLocalFallback() {
+  if (memoryState) return memoryState;
   try {
     if (fs.existsSync(TMP_FILE)) {
       const raw = fs.readFileSync(TMP_FILE, 'utf8');
       memoryState = JSON.parse(raw);
-      return await migrateLoadedState(memoryState);
+      return memoryState;
     }
   } catch {
     // Ignore read errors
@@ -111,28 +96,80 @@ async function loadState() {
   return memoryState;
 }
 
-async function saveState(state) {
+async function loadState() {
   const kv = getKvConfig();
   if (kv) {
-    const res = await fetch(kv.url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${kv.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(['SET', STORE_KEY, JSON.stringify(state)]),
-    });
-    if (!res.ok) {
-      throw new Error(`KV persistence failed (${res.status})`);
+    try {
+      const res = await fetch(`${kv.url}/get/${encodeURIComponent(STORE_KEY)}`, {
+        headers: { Authorization: `Bearer ${kv.token}` },
+      });
+      if (res.ok) {
+        lastKvStatus = { ok: true, mode: 'vercel-kv', error: null };
+        const payload = await res.json();
+        if (payload && typeof payload.result === 'string' && payload.result) {
+          const parsed = JSON.parse(payload.result);
+          const stateObj = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
+          memoryState = stateObj;
+          return await migrateLoadedState(stateObj);
+        }
+        return await migrateLoadedState(loadFromLocalFallback());
+      }
+      lastKvStatus = {
+        ok: false,
+        mode: 'kv-fallback-tmp',
+        error: `KV read returned HTTP ${res.status}`,
+      };
+      console.warn(`[kv] GET fallback (${res.status}) -> using /tmp + memory state`);
+    } catch (err) {
+      lastKvStatus = {
+        ok: false,
+        mode: 'kv-fallback-tmp',
+        error: err instanceof Error ? err.message : 'KV read network error',
+      };
+      console.warn('[kv] GET error -> using /tmp + memory state:', lastKvStatus.error);
     }
-    return;
   }
 
+  return await migrateLoadedState(loadFromLocalFallback());
+}
+
+async function saveState(state) {
   memoryState = state;
   try {
     fs.writeFileSync(TMP_FILE, JSON.stringify(state), 'utf8');
   } catch {
     // Ignore /tmp write failures in restricted environments
+  }
+
+  const kv = getKvConfig();
+  if (kv) {
+    try {
+      const res = await fetch(kv.url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${kv.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(['SET', STORE_KEY, JSON.stringify(state)]),
+      });
+      if (!res.ok) {
+        lastKvStatus = {
+          ok: false,
+          mode: 'kv-fallback-tmp',
+          error: `KV write returned HTTP ${res.status}`,
+        };
+        console.warn(`[kv] SET fallback (${res.status}) -> persisted locally in /tmp + memory`);
+        return;
+      }
+      lastKvStatus = { ok: true, mode: 'vercel-kv', error: null };
+    } catch (err) {
+      lastKvStatus = {
+        ok: false,
+        mode: 'kv-fallback-tmp',
+        error: err instanceof Error ? err.message : 'KV write network error',
+      };
+      console.warn('[kv] SET error -> persisted locally in /tmp + memory:', lastKvStatus.error);
+    }
   }
 }
 
@@ -288,10 +325,28 @@ function sanitizeUser(u) {
 export default async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   const pathName = resolveApiPath(req);
-  const storageMode = getKvConfig() ? 'vercel-kv' : 'ephemeral-tmp';
+  const configuredStorageMode = getKvConfig()
+    ? lastKvStatus.ok
+      ? 'vercel-kv'
+      : 'kv-fallback-tmp'
+    : 'ephemeral-tmp';
+
+  if (method === 'GET' && pathName === '/api/health') {
+    await loadState().catch(() => null);
+    return sendJson(res, 200, {
+      ok: true,
+      storageMode: getKvConfig() ? (lastKvStatus.ok ? 'vercel-kv' : 'kv-fallback-tmp') : 'ephemeral-tmp',
+      kvWarning: lastKvStatus.ok ? null : lastKvStatus.error,
+    });
+  }
 
   try {
     const state = await loadState();
+    const storageMode = getKvConfig()
+      ? lastKvStatus.ok
+        ? 'vercel-kv'
+        : 'kv-fallback-tmp'
+      : configuredStorageMode;
 
     // Optional private env-configured admin (set only in private Vercel/server env)
     const envAdminUser = String(process.env.ADMIN_USERNAME || '').trim();
@@ -328,10 +383,6 @@ export default async function handler(req, res) {
       const found = state.users.find((u) => u.id === claims.uid);
       return found ? sanitizeUser(found) : null;
     };
-
-    if (method === 'GET' && pathName === '/api/health') {
-      return sendJson(res, 200, { ok: true, storageMode });
-    }
 
     // ---- AUTH ----
     if (method === 'GET' && pathName === '/api/auth/session') {
