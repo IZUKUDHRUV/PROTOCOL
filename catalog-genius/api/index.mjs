@@ -6,6 +6,11 @@ import { checkStudioRateLimit } from '../server/studioSecurity.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from '../server/disclosureRoutes.mjs';
 import { createStateDisclosureStore } from '../server/disclosureStore.mjs';
 import { getGmailConfigStatus, sendOrderStatusGmail } from '../server/emailNotifier.mjs';
+import { createStateGmailStore } from '../server/gmailManager.mjs';
+import {
+  handleAuthenticatedOverhaulRoute,
+  handlePublicOverhaulRoute,
+} from '../server/overhaulRoutes.mjs';
 import { runImageGenerationAgent } from '../server/imageAgent.mjs';
 import { classifyImageOrigin } from '../server/imageClassifier.mjs';
 import { analyzeImageForProcessing } from '../server/imageProcessor.mjs';
@@ -123,14 +128,12 @@ async function loadState() {
           mode: 'kv-fallback-tmp',
           error: `KV read HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`,
         };
-        console.warn(`[kv] GET fallback (${res.status}) -> ${errBody.slice(0, 140)}`);
       } catch (err) {
         lastKvStatus = {
           ok: false,
           mode: 'kv-fallback-tmp',
           error: err instanceof Error ? err.message : 'KV read network error',
         };
-        console.warn('[kv] GET error:', lastKvStatus.error);
       }
     }
   }
@@ -153,7 +156,6 @@ async function loadState() {
         mode: 'kv-fallback-tmp',
         error: `${lastKvStatus.error ? `${lastKvStatus.error} | ` : ''}Redis TCP: ${msg}`,
       };
-      console.warn('[redis-tcp] GET failed:', msg);
     }
   }
 
@@ -189,14 +191,12 @@ async function saveState(state) {
         mode: 'kv-fallback-tmp',
         error: `KV write HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`,
       };
-      console.warn(`[kv] SET fallback (${res.status}) -> ${errBody.slice(0, 140)}`);
     } catch (err) {
       lastKvStatus = {
         ok: false,
         mode: 'kv-fallback-tmp',
         error: err instanceof Error ? err.message : 'KV write network error',
       };
-      console.warn('[kv] SET error:', lastKvStatus.error);
     }
   }
 
@@ -205,9 +205,8 @@ async function saveState(state) {
     try {
       await runRedisUrlCommand(redisUrl, ['SET', STORE_KEY, JSON.stringify(state)]);
       lastKvStatus = { ok: true, mode: 'redis-tcp', error: null };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Redis TCP SET failed';
-      console.warn('[redis-tcp] SET failed:', msg);
+    } catch {
+      // Fall back cleanly to /tmp + memory
     }
   }
 }
@@ -550,6 +549,21 @@ export default async function handler(req, res) {
       if (handled) return;
     }
 
+    const gmailStore = createStateGmailStore(state, () => saveState(state));
+    const urlObjPublic = new URL(req.url || '/', 'http://127.0.0.1');
+    const publicOverhaulHandled = await handlePublicOverhaulRoute({
+      method,
+      pathName,
+      url: urlObjPublic,
+      req,
+      res,
+      readRawBody: async () =>
+        typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}),
+      gmailStore,
+      sendJson,
+    });
+    if (publicOverhaulHandled) return;
+
     // ---- PROTECTED ROUTES ----
     const user = getAuthUser();
     if (!user) {
@@ -576,6 +590,34 @@ export default async function handler(req, res) {
       });
       if (handled) return;
     }
+
+    const overhaulHandled = await handleAuthenticatedOverhaulRoute({
+      method,
+      pathName,
+      req,
+      res,
+      user,
+      readBody: readJsonBody,
+      gmailStore,
+      sendJson,
+      listReviewsForProduct: async (prodId) =>
+        (Array.isArray(state.reviews) ? state.reviews : []).filter(
+          (r) => r.productId === prodId && r.status === 'published'
+        ),
+      listAllProducts: async () => [...state.products].reverse(),
+      createOrUpdateProduct: async (prod) => {
+        state.products.push(prod);
+        await saveState(state);
+        const [hydrated] = await syncProductDisclosures({
+          store: disclosureStore,
+          products: [prod],
+          actorUser: user,
+          mediaStorage: studioMediaStorage,
+        });
+        return hydrated;
+      },
+    });
+    if (overhaulHandled) return;
 
     // ---- CUSTOMER AI SUPPORT ASSISTANT ----
     if (method === 'POST' && pathName === '/api/assistant/chat') {
@@ -611,6 +653,7 @@ export default async function handler(req, res) {
           publishedReviews,
           customerOrders,
           customerDisplayName: user.displayName,
+          currentProductId: body.currentProductId || null,
         });
         return sendJson(res, 200, out);
       } catch (chatErr) {
@@ -826,6 +869,7 @@ export default async function handler(req, res) {
       }
       const p = await readJsonBody(req);
       const product = {
+        ...p,
         id: String(p.id || `product-${Date.now()}`),
         productNameInput: String(p.productNameInput || 'New Product'),
         sellerNotes: String(p.sellerNotes || ''),

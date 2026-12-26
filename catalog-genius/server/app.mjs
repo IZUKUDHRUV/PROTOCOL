@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { runAdminReviewChat, runCustomerSupportChat } from './customerChat.mjs';
 import {
+  extractProductExtra,
   hashPassword,
   parsePriceToCents,
   rowToOrder,
@@ -8,6 +9,11 @@ import {
   rowToReview,
   verifyPassword,
 } from './db.mjs';
+import { createSqliteGmailStore } from './gmailManager.mjs';
+import {
+  handleAuthenticatedOverhaulRoute,
+  handlePublicOverhaulRoute,
+} from './overhaulRoutes.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from './disclosureRoutes.mjs';
 import { createSqliteDisclosureStore } from './disclosureStore.mjs';
 import { getGmailConfigStatus, sendOrderStatusGmail } from './emailNotifier.mjs';
@@ -40,6 +46,24 @@ function sendJson(res, status, data, extraHeaders = {}) {
     ...extraHeaders,
   });
   res.end(body);
+}
+
+async function readRawBodyText(req, maxBytes = 4 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
 }
 
 async function readJsonBody(req, maxBytes = 12 * 1024 * 1024) {
@@ -110,9 +134,11 @@ function createSessionCookie(token, clear = false, req = null) {
 export function createRequestHandler(db, options = {}) {
   const studioStore = createSqliteStudioStore(db);
   const disclosureStore = createSqliteDisclosureStore(db);
+  const gmailStore = createSqliteGmailStore(db);
   const studioMediaStorage = options.studioMediaStorage || createStudioMediaStorage();
   const studioGeminiService = options.studioGeminiService || createStudioGeminiService();
   const customDetector = options.disclosureDetector;
+  const customVisionAssessor = options.visionAssessor;
   function getAuthenticatedUser(req) {
     const token = getSessionToken(req);
     if (!token) return null;
@@ -302,6 +328,18 @@ export function createRequestHandler(db, options = {}) {
         if (handled) return;
       }
 
+      const publicOverhaulHandled = await handlePublicOverhaulRoute({
+        method,
+        pathName: path,
+        url,
+        req,
+        res,
+        readRawBody: () => readRawBodyText(req),
+        gmailStore,
+        sendJson,
+      });
+      if (publicOverhaulHandled) return;
+
       // Require auth for all product, studio & order routes
       const auth = getAuthenticatedUser(req);
       if (!auth) {
@@ -330,6 +368,74 @@ export function createRequestHandler(db, options = {}) {
         });
         if (handled) return;
       }
+
+      const overhaulHandled = await handleAuthenticatedOverhaulRoute({
+        method,
+        pathName: path,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        gmailStore,
+        customVisionAssessor,
+        sendJson,
+        listReviewsForProduct: async (prodId) =>
+          db
+            .prepare("SELECT * FROM reviews WHERE product_id = ? AND status = 'published' ORDER BY created_at DESC")
+            .all(prodId)
+            .map(rowToReview),
+        listAllProducts: async () =>
+          db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
+        createOrUpdateProduct: async (prod) => {
+          const id = String(prod.id || `product-${Date.now()}`);
+          const priceCents =
+            typeof prod.priceCents === 'number' && prod.priceCents >= 0
+              ? Math.round(prod.priceCents)
+              : parsePriceToCents(prod.askingPrice);
+          const stockQty =
+            typeof prod.stockQty === 'number' && prod.stockQty >= 0 ? Math.floor(prod.stockQty) : 1;
+          db.prepare(`
+            INSERT INTO products (
+              id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
+              marketplace, tone, images_json, generated_title, generated_description,
+              generated_category, generated_tags_json, attributes_json, suggested_price_range,
+              authenticity_json, draft_status, is_published, is_edited, extra_json, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            id,
+            String(prod.productNameInput || 'New Product'),
+            String(prod.sellerNotes || ''),
+            String(prod.askingPrice || '₹0.00'),
+            priceCents,
+            stockQty,
+            String(prod.marketplace || 'shopify'),
+            String(prod.tone || 'balanced'),
+            JSON.stringify(Array.isArray(prod.images) ? prod.images : []),
+            String(prod.generatedTitle || 'New Product Listing'),
+            String(prod.generatedDescription || ''),
+            String(prod.generatedCategory || 'Featured Catalog'),
+            JSON.stringify(Array.isArray(prod.generatedTags) ? prod.generatedTags : []),
+            JSON.stringify(Array.isArray(prod.attributes) ? prod.attributes : []),
+            String(prod.suggestedPriceRange || '₹3,800 – ₹7,999'),
+            JSON.stringify(prod.authenticity || {}),
+            String(prod.draftStatus || 'draft'),
+            prod.isPublished ? 1 : 0,
+            prod.isEdited ? 1 : 0,
+            JSON.stringify(extractProductExtra(prod)),
+            String(prod.updatedAt || 'Just now')
+          );
+          const created = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+          const [hydrated] = await syncProductDisclosures({
+            store: disclosureStore,
+            products: [rowToProduct(created)],
+            actorUser: user,
+            customDetector,
+            mediaStorage: studioMediaStorage,
+          });
+          return hydrated;
+        },
+      });
+      if (overhaulHandled) return;
 
       // ---- CUSTOMER AI SUPPORT ASSISTANT ----
       if (method === 'POST' && path === '/api/assistant/chat') {
@@ -370,6 +476,7 @@ export function createRequestHandler(db, options = {}) {
             publishedReviews,
             customerOrders: orderRows.map(rowToOrder),
             customerDisplayName: user.displayName,
+            currentProductId: body.currentProductId || null,
           });
           return sendJson(res, 200, out);
         } catch (chatErr) {
@@ -603,8 +710,8 @@ export function createRequestHandler(db, options = {}) {
             id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
             marketplace, tone, images_json, generated_title, generated_description,
             generated_category, generated_tags_json, attributes_json, suggested_price_range,
-            authenticity_json, draft_status, is_published, is_edited, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            authenticity_json, draft_status, is_published, is_edited, extra_json, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           id,
           String(p.productNameInput || 'New Product'),
@@ -625,6 +732,7 @@ export function createRequestHandler(db, options = {}) {
           String(p.draftStatus || 'draft'),
           p.isPublished ? 1 : 0,
           p.isEdited ? 1 : 0,
+          JSON.stringify(extractProductExtra(p)),
           String(p.updatedAt || 'Just now')
         );
 
@@ -664,6 +772,10 @@ export function createRequestHandler(db, options = {}) {
               ? Math.floor(p.stockQty)
               : existing.stock_qty;
 
+          const mergedExtra = {
+            ...rowToProduct(existing),
+            ...p,
+          };
           db.prepare(`
             UPDATE products SET
               product_name_input = ?,
@@ -684,6 +796,7 @@ export function createRequestHandler(db, options = {}) {
               draft_status = ?,
               is_published = ?,
               is_edited = ?,
+              extra_json = ?,
               updated_at = ?
             WHERE id = ?
           `).run(
@@ -705,6 +818,7 @@ export function createRequestHandler(db, options = {}) {
             p.draftStatus !== undefined ? String(p.draftStatus) : existing.draft_status,
             p.isPublished !== undefined ? (p.isPublished ? 1 : 0) : existing.is_published,
             p.isEdited !== undefined ? (p.isEdited ? 1 : 0) : existing.is_edited,
+            JSON.stringify(extractProductExtra(mergedExtra)),
             p.updatedAt !== undefined ? String(p.updatedAt) : 'Just now',
             productId
           );

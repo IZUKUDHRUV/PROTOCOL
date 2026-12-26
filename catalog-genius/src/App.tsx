@@ -274,7 +274,7 @@ export function App() {
       const saved = await api.createProduct(newProduct);
       setProducts((prev) => [saved, ...prev]);
       setActiveProductId(saved.id);
-      setAdminTab('builder');
+      setAdminTab('studio-hub');
       showToast('Created new product.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to create product.');

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Archive,
   Check,
   CheckCircle2,
   Copy,
@@ -19,6 +21,8 @@ import {
   downloadShopifyCsv,
   formatShopifyPrice,
 } from '../utils/shopifyCsv';
+import { downloadCatalogZip } from '../utils/simpleZip';
+import { buildWooCommerceCsv, downloadWooCommerceCsv } from '../utils/woocommerceCsv';
 
 interface ShopifyExportModuleProps {
   products: ProductListing[];
@@ -129,6 +133,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       onToast('Select at least one product to export.');
       return;
     }
+    if (!csvPreview.validation.valid) {
+      onToast(`CSV validation error: ${csvPreview.validation.errors[0] || 'Fix missing fields first.'}`);
+      return;
+    }
     const { skippedInlineImageCount, exportedImageCount } = downloadShopifyCsv(
       selectedProducts,
       'shopify-products.csv',
@@ -139,6 +147,54 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
         ? `Downloaded Shopify CSV (${selectedProducts.length} products, ${exportedImageCount} image URLs, ${skippedInlineImageCount} skipped).`
         : `Downloaded Shopify CSV (${selectedProducts.length} product(s), ${exportedImageCount} image URLs).`
     );
+  };
+
+  const handleDownloadWooCsv = () => {
+    if (selectedProducts.length === 0) {
+      onToast('Select at least one product to export.');
+      return;
+    }
+    const out = downloadWooCommerceCsv(selectedProducts, 'woocommerce-products.csv', {
+      origin,
+      signedUrlMap,
+    });
+    onToast(`Downloaded WooCommerce CSV (${out.productCount} products, ${out.exportedImageCount} image URLs).`);
+  };
+
+  const handleDownloadZip = () => {
+    if (selectedProducts.length === 0) {
+      onToast('Select at least one product to package.');
+      return;
+    }
+    const woo = buildWooCommerceCsv(selectedProducts, { origin, signedUrlMap });
+    const guide = [
+      'CATALOG GENIUS — SHOPIFY & WOOCOMMERCE EXPORT PACKAGE',
+      '=====================================================',
+      '',
+      '1. SHOPIFY IMPORT STEPS:',
+      '   - Open Shopify Admin -> Products -> Import.',
+      '   - Upload `shopify-products.csv` from this archive.',
+      '   - Check "Publish new products to all sales channels" if desired, then click Import.',
+      '',
+      '2. WOOCOMMERCE IMPORT STEPS:',
+      '   - Open WordPress Admin -> WooCommerce -> Products -> Import.',
+      '   - Upload `woocommerce-products.csv` and confirm column mapping.',
+      '',
+      `Included products: ${selectedProducts.length}`,
+      `Included variants: ${csvPreview.validation.variantsIncluded}`,
+      `Hosted Image Src URLs: ${csvPreview.validation.imagesIncluded}`,
+    ].join('\n');
+
+    downloadCatalogZip(
+      [
+        { name: 'shopify-products.csv', content: `\uFEFF${csvPreview.csv}` },
+        { name: 'woocommerce-products.csv', content: `\uFEFF${woo.csv}` },
+        { name: 'canonical-products.json', content: JSON.stringify(selectedProducts, null, 2) },
+        { name: 'IMPORT-GUIDE.txt', content: guide },
+      ],
+      'catalog-genius-bundle.zip'
+    );
+    onToast('Downloaded complete Shopify + WooCommerce catalog ZIP bundle.');
   };
 
   const handleCopyCsv = async () => {
@@ -251,17 +307,32 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
 
       {/* Product Selector */}
       <div className="border border-[#262626] bg-[#121212] p-4 space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
             Products to Export ({selectedProducts.length}/{products.length})
           </span>
-          <button
-            type="button"
-            onClick={toggleAll}
-            className="text-[11px] font-semibold uppercase tracking-wider text-white hover:underline"
-          >
-            {allSelected ? 'Deselect All' : 'Select All'}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedIds(
+                  products
+                    .filter((p) => p.approvalStatus === 'approved' || p.isPublished)
+                    .map((p) => p.id)
+                )
+              }
+              className="text-[11px] font-semibold uppercase tracking-wider text-[#34D399] hover:underline"
+            >
+              Export Approved Only
+            </button>
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="text-[11px] font-semibold uppercase tracking-wider text-white hover:underline"
+            >
+              {allSelected ? 'Deselect All' : 'Select All'}
+            </button>
+          </div>
         </div>
 
         {products.length === 0 ? (
@@ -323,7 +394,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 All product photos resolve to public HTTPS <code>Image Src</code> endpoints for direct Shopify import.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleCopyCsv}
@@ -332,6 +403,24 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
               >
                 {copiedCsv ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedCsv ? 'Copied' : 'Copy CSV'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadWooCsv}
+                disabled={selectedProducts.length === 0 || isPreparingUrls}
+                className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-white hover:border-white disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                WooCommerce CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadZip}
+                disabled={selectedProducts.length === 0 || isPreparingUrls}
+                className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-white hover:border-white disabled:opacity-50"
+              >
+                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                Catalogue ZIP
               </button>
               <button
                 type="button"
@@ -345,28 +434,63 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 border border-[#262626] bg-[#0A0A0A] p-3 text-center text-[11px]">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border border-[#262626] bg-[#0A0A0A] p-3 text-center text-[11px]">
             <div>
               <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">Products</span>
-              <span className="font-mono text-sm font-bold text-white">{selectedProducts.length}</span>
+              <span className="font-mono text-sm font-bold text-white">
+                {csvPreview.validation.productsIncluded}
+              </span>
+            </div>
+            <div>
+              <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">Variants</span>
+              <span className="font-mono text-sm font-bold text-white">
+                {csvPreview.validation.variantsIncluded}
+              </span>
             </div>
             <div>
               <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">
-                Image Src URLs Ready
+                Image Src URLs
               </span>
               <span className="font-mono text-sm font-bold text-[#34D399]">
-                {isPreparingUrls ? '…' : csvPreview.exportedImageCount}
+                {isPreparingUrls ? '…' : csvPreview.validation.imagesIncluded}
               </span>
             </div>
             <div>
               <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">
-                Skipped Images
+                Errors
               </span>
-              <span className="font-mono text-sm font-bold text-white">
-                {csvPreview.skippedInlineImageCount}
+              <span
+                className={`font-mono text-sm font-bold ${
+                  csvPreview.validation.errors.length > 0 ? 'text-[#EF4444]' : 'text-[#34D399]'
+                }`}
+              >
+                {csvPreview.validation.errors.length}
+              </span>
+            </div>
+            <div>
+              <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">
+                CSV Status
+              </span>
+              <span
+                className={`font-mono text-xs font-bold uppercase ${
+                  csvPreview.validation.valid ? 'text-[#34D399]' : 'text-[#EF4444]'
+                }`}
+              >
+                {csvPreview.validation.valid ? 'Ready' : 'Blocked'}
               </span>
             </div>
           </div>
+
+          {csvPreview.validation.errors.length > 0 && (
+            <div className="border border-[#522626] bg-[#1A0D0D] px-3 py-2 text-[11px] text-[#FCA5A5] space-y-1">
+              {csvPreview.validation.errors.map((errMsg, idx) => (
+                <p key={idx} className="inline-flex items-center gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  {errMsg}
+                </p>
+              ))}
+            </div>
+          )}
 
           {resolvedImageEntries.length > 0 && (
             <div className="border border-[#262626] bg-[#0A0A0A] p-3 space-y-1.5">
@@ -405,6 +529,18 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           <pre className="max-h-52 overflow-auto border border-[#262626] bg-[#0A0A0A] p-3 font-mono text-[11px] text-[#E4E4E7]">
             {csvPreview.csv}
           </pre>
+
+          <div className="border border-[#262626] bg-[#0A0A0A] p-3 text-[11px] text-[#A1A1AA] space-y-1">
+            <p className="font-semibold uppercase tracking-wider text-white text-[10px]">
+              Shopify Import Instructions
+            </p>
+            <p>
+              1. Click <strong>Download Shopify CSV</strong> (UTF-8 encoded with official 32 Shopify headers).
+            </p>
+            <p>
+              2. In <strong>Shopify Admin → Products → Import</strong>, upload <code>shopify-products.csv</code> and verify preview rows before confirming import.
+            </p>
+          </div>
         </div>
       ) : (
         <form
