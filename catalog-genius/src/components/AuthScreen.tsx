@@ -24,16 +24,6 @@ interface AuthScreenProps {
   onAuthenticated: (user: AuthUser) => void;
 }
 
-function generateQuickShopperCreds() {
-  const suffix = Math.random().toString(36).slice(2, 7);
-  const randPass = `Cg!${Math.random().toString(36).slice(2, 10)}`;
-  return {
-    username: `shopper_${suffix}`,
-    password: randPass,
-    displayName: `Shopper ${suffix.toUpperCase()}`,
-  };
-}
-
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   initialPortal = 'user',
   onAuthenticated,
@@ -58,23 +48,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       window.history.replaceState(null, '', '/admin');
     } else {
       window.history.replaceState(null, '', '/');
-    }
-  };
-
-  const handleInstantShopper = async () => {
-    if (isSubmitting) return;
-    setError(null);
-    setIsSubmitting(true);
-    try {
-      const creds = generateQuickShopperCreds();
-      const res = await api.register(creds.username, creds.password, creds.displayName);
-      onAuthenticated(res.user);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to start instant shopper session.'
-      );
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -463,23 +436,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 )}
               </button>
             </form>
-
-            {portal === 'user' && (
-              <div className="mt-5 border-t border-[#262626] pt-4 space-y-2.5">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleInstantShopper}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-none border border-[#444444] bg-[#0A0A0A] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:border-white hover:bg-[#1A1A1A] disabled:opacity-60"
-                >
-                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  1-Tap Instant Shopper Access
-                </button>
-                <p className="text-center text-[11px] text-[#8E8E93]">
-                  Opens a standard shopper session immediately on mobile or desktop without typing.
-                </p>
-              </div>
-            )}
           </div>
         </div>
       </div>
