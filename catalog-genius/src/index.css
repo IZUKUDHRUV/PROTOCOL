@@ -266,6 +266,40 @@ html.light .noire-admin-scope .text-\[\#A8A29E\] {
   color: #57534e !important;
 }
 
+html.light .bg-\[\#161616\] {
+  background-color: #f3f1ec !important;
+}
+
+html.light .bg-\[\#1A150E\] {
+  background-color: #fef3c7 !important;
+  border-color: #d97706 !important;
+}
+
+html.light .bg-\[\#1A0D0D\] {
+  background-color: #fee2e2 !important;
+  border-color: #dc2626 !important;
+}
+
+html.light .text-\[\#FBBF24\] {
+  color: #92400e !important;
+}
+
+html.light .text-\[\#FCA5A5\] {
+  color: #991b1b !important;
+}
+
+html.light .text-\[\#34D399\] {
+  color: #166534 !important;
+}
+
+html.light ::-webkit-scrollbar-track {
+  background: #f8f7f3;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #d6d3cd;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;

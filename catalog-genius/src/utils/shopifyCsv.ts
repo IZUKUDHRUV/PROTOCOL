@@ -11,13 +11,24 @@ const SHOPIFY_HEADERS = [
   'Published',
   'Option1 Name',
   'Option1 Value',
+  'Option2 Name',
+  'Option2 Value',
+  'Option3 Name',
+  'Option3 Value',
   'Variant SKU',
+  'Variant Grams',
+  'Variant Inventory Tracker',
   'Variant Inventory Qty',
   'Variant Inventory Policy',
   'Variant Fulfillment Service',
   'Variant Price',
+  'Variant Compare At Price',
   'Variant Requires Shipping',
   'Variant Taxable',
+  'Variant Barcode',
+  'Gift Card',
+  'SEO Title',
+  'SEO Description',
   'Image Src',
   'Image Position',
   'Image Alt Text',
@@ -65,11 +76,21 @@ export interface ShopifyCsvOptions {
   signedUrlMap?: Record<string, string>;
 }
 
+export interface ShopifyCsvValidationSummary {
+  valid: boolean;
+  productsIncluded: number;
+  variantsIncluded: number;
+  imagesIncluded: number;
+  errors: string[];
+  warnings: string[];
+}
+
 export interface ShopifyCsvResult {
   csv: string;
   skippedInlineImageCount: number;
   exportedImageCount: number;
   warnings: string[];
+  validation: ShopifyCsvValidationSummary;
 }
 
 function resolveShopifyImageUrl(
@@ -116,7 +137,9 @@ export function buildShopifyCsv(
   const signedUrlMap = options?.signedUrlMap;
   let skippedInlineImageCount = 0;
   let exportedImageCount = 0;
+  let variantsIncluded = 0;
   const warnings: string[] = [];
+  const errors: string[] = [];
   const seenHandles = new Set<string>();
 
   for (const product of products) {
@@ -126,16 +149,45 @@ export function buildShopifyCsv(
     }
     seenHandles.add(handle);
 
-    const brandAttr = product.attributes.find((a) =>
-      /brand|vendor|maker/i.test(a.key)
-    )?.value;
-    const skuAttr = product.attributes.find((a) => /sku|serial|style/i.test(a.key))?.value;
+    const brandAttr =
+      product.vendor ||
+      product.attributes.find((a) => /brand|vendor|maker/i.test(a.key))?.value;
+    const skuAttr =
+      product.sku ||
+      product.attributes.find((a) => /sku|serial|style/i.test(a.key))?.value;
     const vendor = brandAttr || 'Catalog Genius';
-    const type = product.generatedCategory.split('>').pop()?.trim() || 'General';
-    const price = formatShopifyPrice(product.askingPrice, product.priceCents);
-    const qty = product.stockQty ?? 1;
+    const type =
+      product.productType || product.generatedCategory.split('>').pop()?.trim() || 'General';
+    const basePrice = formatShopifyPrice(product.askingPrice, product.priceCents);
+    const compareAtPrice =
+      typeof product.compareAtPriceCents === 'number' && product.compareAtPriceCents > 0
+        ? (product.compareAtPriceCents / 100).toFixed(2)
+        : '';
+    const baseQty = product.stockQty ?? 1;
+    const baseGrams = product.weightGrams ?? 0;
     const isPublished = Boolean(product.isPublished);
     const status = isPublished ? 'active' : 'draft';
+    const seoTitle = (product.seoTitle || product.generatedTitle || '').slice(0, 70);
+    const seoDescription = (
+      product.seoDescription ||
+      product.shortDescription ||
+      product.generatedDescription ||
+      ''
+    )
+      .replace(/\s+/g, ' ')
+      .slice(0, 160);
+
+    if (!product.generatedTitle?.trim()) {
+      errors.push(`Product "${product.id}" is missing a Title.`);
+    }
+    if (Number(basePrice) <= 0) {
+      warnings.push(`"${product.generatedTitle || product.id}" has a ₹0.00 price.`);
+    }
+    if (/^(?:127\.0\.0\.1|localhost)/i.test(origin?.replace(/^https?:\/\//i, '') || '')) {
+      warnings.push(
+        'Localhost image URLs detected — deploy to HTTPS before importing directly into Shopify.'
+      );
+    }
 
     const publicImages = product.images
       .map((img) => ({
@@ -156,7 +208,36 @@ export function buildShopifyCsv(
       );
     }
 
+    const variantList =
+      Array.isArray(product.variants) && product.variants.length > 0
+        ? product.variants
+        : [
+            {
+              id: 'default',
+              option1Name: 'Title',
+              option1Value: 'Default Title',
+              sku: skuAttr || product.id,
+              priceCents: product.priceCents,
+              compareAtPriceCents: product.compareAtPriceCents,
+              stockQty: baseQty,
+              weightGrams: baseGrams,
+              barcode: '',
+            },
+          ];
+
+    variantsIncluded += variantList.length;
+
+    const firstVariant = variantList[0];
     const firstImg = publicImages[0];
+    const firstVariantPrice =
+      typeof firstVariant.priceCents === 'number' && firstVariant.priceCents > 0
+        ? (firstVariant.priceCents / 100).toFixed(2)
+        : basePrice;
+    const firstVariantCompare =
+      typeof firstVariant.compareAtPriceCents === 'number' && firstVariant.compareAtPriceCents > 0
+        ? (firstVariant.compareAtPriceCents / 100).toFixed(2)
+        : compareAtPrice;
+
     rows.push(
       [
         handle,
@@ -167,27 +248,55 @@ export function buildShopifyCsv(
         type,
         product.generatedTags.join(', '),
         isPublished ? 'TRUE' : 'FALSE',
-        'Title',
-        'Default Title',
-        skuAttr || product.id,
-        qty,
+        firstVariant.option1Name || 'Title',
+        firstVariant.option1Value || 'Default Title',
+        firstVariant.option2Name || '',
+        firstVariant.option2Value || '',
+        '',
+        '',
+        firstVariant.sku || skuAttr || product.id,
+        firstVariant.weightGrams ?? baseGrams,
+        'shopify',
+        firstVariant.stockQty ?? baseQty,
         'deny',
         'manual',
-        price,
+        firstVariantPrice,
+        firstVariantCompare,
         'TRUE',
         'TRUE',
+        firstVariant.barcode || '',
+        'FALSE',
+        seoTitle,
+        seoDescription,
         firstImg ? firstImg.resolvedUrl : '',
         firstImg ? 1 : '',
-        firstImg ? `${product.generatedTitle} — ${firstImg.img.angleLabel}` : '',
+        firstImg
+          ? `${product.generatedTitle} — ${firstImg.img.angleLabel}${
+              firstImg.img.disclosure?.customerLabel
+                ? ` (${firstImg.img.disclosure.customerLabel})`
+                : ''
+            }`
+          : '',
         status,
       ]
         .map(csvEscape)
         .join(',')
     );
 
-    // Additional image rows for Shopify CSV
-    for (let i = 1; i < publicImages.length; i++) {
-      const { img, resolvedUrl } = publicImages[i];
+    const maxExtraRows = Math.max(variantList.length - 1, publicImages.length - 1);
+    for (let i = 1; i <= maxExtraRows; i++) {
+      const v = variantList[i];
+      const imgEntry = publicImages[i];
+      const vPrice = v
+        ? typeof v.priceCents === 'number' && v.priceCents > 0
+          ? (v.priceCents / 100).toFixed(2)
+          : basePrice
+        : '';
+      const vCompare =
+        v && typeof v.compareAtPriceCents === 'number' && v.compareAtPriceCents > 0
+          ? (v.compareAtPriceCents / 100).toFixed(2)
+          : '';
+
       rows.push(
         [
           handle,
@@ -199,17 +308,28 @@ export function buildShopifyCsv(
           '',
           '',
           '',
+          v ? v.option1Value || '' : '',
+          '',
+          v ? v.option2Value || '' : '',
+          '',
+          '',
+          v ? v.sku || '' : '',
+          v ? v.weightGrams ?? baseGrams : '',
+          v ? 'shopify' : '',
+          v ? v.stockQty ?? baseQty : '',
+          v ? 'deny' : '',
+          v ? 'manual' : '',
+          vPrice,
+          vCompare,
+          v ? 'TRUE' : '',
+          v ? 'TRUE' : '',
+          v ? v.barcode || '' : '',
           '',
           '',
           '',
-          '',
-          '',
-          '',
-          '',
-          '',
-          resolvedUrl,
-          i + 1,
-          `${product.generatedTitle} — ${img.angleLabel}`,
+          imgEntry ? imgEntry.resolvedUrl : '',
+          imgEntry ? i + 1 : '',
+          imgEntry ? `${product.generatedTitle} — ${imgEntry.img.angleLabel}` : '',
           '',
         ]
           .map(csvEscape)
@@ -218,11 +338,20 @@ export function buildShopifyCsv(
     }
   }
 
+  const dedupWarnings = Array.from(new Set(warnings));
   return {
     csv: rows.join('\r\n'),
     skippedInlineImageCount,
     exportedImageCount,
-    warnings,
+    warnings: dedupWarnings,
+    validation: {
+      valid: errors.length === 0 && products.length > 0,
+      productsIncluded: products.length,
+      variantsIncluded,
+      imagesIncluded: exportedImageCount,
+      errors,
+      warnings: dedupWarnings,
+    },
   };
 }
 
@@ -231,10 +360,8 @@ export function downloadShopifyCsv(
   filename = 'shopify-products.csv',
   options?: ShopifyCsvOptions
 ) {
-  const { csv, skippedInlineImageCount, exportedImageCount, warnings } = buildShopifyCsv(
-    products,
-    options
-  );
+  const { csv, skippedInlineImageCount, exportedImageCount, warnings, validation } =
+    buildShopifyCsv(products, options);
   // Prepend UTF-8 BOM so Shopify & Excel decode ₹ and non-ASCII text accurately
   const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -245,5 +372,5 @@ export function downloadShopifyCsv(
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  return { skippedInlineImageCount, exportedImageCount, warnings };
+  return { skippedInlineImageCount, exportedImageCount, warnings, validation };
 }

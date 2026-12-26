@@ -1737,6 +1737,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       />
 
       <CustomerAssistantWidget
+        currentProductId={selectedProductId}
         elevateMobile={page === 'product'}
         onAction={(act: AssistantAction) => {
           if (act.type === 'open_orders') {

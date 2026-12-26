@@ -1,4 +1,167 @@
+import crypto from 'node:crypto';
 import tls from 'node:tls';
+
+export const DEFAULT_GMAIL_PREFERENCES = {
+  enabled: true,
+  recipientEmail: '',
+  events: {
+    new_order: true,
+    order_paid: true,
+    order_fulfilled: true,
+    order_cancelled: true,
+    refund_issued: true,
+  },
+};
+
+export function getGmailOAuthEnvConfig(origin = '') {
+  const clientId = String(process.env.GOOGLE_CLIENT_ID || process.env.GMAIL_CLIENT_ID || '').trim();
+  const clientSecret = String(
+    process.env.GOOGLE_CLIENT_SECRET || process.env.GMAIL_CLIENT_SECRET || ''
+  ).trim();
+  const redirectUri = String(
+    process.env.GMAIL_REDIRECT_URI ||
+      (origin ? `${origin.replace(/\/$/, '')}/api/admin/gmail/oauth/callback` : '')
+  ).trim();
+  return {
+    oauthConfigured: Boolean(clientId && clientSecret),
+    clientId,
+    clientSecret,
+    redirectUri,
+  };
+}
+
+export function buildGmailOAuthUrl({ origin = '', stateToken = '' } = {}) {
+  const cfg = getGmailOAuthEnvConfig(origin);
+  if (!cfg.oauthConfigured) {
+    throw Object.assign(
+      new Error('Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server environment to connect Gmail via OAuth.'),
+      { statusCode: 400 }
+    );
+  }
+  const params = new URLSearchParams({
+    client_id: cfg.clientId,
+    redirect_uri: cfg.redirectUri,
+    response_type: 'code',
+    access_type: 'offline',
+    prompt: 'consent',
+    scope: 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email',
+    state: stateToken || 'catalog-genius',
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+}
+
+export async function exchangeGmailOAuthCode({ code, origin = '' }) {
+  const cfg = getGmailOAuthEnvConfig(origin);
+  if (!cfg.oauthConfigured) {
+    throw Object.assign(new Error('Google OAuth client credentials missing.'), { statusCode: 400 });
+  }
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code,
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
+      redirect_uri: cfg.redirectUri,
+      grant_type: 'authorization_code',
+    }),
+  });
+  const tokens = await tokenRes.json().catch(() => ({}));
+  if (!tokenRes.ok || !tokens.access_token) {
+    throw Object.assign(
+      new Error(tokens.error_description || tokens.error || 'Failed to exchange Gmail OAuth code.'),
+      { statusCode: 502 }
+    );
+  }
+
+  let email = null;
+  try {
+    const profileRes = await fetch('https://oauth2.googleapis.com/userinfo/v2/me', {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+    });
+    const profile = await profileRes.json();
+    email = profile?.email || null;
+  } catch {
+    // Optional profile lookup
+  }
+
+  return {
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token || null,
+    expiresAt: Date.now() + Number(tokens.expires_in || 3600) * 1000,
+    email,
+  };
+}
+
+export function verifyShopifyWebhookHmac(rawBody, hmacHeader, secret = process.env.SHOPIFY_WEBHOOK_SECRET) {
+  const cleanSecret = String(secret || '').trim();
+  if (!cleanSecret) return { verified: false, skipped: true };
+  if (!hmacHeader) return { verified: false, skipped: false };
+  const digest = crypto
+    .createHmac('sha256', cleanSecret)
+    .update(rawBody || '', 'utf8')
+    .digest('base64');
+  try {
+    const valid = crypto.timingSafeEqual(Buffer.from(digest), Buffer.from(String(hmacHeader)));
+    return { verified: valid, skipped: false };
+  } catch {
+    return { verified: false, skipped: false };
+  }
+}
+
+export function mapShopifyWebhookTopic(topic = '') {
+  const t = String(topic || '').toLowerCase();
+  if (t.includes('refund')) return 'refund_issued';
+  if (t.includes('cancel')) return 'order_cancelled';
+  if (t.includes('fulfill')) return 'order_fulfilled';
+  if (t.includes('paid')) return 'order_paid';
+  return 'new_order';
+}
+
+export function buildShopifyEventEmail({ eventType, payload = {} }) {
+  const orderName = payload.name || `#${payload.order_number || payload.id || 'SHOPIFY'}`;
+  const total = payload.total_price ? `${payload.total_price} ${payload.currency || 'INR'}` : '';
+  const customer =
+    payload.customer?.first_name || payload.email || payload.contact_email || 'Customer';
+
+  const titles = {
+    new_order: `New Shopify Order ${orderName}`,
+    order_paid: `Payment Confirmed for ${orderName}`,
+    order_fulfilled: `Order ${orderName} Fulfilled`,
+    order_cancelled: `Order ${orderName} Cancelled`,
+    refund_issued: `Refund Processed for ${orderName}`,
+  };
+
+  const subject = `[Catalog Genius × Shopify] ${titles[eventType] || `Order Update ${orderName}`}`;
+  const text = [
+    `Shopify Store Event: ${titles[eventType] || eventType}`,
+    `Order: ${orderName}`,
+    total ? `Total: ${total}` : '',
+    `Customer: ${customer}`,
+    payload.financial_status ? `Financial Status: ${payload.financial_status}` : '',
+    payload.fulfillment_status ? `Fulfillment Status: ${payload.fulfillment_status}` : '',
+    '',
+    'Shopify remains the source of truth for order state and fulfilment.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const html = `
+  <div style="font-family:Inter,Arial,sans-serif;max-width:540px;margin:0 auto;border:1px solid #262626;background:#ffffff;color:#111111;">
+    <div style="background:#0a0a0a;color:#ffffff;padding:18px 22px;">
+      <p style="margin:0;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#a1a1aa;">SHOPIFY STORE NOTIFICATION</p>
+      <h2 style="margin:6px 0 0;font-size:18px;">${titles[eventType] || 'Shopify Order Update'}</h2>
+    </div>
+    <div style="padding:20px 22px;font-size:13px;line-height:1.6;">
+      <p><strong>Order:</strong> ${orderName}</p>
+      ${total ? `<p><strong>Amount:</strong> ${total}</p>` : ''}
+      <p><strong>Customer:</strong> ${customer}</p>
+      <p style="font-size:12px;color:#57534e;margin-top:14px;">Triggered automatically from your connected Shopify store events.</p>
+    </div>
+  </div>`;
+
+  return { subject, text, html };
+}
 
 function encodeBase64(str) {
   return Buffer.from(String(str || ''), 'utf8').toString('base64');
@@ -261,4 +424,106 @@ export async function sendOrderStatusGmail({ order, recipientEmail, customTransp
       socket.end();
     }
   }
+}
+
+export async function sendRawGmailNotification({
+  recipient,
+  subject,
+  text,
+  html,
+  oauthState = null,
+  customTransport = null,
+}) {
+  const timestamp = new Date().toISOString();
+  if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+    return {
+      sent: false,
+      provider: 'none',
+      reason: 'Missing valid recipient email address.',
+      timestamp,
+    };
+  }
+
+  if (typeof customTransport === 'function') {
+    await customTransport({ to: recipient, subject, text, html });
+    return { sent: true, provider: 'custom-transport', timestamp };
+  }
+
+  if (oauthState?.accessToken) {
+    try {
+      const boundary = `cg-oauth-${Date.now().toString(36)}`;
+      const mime = [
+        `From: ${oauthState.email || 'me'}`,
+        `To: ${recipient}`,
+        `Subject: ${subject}`,
+        'MIME-Version: 1.0',
+        `Content-Type: multipart/alternative; boundary="${boundary}"`,
+        '',
+        `--${boundary}`,
+        'Content-Type: text/plain; charset="UTF-8"',
+        '',
+        text,
+        '',
+        `--${boundary}`,
+        'Content-Type: text/html; charset="UTF-8"',
+        '',
+        html,
+        '',
+        `--${boundary}--`,
+      ].join('\r\n');
+
+      const rawEncoded = Buffer.from(mime, 'utf8')
+        .toString('base64')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+
+      const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${oauthState.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ raw: rawEncoded }),
+      });
+      if (res.ok) {
+        return { sent: true, provider: 'gmail-oauth', timestamp };
+      }
+      const errData = await res.json().catch(() => ({}));
+      return {
+        sent: false,
+        provider: 'gmail-oauth',
+        reason: errData?.error?.message || `Gmail API error (${res.status})`,
+        timestamp,
+      };
+    } catch (err) {
+      return {
+        sent: false,
+        provider: 'gmail-oauth',
+        reason: err instanceof Error ? err.message : 'Gmail OAuth send error',
+        timestamp,
+      };
+    }
+  }
+
+  const cfg = getGmailConfigStatus();
+  if (!cfg.configured) {
+    return {
+      sent: false,
+      provider: 'gmail-oauth',
+      reason: 'Connect Gmail OAuth or configure GMAIL_USER & GMAIL_APP_PASSWORD in server environment.',
+      timestamp,
+    };
+  }
+
+  const res = await sendOrderStatusGmail({
+    order: { id: 'SHOPIFY-EVT', status: 'Confirmed', items: [], shippingAddress: '', totalCents: 0 },
+    recipientEmail: recipient,
+  });
+  return {
+    sent: Boolean(res.sent),
+    provider: res.provider || 'gmail-smtp',
+    reason: res.reason || null,
+    timestamp,
+  };
 }

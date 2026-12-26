@@ -1,30 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownUp,
   ArrowUpRight,
-  Camera,
   Eye,
   EyeOff,
-  FileEdit,
   FileSpreadsheet,
   IndianRupee,
   LayoutGrid,
-  Mail,
   MessageSquareText,
   Package,
-  Play,
+  Plug,
   Plus,
   Search,
+  Settings,
   ShieldCheck,
-  SlidersHorizontal,
+  Sparkles,
   Store,
   Trash2,
-  Truck,
-  Users,
   X,
 } from 'lucide-react';
-import { api, formatCents } from '../api/client';
+import { formatCents } from '../api/client';
 import {
   AdminUserRecord,
   AuthenticityStatus,
@@ -37,14 +33,13 @@ import {
   ProductListing,
   SellerDeclarationOption,
 } from '../types/catalog';
-import { AdminImageProcessingPanel } from './AdminImageProcessingPanel';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
-import { AdminProductStudio } from './AdminProductStudio';
+import { AdminIntegrationsPanel, AdminSettingsPanel } from './AdminIntegrationsAndSettings';
 import { AdminReviewChatPanel } from './AdminReviewChatPanel';
 import { AdminTransparencyPanel } from './AdminTransparencyPanel';
+import { AdminUnifiedStudio, UnifiedStudioStep } from './AdminUnifiedStudio';
 import { ShopifyExportModal } from './ShopifyExportModal';
 import { ShopifyExportModule } from './ShopifyExportModule';
-import { AdminListingBuilder } from './AdminListingBuilder';
 import { UserStorefrontView } from './UserStorefrontView';
 
 export type AdminTab =
@@ -53,13 +48,13 @@ export type AdminTab =
   | 'builder'
   | 'product-studio'
   | 'image-processing'
+  | 'catalog'
   | 'transparency'
   | 'review-chat'
+  | 'storefront'
   | 'shopify-export'
-  | 'orders'
-  | 'storefront';
-
-type StudioSubMode = 'builder' | 'product-studio' | 'image-processing';
+  | 'integrations'
+  | 'settings';
 
 interface AdminWorkspaceProps {
   currentUser: AuthUser;
@@ -93,7 +88,6 @@ interface AdminWorkspaceProps {
 }
 
 const AUTH_STATUSES: AuthenticityStatus[] = ['No obvious concerns', 'Needs review', 'High risk'];
-const ORDER_STATUSES: OrderStatus[] = ['Confirmed', 'Packed', 'Shipped', 'Delivered'];
 
 export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   currentUser,
@@ -113,8 +107,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onSaveBuilder,
   onQuickUpdateProduct,
   onDeleteProduct,
-  onUpdateOrderStatus,
-  onOrdersReplaced,
+  onUpdateOrderStatus: _onUpdateOrderStatus,
+  onOrdersReplaced: _onOrdersReplaced,
   onUpdateUserRole,
   onDeleteUser,
   onCreateProductWithImage,
@@ -137,52 +131,16 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     message: string;
     onConfirm: () => Promise<void> | void;
   } | null>(null);
-  const [userQuery, setUserQuery] = useState('');
   const [isExportOpen, setIsExportOpen] = useState(false);
-  const [studioMode, setStudioMode] = useState<StudioSubMode>('builder');
-  const [isRunningAutomation, setIsRunningAutomation] = useState(false);
-  const [gmailStatus, setGmailStatus] = useState<{
-    configured: boolean;
-    user: string | null;
-  } | null>(null);
+  const [trustSubView, setTrustSubView] = useState<'disclosures' | 'review-ai'>('disclosures');
 
-  const effectiveStudioMode: StudioSubMode =
-    activeTab === 'builder' || activeTab === 'product-studio' || activeTab === 'image-processing'
-      ? activeTab
-      : studioMode;
   const isStudioHubOpen =
     activeTab === 'studio-hub' ||
     activeTab === 'builder' ||
     activeTab === 'product-studio' ||
     activeTab === 'image-processing';
-
-  useEffect(() => {
-    if (activeTab === 'orders') {
-      api
-        .getGmailNotificationStatus()
-        .then((res) => setGmailStatus({ configured: res.configured, user: res.user }))
-        .catch(() => setGmailStatus(null));
-    }
-  }, [activeTab]);
-
-  const handleRunAutomation = async () => {
-    if (isRunningAutomation) return;
-    setIsRunningAutomation(true);
-    try {
-      const res = await api.runOrderAutomation();
-      if (onOrdersReplaced) onOrdersReplaced(res.orders);
-      const sentCount = res.progressed.filter((p) => p.emailSent).length;
-      onToast(
-        res.progressedCount === 0
-          ? 'No pending auto-fulfilment orders needed advancing.'
-          : `Advanced ${res.progressedCount} order(s) (${sentCount} Gmail alert(s) sent).`
-      );
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Order automation failed.');
-    } finally {
-      setIsRunningAutomation(false);
-    }
-  };
+  const studioInitialStep: UnifiedStudioStep =
+    activeTab === 'product-studio' || activeTab === 'image-processing' ? 2 : 1;
 
   const activeListing = products.find((p) => p.id === activeProductId) || products[0];
 
@@ -258,30 +216,25 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     }
   };
 
-  const filteredUsers = useMemo(() => {
-    if (!userQuery.trim()) return users;
-    const q = userQuery.toLowerCase();
-    return users.filter(
-      (u) => u.username.toLowerCase().includes(q) || u.displayName.toLowerCase().includes(q)
-    );
-  }, [users, userQuery]);
-
   return (
     <div className={`space-y-6 ${activeTab !== 'storefront' ? 'noire-admin-scope' : ''}`}>
-      {/* Sub-navigation Tabs */}
+      {/* Primary 8-Section Vendor Navigation */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[#1F1F1F] pb-3">
         <div className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
           {[
-            { id: 'overview', label: 'Admin Panel', Icon: LayoutGrid },
-            { id: 'studio-hub', label: 'Product & Image Studio', Icon: Camera },
-            { id: 'transparency', label: 'AI Transparency', Icon: ShieldCheck },
-            { id: 'review-chat', label: 'Customer Review AI', Icon: MessageSquareText },
+            { id: 'overview', label: 'Dashboard', Icon: LayoutGrid },
+            { id: 'studio-hub', label: 'AI Studio', Icon: Sparkles },
+            { id: 'catalog', label: 'Product Catalog', Icon: Package },
+            { id: 'transparency', label: 'Authenticity & Trust', Icon: ShieldCheck },
+            { id: 'storefront', label: 'Storefront Preview', Icon: Store },
             { id: 'shopify-export', label: 'Shopify Export', Icon: FileSpreadsheet },
-            { id: 'orders', label: `Orders (${orders.length})`, Icon: Package },
-            { id: 'storefront', label: 'Storefront View', Icon: Store },
+            { id: 'integrations', label: 'Integrations', Icon: Plug },
+            { id: 'settings', label: 'Settings', Icon: Settings },
           ].map(({ id, label, Icon }) => {
             const active =
-              activeTab === id || (id === 'studio-hub' && isStudioHubOpen);
+              activeTab === id ||
+              (id === 'studio-hub' && isStudioHubOpen) ||
+              (id === 'transparency' && activeTab === 'review-chat');
             return (
               <button
                 key={id}
@@ -319,57 +272,114 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         </div>
       </div>
 
-      {/* OVERVIEW / ADMIN PANEL */}
+      {/* DASHBOARD OVERVIEW */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
               <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
-                <span>Catalog Items</span>
+                <span>Canonical Products</span>
                 <Package className="h-4 w-4 text-[#1B4332]" />
               </div>
               <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">
                 {metrics.totalProducts}
               </p>
               <p className="mt-1 text-[11px] text-[#78716C]">
-                {metrics.published} published • {metrics.hidden} hidden
+                {metrics.published} published • {metrics.hidden} drafts
               </p>
             </div>
 
             <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
               <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
-                <span>Review Alerts</span>
+                <span>Authenticity Alerts</span>
                 <AlertTriangle className="h-4 w-4 text-[#B45309]" />
               </div>
               <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">{metrics.flagged}</p>
-              <p className="mt-1 text-[11px] text-[#78716C]">Needs review or High risk</p>
+              <p className="mt-1 text-[11px] text-[#78716C]">Needs review or flagged photos</p>
             </div>
 
             <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
               <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
-                <span>Accounts</span>
-                <Users className="h-4 w-4 text-[#57534E]" />
+                <span>Images Tracked</span>
+                <ShieldCheck className="h-4 w-4 text-[#57534E]" />
               </div>
               <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">
-                {metrics.totalUsers}
+                {products.reduce((s, p) => s + p.images.length, 0)}
               </p>
-              <p className="mt-1 text-[11px] text-[#78716C]">Registered users</p>
+              <p className="mt-1 text-[11px] text-[#78716C]">Individual image disclosures</p>
             </div>
 
             <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
               <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
-                <span>Revenue</span>
+                <span>Catalog Value</span>
                 <IndianRupee className="h-4 w-4 text-[#1B4332]" />
               </div>
               <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">
-                {formatCents(metrics.revenueCents)}
+                {formatCents(
+                  products.reduce((s, p) => s + getPriceNum(p), 0)
+                )}
               </p>
-              <p className="mt-1 text-[11px] text-[#78716C]">{metrics.totalOrders} orders</p>
+              <p className="mt-1 text-[11px] text-[#78716C]">Shopify &amp; WooCommerce ready</p>
             </div>
+          </div>
+
+          {/* Primary Pipeline Quick Actions */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => onChangeTab('studio-hub')}
+              className="flex items-center justify-between border border-[#262626] bg-[#121212] p-4 text-left hover:border-white transition"
+            >
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-white">
+                  1. AI Studio — Product Creation
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                  Input → Generate Views → Fidelity → Listing Copy
+                </p>
+              </div>
+              <ArrowUpRight className="h-4 w-4 text-white shrink-0" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTab('transparency')}
+              className="flex items-center justify-between border border-[#262626] bg-[#121212] p-4 text-left hover:border-white transition"
+            >
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-white">
+                  2. Authenticity &amp; Forensics Lab
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                  Heatmaps, C2PA, compression &amp; Review Copilot
+                </p>
+              </div>
+              <ArrowUpRight className="h-4 w-4 text-white shrink-0" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTab('shopify-export')}
+              className="flex items-center justify-between border border-[#262626] bg-[#121212] p-4 text-left hover:border-white transition"
+            >
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-white">
+                  3. Export to Shopify &amp; Woo
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                  Validated 32-column CSV, Admin API &amp; ZIP bundle
+                </p>
+              </div>
+              <ArrowUpRight className="h-4 w-4 text-white shrink-0" />
+            </button>
           </div>
 
           {/* Monthly Revenue, Product Views & Value, Weekly View & Category Breakdown Graphs */}
           <AdminAnalyticsGraphs products={products} orders={orders} />
+        </div>
+      )}
+
+      {/* PRODUCT CATALOG PAGE */}
+      {activeTab === 'catalog' && (
+        <div className="space-y-4">
 
           {/* Product Inventory Table */}
           <section className="overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-card">
@@ -732,211 +742,88 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             )}
           </section>
 
-          {/* Users & Roles */}
-          <section className="overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-card">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] px-5 py-4">
-              <div>
-                <h2 className="text-sm font-bold text-[#1C1917]">User Accounts</h2>
-                <p className="text-xs text-[#78716C]">Manage shopper and admin roles.</p>
-              </div>
-              <input
-                type="search"
-                value={userQuery}
-                onChange={(e) => setUserQuery(e.target.value)}
-                placeholder="Search users…"
-                className="w-full sm:w-52 rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] px-3 py-1.5 text-xs focus:border-[#1B4332] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#E5E2DC] bg-[#FAF9F6] text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
-                  <tr>
-                    <th className="px-4 py-2.5">User</th>
-                    <th className="px-4 py-2.5">Role</th>
-                    <th className="px-4 py-2.5">Created</th>
-                    <th className="px-4 py-2.5 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0EDE8]">
-                  {filteredUsers.map((u) => {
-                    const isSelf = u.id === currentUser.id;
-                    return (
-                      <tr key={u.id}>
-                        <td className="px-4 py-2.5">
-                          <span className="font-semibold text-[#1C1917]">{u.displayName}</span>{' '}
-                          <span className="font-mono text-[11px] text-[#78716C]">@{u.username}</span>
-                          {isSelf && (
-                            <span className="ml-1.5 rounded bg-[#EFF6F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#1B4332]">
-                              You
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <select
-                            disabled={isSelf}
-                            value={u.role}
-                            onChange={(e) =>
-                              onUpdateUserRole(u.id, e.target.value as 'admin' | 'user')
-                            }
-                            className="rounded border border-[#D6D3CD] bg-white px-2 py-1 text-[11px] font-semibold disabled:opacity-60"
-                          >
-                            <option value="user">user</option>
-                            <option value="admin">admin</option>
-                          </select>
-                        </td>
-                        <td className="px-4 py-2.5 text-[11px] text-[#78716C]">
-                          {new Date(u.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            disabled={isSelf}
-                            onClick={() =>
-                              setConfirmAction({
-                                title: `Remove user @${u.username}?`,
-                                message: 'This permanently deletes the account.',
-                                onConfirm: () => onDeleteUser(u.id),
-                              })
-                            }
-                            aria-label={`Delete ${u.username}`}
-                            className="rounded border border-[#D6D3CD] p-1 text-[#78716C] hover:text-[#991B1B] disabled:opacity-30"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
         </div>
       )}
 
-      {/* UNIFIED PRODUCT & IMAGE STUDIO HUB (Listing Builder + AI Product Studio + Image Processing) */}
+      {/* AI STUDIO — UNIFIED PRODUCT CREATION */}
       {isStudioHubOpen && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white px-4 py-3 shadow-card">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { id: 'builder' as StudioSubMode, label: '1. Listing Builder & Publish', Icon: FileEdit },
-                { id: 'product-studio' as StudioSubMode, label: '2. AI Photo Generation', Icon: Camera },
-                { id: 'image-processing' as StudioSubMode, label: '3. Image Processing & Optimize', Icon: SlidersHorizontal },
-              ].map(({ id, label, Icon }) => {
-                const selected = effectiveStudioMode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setStudioMode(id);
-                      onChangeTab('studio-hub');
-                    }}
-                    className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition ${
-                      selected
-                        ? 'border-white bg-white text-[#0A0A0A]'
-                        : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA] hover:text-white'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+        <AdminUnifiedStudio
+          products={products}
+          activeListing={activeListing}
+          activeProductId={activeProductId}
+          initialSubStep={studioInitialStep}
+          isGenerating={isGenerating}
+          isSaving={isSaving}
+          onSelectProduct={onSelectProduct}
+          onCreateProduct={onCreateProduct}
+          onChangeField={onChangeField}
+          onAddImages={onAddImages}
+          onRemoveImage={onRemoveImage}
+          onSetPrimaryImage={onSetPrimaryImage}
+          onRegenerate={onRegenerate}
+          onSaveBuilder={onSaveBuilder}
+          onProductUpdated={onProductUpdated}
+          onCreateProductWithImage={onCreateProductWithImage}
+          onOpenStorefrontPreview={() => onChangeTab('storefront')}
+          onOpenShopifyExport={() => onChangeTab('shopify-export')}
+          onToast={onToast}
+        />
+      )}
 
-            {products.length > 0 && (
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-[11px] uppercase tracking-wider text-[#78716C]">Product:</span>
-                <select
-                  aria-label="Active workspace product"
-                  value={activeListing?.id || ''}
-                  onChange={(e) => onSelectProduct(e.target.value)}
-                  className="border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1C1917]"
-                >
-                  {products.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.generatedTitle.slice(0, 42)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+      {/* AUTHENTICITY & TRUST (Forensics Lab + Disclosures + Customer Review AI) */}
+      {(activeTab === 'transparency' || activeTab === 'review-chat') && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 border border-[#262626] bg-[#121212] p-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTrustSubView('disclosures');
+                onChangeTab('transparency');
+              }}
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                activeTab !== 'review-chat' && trustSubView === 'disclosures'
+                  ? 'border-white bg-white text-[#0A0A0A]'
+                  : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA] hover:text-white'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Forensics Lab &amp; Image Disclosures
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTrustSubView('review-ai');
+                onChangeTab('review-chat');
+              }}
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                activeTab === 'review-chat' || trustSubView === 'review-ai'
+                  ? 'border-white bg-white text-[#0A0A0A]'
+                  : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA] hover:text-white'
+              }`}
+            >
+              <MessageSquareText className="h-3.5 w-3.5" />
+              Customer Review AI Copilot
+            </button>
           </div>
 
-          {effectiveStudioMode === 'builder' && (
-            <>
-              {!activeListing ? (
-                <div className="mx-auto max-w-lg rounded-xl border border-dashed border-[#D6D3CD] bg-white p-10 text-center">
-                  <h2 className="text-base font-bold text-[#1C1917]">No products yet</h2>
-                  <p className="mt-1 text-xs text-[#78716C]">
-                    Create your first product to upload photos, generate listing copy, and publish to
-                    the Storefront.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={onCreateProduct}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Create Product
-                  </button>
-                </div>
-              ) : (
-                <AdminListingBuilder
-                  listing={activeListing}
-                  isGenerating={isGenerating}
-                  isSaving={isSaving}
-                  onChangeField={onChangeField}
-                  onAddImages={onAddImages}
-                  onRemoveImage={onRemoveImage}
-                  onSetPrimaryImage={onSetPrimaryImage}
-                  onRegenerate={onRegenerate}
-                  onSave={onSaveBuilder}
-                />
-              )}
-            </>
-          )}
-
-          {effectiveStudioMode === 'product-studio' && (
-            <AdminProductStudio
+          {activeTab === 'review-chat' || trustSubView === 'review-ai' ? (
+            <AdminReviewChatPanel
               products={products}
-              activeProductId={activeProductId}
-              onProductUpdated={onProductUpdated}
-              onCreateProductWithImage={onCreateProductWithImage}
+              orders={orders}
               onToast={onToast}
             />
-          )}
-
-          {effectiveStudioMode === 'image-processing' && (
-            <AdminImageProcessingPanel
+          ) : (
+            <AdminTransparencyPanel
               products={products}
               onProductUpdated={onProductUpdated}
+              onDisclosureUpdated={onRefreshDisclosures}
               onToast={onToast}
             />
           )}
         </div>
       )}
 
-      {/* AI TRANSPARENCY & DISCLOSURES */}
-      {activeTab === 'transparency' && (
-        <AdminTransparencyPanel
-          onDisclosureUpdated={onRefreshDisclosures}
-          onToast={onToast}
-        />
-      )}
-
-      {/* CUSTOMER REVIEW AI CHATBOT */}
-      {activeTab === 'review-chat' && (
-        <AdminReviewChatPanel
-          products={products}
-          orders={orders}
-          onToast={onToast}
-        />
-      )}
-
-      {/* SHOPIFY EXPORT MODULE TAB */}
+      {/* SHOPIFY & WOOCOMMERCE EXPORT MODULE */}
       {activeTab === 'shopify-export' && (
         <ShopifyExportModule
           products={products}
@@ -945,135 +832,29 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         />
       )}
 
-      {/* ORDERS TAB */}
-      {activeTab === 'orders' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white px-5 py-4 shadow-card">
-            <div className="space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-bold text-[#1C1917]">
-                  Automated Order Fulfilment &amp; Gmail Alerts
-                </h2>
-                <span
-                  className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                    gmailStatus?.configured
-                      ? 'border-[#166534] bg-[#EFF6F2] text-[#34D399]'
-                      : 'border-[#4D3B1A] bg-[#1A150E] text-[#FBBF24]'
-                  }`}
-                >
-                  <Mail className="h-3 w-3" />
-                  {gmailStatus?.configured
-                    ? `Gmail Connected (${gmailStatus.user})`
-                    : 'Set GMAIL_USER & GMAIL_APP_PASSWORD for live Gmail send'}
-                </span>
-              </div>
-              <p className="text-xs text-[#78716C]">
-                Orders auto-assign courier tracking and progress through Confirmed → Packed → Shipped → Delivered with Gmail customer notifications.
-              </p>
-            </div>
+      {/* INTEGRATIONS (Shopify Webhooks + WooCommerce + Gmail OAuth Alerts) */}
+      {activeTab === 'integrations' && (
+        <AdminIntegrationsPanel
+          onOpenShopifyExport={() => onChangeTab('shopify-export')}
+          onToast={onToast}
+        />
+      )}
 
-            <button
-              type="button"
-              disabled={isRunningAutomation || orders.length === 0}
-              onClick={handleRunAutomation}
-              className="inline-flex items-center gap-1.5 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#0A0A0A] disabled:opacity-50"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {isRunningAutomation ? 'Processing Cycle…' : 'Run Auto-Fulfilment Cycle'}
-            </button>
-          </div>
-
-          {orders.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-white py-14 text-center text-xs text-[#78716C]">
-              No customer orders yet.
-            </div>
-          ) : (
-            orders.map((order) => {
-              const lastEmail =
-                order.emailNotifications && order.emailNotifications.length > 0
-                  ? order.emailNotifications[order.emailNotifications.length - 1]
-                  : null;
-              return (
-                <div
-                  key={order.id}
-                  className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EDE8] pb-3">
-                    <div className="space-y-1">
-                      <p className="font-mono text-sm font-bold text-[#1C1917]">
-                        {order.id} <span className="font-sans text-xs font-normal text-[#78716C]">• @{order.username}</span>
-                      </p>
-                      <p className="text-xs text-[#57534E]">
-                        {order.shippingName} — {order.shippingAddress}
-                      </p>
-                      {(order.trackingNumber || order.customerEmail) && (
-                        <p className="font-mono text-[11px] text-[#78716C]">
-                          {order.trackingNumber ? `${order.carrier || 'Express'} • ${order.trackingNumber}` : ''}
-                          {order.customerEmail ? ` • Gmail: ${order.customerEmail}` : ''}
-                        </p>
-                      )}
-                      {lastEmail && (
-                        <p className="text-[11px] text-[#57534E]">
-                          Email Alert ({lastEmail.status}):{' '}
-                          <span className="font-semibold">
-                            {lastEmail.sent
-                              ? `Sent to ${lastEmail.recipient}`
-                              : lastEmail.reason || 'Not sent'}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#57534E] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={order.autoFulfill !== false}
-                          onChange={(e) =>
-                            onUpdateOrderStatus(order.id, order.status, {
-                              autoFulfill: e.target.checked,
-                            })
-                          }
-                        />
-                        Auto-Fulfill
-                      </label>
-                      <label className="inline-flex items-center gap-1.5 text-xs">
-                        <Truck className="h-3.5 w-3.5 text-[#1B4332]" />
-                        <select
-                          value={order.status}
-                          onChange={(e) =>
-                            onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
-                          }
-                          className="rounded border border-[#D6D3CD] bg-white px-2.5 py-1 text-xs font-semibold"
-                        >
-                          {ORDER_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <span className="font-mono text-sm font-bold text-[#1C1917]">
-                        {formatCents(order.totalCents)}
-                      </span>
-                    </div>
-                  </div>
-                  <ul className="divide-y divide-[#F0EDE8] text-xs">
-                    {order.items.map((item, idx) => (
-                      <li key={idx} className="flex justify-between py-1.5">
-                        <span>
-                          {item.title} × {item.quantity}
-                        </span>
-                        <span className="font-mono font-semibold">
-                          {formatCents(item.lineTotalCents)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
+      {/* SETTINGS (Light/Dark/System Theme, Environment Readiness & User Roles) */}
+      {activeTab === 'settings' && (
+        <AdminSettingsPanel
+          currentUser={currentUser}
+          users={users}
+          onUpdateUserRole={onUpdateUserRole}
+          onDeleteUser={onDeleteUser}
+          onRequestDeleteUserConfirm={(u) =>
+            setConfirmAction({
+              title: `Remove user @${u.username}?`,
+              message: 'This permanently deletes the account.',
+              onConfirm: () => onDeleteUser(u.id),
             })
-          )}
-        </div>
+          }
+        />
       )}
 
       {/* STOREFRONT PREVIEW TAB */}

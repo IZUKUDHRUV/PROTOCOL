@@ -94,21 +94,59 @@ export interface ProductImage {
   disclosure?: PublicImageDisclosure;
 }
 
+export interface ProductVariant {
+  id: string;
+  option1Name: string;
+  option1Value: string;
+  option2Name?: string;
+  option2Value?: string;
+  sku?: string;
+  priceCents?: number;
+  compareAtPriceCents?: number;
+  stockQty?: number;
+  weightGrams?: number;
+  barcode?: string;
+}
+
+export interface ProductTranslation {
+  title: string;
+  shortDescription: string;
+  description: string;
+  highlights: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+}
+
+export type CanonicalApprovalStatus = 'generated' | 'edited' | 'approved' | 'needs_review';
+
 export interface ProductListing {
   id: string;
   productNameInput: string;
   sellerNotes: string;
   askingPrice: string;
   priceCents?: number;
+  compareAtPriceCents?: number;
   stockQty?: number;
   marketplace: MarketplaceStyleId;
   tone: ListingTone;
   images: ProductImage[];
   generatedTitle: string;
+  shortDescription?: string;
   generatedDescription: string;
+  highlights?: string[];
   generatedCategory: string;
+  productType?: string;
+  vendor?: string;
+  sku?: string;
+  weightGrams?: number;
   generatedTags: string[];
+  seoTitle?: string;
+  seoDescription?: string;
   attributes: ProductAttribute[];
+  variants?: ProductVariant[];
+  translations?: Partial<Record<'hi' | 'kn', ProductTranslation>>;
+  listingConfidenceNotes?: string[];
+  approvalStatus?: CanonicalApprovalStatus;
   suggestedPriceRange: string;
   authenticity: AuthenticityAssessment;
   draftStatus: 'sample' | 'draft' | 'published' | 'ready';
@@ -396,6 +434,116 @@ export interface AdminImageDisclosureRecord {
   assignedAt: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ForensicsRegion {
+  row: number;
+  col: number;
+  xPct: number;
+  yPct: number;
+  wPct: number;
+  hPct: number;
+  intensity: number;
+  reason: string;
+}
+
+export interface ForensicsReport {
+  id?: string;
+  fileName: string;
+  mimeType: string;
+  byteSize: number;
+  width: number | null;
+  height: number | null;
+  classification:
+    | 'Likely authentic photograph'
+    | 'Likely AI-generated image'
+    | 'Potentially manipulated or partially AI-edited image'
+    | 'Inconclusive';
+  disclosureStatus: DisclosureStatusCode;
+  stockAssessment: {
+    status: 'Known stock match' | 'Possible stock match' | 'No verified stock match found' | 'Unable to verify';
+    note: string;
+  };
+  confidencePercent: number;
+  confidenceNote: string;
+  insufficientEvidenceWarning: string | null;
+  humanExplanation: string;
+  manipulationSignals: {
+    suspectedPartialEdit: boolean;
+    localizedVarianceRatio: number | null;
+    summary: string;
+  };
+  visualEvidence: {
+    heatmapGrid: number[][];
+    suspiciousRegions: ForensicsRegion[];
+    artefacts: string[];
+  };
+  technicalEvidence: {
+    format: string;
+    dimensions: string;
+    compressionNote: string;
+    exifPresent: boolean;
+    c2paStatus: string;
+    c2paNotes: string;
+    pixelMetrics: Record<string, number | string | boolean | null>;
+    modelsUsed: string[];
+  };
+  analysisMs: number;
+  analyzedAt: string;
+}
+
+export interface MarketplaceGuidelineResult {
+  enforcedPassed: boolean;
+  score: number;
+  rules: Array<{
+    id: string;
+    level: 'enforced' | 'warning';
+    passed: boolean;
+    label: string;
+    detail: string;
+  }>;
+}
+
+export interface ReviewSentimentSummary {
+  reviewsAnalyzed: number;
+  averageRating: number | null;
+  overallSentiment: 'Positive' | 'Mixed' | 'Negative' | 'Insufficient reviews';
+  summary: string;
+  positiveThemes: string[];
+  concernThemes: string[];
+  mentionedAttributes: string[];
+  recurringIssues: string[];
+}
+
+export interface GmailSettingsState {
+  oauthConfigured: boolean;
+  oauthConnected: boolean;
+  oauthEmail: string | null;
+  smtpConfigured: boolean;
+  smtpUser: string | null;
+  preferences: {
+    enabled: boolean;
+    recipientEmail: string;
+    events: {
+      new_order: boolean;
+      order_paid: boolean;
+      order_fulfilled: boolean;
+      order_cancelled: boolean;
+      refund_issued: boolean;
+    };
+  };
+  deliveryLogs: Array<{
+    id: string;
+    eventKey: string;
+    eventType: string;
+    recipient: string;
+    subject: string;
+    sent: boolean;
+    provider: string;
+    error?: string | null;
+    attempts: number;
+    timestamp: string;
+  }>;
 }
 
 export interface DisclosureHistoryEntry {
