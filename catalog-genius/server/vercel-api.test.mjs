@@ -200,4 +200,88 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
       await new Promise((resolve) => kvErrServer.close(resolve));
     }
   });
+
+  it('persists catalog state in Vercel Blob when BLOB_READ_WRITE_TOKEN is configured', async () => {
+    let savedBlobJson = null;
+    let blobBaseUrl = '';
+    const blobServer = http.createServer((req, res) => {
+      if (req.method === 'PUT' && req.url?.startsWith('/catalog-genius-state/state.json')) {
+        const chunks = [];
+        req.on('data', (c) => chunks.push(c));
+        req.on('end', () => {
+          savedBlobJson = Buffer.concat(chunks).toString('utf8');
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              url: `${blobBaseUrl}/download/state.json`,
+              pathname: 'catalog-genius-state/state.json',
+            })
+          );
+        });
+        return;
+      }
+      if (req.method === 'GET' && req.url?.startsWith('/download/state.json')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(savedBlobJson || '{}');
+        return;
+      }
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            blobs: savedBlobJson
+              ? [
+                  {
+                    pathname: 'catalog-genius-state/state.json',
+                    url: `${blobBaseUrl}/download/state.json`,
+                    downloadUrl: `${blobBaseUrl}/download/state.json`,
+                  },
+                ]
+              : [],
+          })
+        );
+        return;
+      }
+      res.writeHead(404).end();
+    });
+
+    await new Promise((resolve) => blobServer.listen(0, '127.0.0.1', resolve));
+    const addr = blobServer.address();
+    blobBaseUrl = `http://127.0.0.1:${addr.port}`;
+    process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_test';
+    process.env.VERCEL_BLOB_API_URL = blobBaseUrl;
+    try {
+      const healthRes = await api('/api/index?route=health');
+      assert.equal(healthRes.status, 200);
+      assert.equal(healthRes.data.storageMode, 'vercel-blob');
+      assert.equal(healthRes.data.kvWarning, null);
+
+      const loginRes = await api('/api/index?route=auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: 'vercel_admin', password: 'password123' }),
+      });
+      assert.equal(loginRes.status, 200);
+
+      const regRes = await api('/api/index?route=auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: 'vercel_blob_user',
+          password: 'password123',
+          name: 'Blob User',
+        }),
+      });
+      assert.equal(regRes.status, 201);
+      assert.ok(savedBlobJson && savedBlobJson.includes('vercel_blob_user'));
+
+      const productsRes = await api('/api/index?route=products', {
+        headers: { Authorization: `Bearer ${loginRes.data.token}` },
+      });
+      assert.equal(productsRes.status, 200);
+      assert.ok(Array.isArray(productsRes.data.products));
+    } finally {
+      delete process.env.BLOB_READ_WRITE_TOKEN;
+      delete process.env.VERCEL_BLOB_API_URL;
+      await new Promise((resolve) => blobServer.close(resolve));
+    }
+  });
 });

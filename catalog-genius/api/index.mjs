@@ -69,6 +69,15 @@ function getRedisTcpUrl() {
   return /^rediss?:\/\//i.test(u) ? u : null;
 }
 
+function getBlobStateConfig() {
+  const token = String(process.env.BLOB_READ_WRITE_TOKEN || '').trim();
+  if (!token) return null;
+  const baseUrl = String(process.env.VERCEL_BLOB_API_URL || 'https://blob.vercel-storage.com')
+    .trim()
+    .replace(/\/$/, '');
+  return { token, baseUrl };
+}
+
 async function migrateLoadedState(state) {
   if (!state || state.inrMigrated || !Array.isArray(state.products)) return state;
   let dirty = false;
@@ -159,6 +168,52 @@ async function loadState() {
     }
   }
 
+  const blobCfg = getBlobStateConfig();
+  if (blobCfg) {
+    try {
+      const listRes = await fetch(
+        `${blobCfg.baseUrl}?prefix=${encodeURIComponent('catalog-genius-state/state.json')}&limit=1`,
+        {
+          headers: {
+            Authorization: `Bearer ${blobCfg.token}`,
+            'x-api-version': '7',
+          },
+          cache: 'no-store',
+        }
+      );
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        const entry = Array.isArray(listData?.blobs)
+          ? listData.blobs.find((b) => b.pathname === 'catalog-genius-state/state.json') || listData.blobs[0]
+          : null;
+        lastKvStatus = { ok: true, mode: 'vercel-blob', error: null };
+        if (entry?.url) {
+          const blobRes = await fetch(`${entry.downloadUrl || entry.url}?ts=${Date.now()}`, {
+            cache: 'no-store',
+          });
+          if (blobRes.ok) {
+            const stateObj = await blobRes.json();
+            memoryState = stateObj;
+            return await migrateLoadedState(stateObj);
+          }
+        }
+        return await migrateLoadedState(loadFromLocalFallback());
+      }
+      const errBody = await listRes.text().catch(() => '');
+      lastKvStatus = {
+        ok: false,
+        mode: 'blob-fallback-tmp',
+        error: `Blob read HTTP ${listRes.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''}`,
+      };
+    } catch (err) {
+      lastKvStatus = {
+        ok: false,
+        mode: 'blob-fallback-tmp',
+        error: err instanceof Error ? err.message : 'Blob read error',
+      };
+    }
+  }
+
   return await migrateLoadedState(loadFromLocalFallback());
 }
 
@@ -205,8 +260,43 @@ async function saveState(state) {
     try {
       await runRedisUrlCommand(redisUrl, ['SET', STORE_KEY, JSON.stringify(state)]);
       lastKvStatus = { ok: true, mode: 'redis-tcp', error: null };
+      return;
     } catch {
-      // Fall back cleanly to /tmp + memory
+      // Fall through cleanly to Blob or /tmp
+    }
+  }
+
+  const blobCfg = getBlobStateConfig();
+  if (blobCfg) {
+    try {
+      const putRes = await fetch(`${blobCfg.baseUrl}/catalog-genius-state/state.json`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${blobCfg.token}`,
+          'Content-Type': 'application/json',
+          'x-add-random-suffix': '0',
+          'x-allow-overwrite': '1',
+          'x-api-version': '7',
+          'x-cache-control-max-age': '0',
+        },
+        body: JSON.stringify(state),
+      });
+      if (putRes.ok) {
+        lastKvStatus = { ok: true, mode: 'vercel-blob', error: null };
+      } else {
+        const errBody = await putRes.text().catch(() => '');
+        lastKvStatus = {
+          ok: false,
+          mode: 'blob-fallback-tmp',
+          error: `Blob write HTTP ${putRes.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''}`,
+        };
+      }
+    } catch (err) {
+      lastKvStatus = {
+        ok: false,
+        mode: 'blob-fallback-tmp',
+        error: err instanceof Error ? err.message : 'Blob write error',
+      };
     }
   }
 }
@@ -363,22 +453,22 @@ function sanitizeUser(u) {
 export default async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   const pathName = resolveApiPath(req);
-  const configuredStorageMode =
-    getKvConfig() || getRedisTcpUrl()
-      ? lastKvStatus.ok
-        ? lastKvStatus.mode || 'vercel-kv'
-        : 'kv-fallback-tmp'
-      : 'ephemeral-tmp';
+  const hasPersistentBackend = Boolean(getKvConfig() || getRedisTcpUrl() || getBlobStateConfig());
+  const configuredStorageMode = hasPersistentBackend
+    ? lastKvStatus.ok
+      ? lastKvStatus.mode || 'vercel-kv'
+      : lastKvStatus.mode || 'kv-fallback-tmp'
+    : 'ephemeral-tmp';
 
   if (method === 'GET' && pathName === '/api/health') {
     await loadState().catch(() => null);
     return sendJson(res, 200, {
       ok: true,
       storageMode:
-        getKvConfig() || getRedisTcpUrl()
+        getKvConfig() || getRedisTcpUrl() || getBlobStateConfig()
           ? lastKvStatus.ok
-            ? lastKvStatus.mode || 'vercel-kv'
-            : 'kv-fallback-tmp'
+            ? lastKvStatus.mode || (getBlobStateConfig() ? 'vercel-blob' : 'vercel-kv')
+            : lastKvStatus.mode || 'kv-fallback-tmp'
           : 'ephemeral-tmp',
       kvWarning: lastKvStatus.ok ? null : lastKvStatus.error,
     });
@@ -387,10 +477,10 @@ export default async function handler(req, res) {
   try {
     const state = await loadState();
     const storageMode =
-      getKvConfig() || getRedisTcpUrl()
+      getKvConfig() || getRedisTcpUrl() || getBlobStateConfig()
         ? lastKvStatus.ok
-          ? lastKvStatus.mode || 'vercel-kv'
-          : 'kv-fallback-tmp'
+          ? lastKvStatus.mode || (getBlobStateConfig() ? 'vercel-blob' : 'vercel-kv')
+          : lastKvStatus.mode || 'kv-fallback-tmp'
         : configuredStorageMode;
 
     // Optional private env-configured admin (set only in private Vercel/server env)
