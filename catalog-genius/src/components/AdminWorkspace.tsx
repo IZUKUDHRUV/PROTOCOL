@@ -38,6 +38,7 @@ import {
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
+import { AdminDashboardIntelligence } from './AdminDashboardIntelligence';
 import { AdminBrandAssetsPanel } from './AdminBrandAssetsPanel';
 import { AdminBulkCreateStudio } from './AdminBulkCreateStudio';
 import { AdminIntegrationsPanel, AdminSettingsPanel } from './AdminIntegrationsAndSettings';
@@ -363,99 +364,108 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {activeTab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
-              <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
+            <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
                 <span>Canonical Products</span>
-                <Package className="h-4 w-4 text-[#1B4332]" />
+                <Package className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">
+              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
                 {metrics.totalProducts}
               </p>
-              <p className="mt-1 text-[11px] text-[#78716C]">
+              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
                 {metrics.published} published • {metrics.hidden} drafts
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
-              <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
+            <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
                 <span>Authenticity Alerts</span>
-                <AlertTriangle className="h-4 w-4 text-[#B45309]" />
+                <AlertTriangle className="h-4 w-4 text-[var(--cg-warning)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">{metrics.flagged}</p>
-              <p className="mt-1 text-[11px] text-[#78716C]">Needs review or flagged photos</p>
+              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">{metrics.flagged}</p>
+              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Needs review or flagged photos</p>
             </div>
 
-            <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
-              <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
+            <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
                 <span>Images Tracked</span>
-                <ShieldCheck className="h-4 w-4 text-[#57534E]" />
+                <ShieldCheck className="h-4 w-4 text-[var(--cg-success)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">
+              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
                 {products.reduce((s, p) => s + p.images.length, 0)}
               </p>
-              <p className="mt-1 text-[11px] text-[#78716C]">Individual image disclosures</p>
+              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Individual image disclosures</p>
             </div>
 
-            <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
-              <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
+            <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
                 <span>Catalog Value</span>
-                <IndianRupee className="h-4 w-4 text-[#1B4332]" />
+                <IndianRupee className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[#1C1917]">
+              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
                 {formatCents(
                   products.reduce((s, p) => s + getPriceNum(p), 0)
                 )}
               </p>
-              <p className="mt-1 text-[11px] text-[#78716C]">Shopify &amp; WooCommerce ready</p>
+              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Shopify &amp; WooCommerce ready</p>
             </div>
           </div>
+
+          <AdminDashboardIntelligence
+            products={products}
+            onOpenProduct={(productId, tab) => {
+              onSelectProduct(productId);
+              onChangeTab(tab);
+            }}
+            onOpenBulkCreate={() => onChangeTab('bulk-create')}
+          />
 
           {/* Primary Pipeline Quick Actions */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button
               type="button"
               onClick={() => onChangeTab('studio-hub')}
-              className="flex items-center justify-between border border-[#262626] bg-[#121212] p-4 text-left hover:border-white transition"
+              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
             >
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-white">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
                   1. AI Studio — Product Creation
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                <p className="mt-0.5 text-xs text-[var(--cg-text-muted)]">
                   Input → Generate Views → Fidelity → Listing Copy
                 </p>
               </div>
-              <ArrowUpRight className="h-4 w-4 text-white shrink-0" />
+              <ArrowUpRight className="h-4 w-4 text-[var(--cg-accent)] shrink-0" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => onChangeTab('transparency')}
-              className="flex items-center justify-between border border-[#262626] bg-[#121212] p-4 text-left hover:border-white transition"
+              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
             >
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-white">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
                   2. Authenticity &amp; Forensics Lab
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                <p className="mt-0.5 text-xs text-[var(--cg-text-muted)]">
                   Heatmaps, C2PA, compression &amp; Review Copilot
                 </p>
               </div>
-              <ArrowUpRight className="h-4 w-4 text-white shrink-0" />
+              <ArrowUpRight className="h-4 w-4 text-[var(--cg-accent)] shrink-0" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => onChangeTab('shopify-export')}
-              className="flex items-center justify-between border border-[#262626] bg-[#121212] p-4 text-left hover:border-white transition"
+              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
             >
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-white">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
                   3. Export to Shopify &amp; Woo
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                <p className="mt-0.5 text-xs text-[var(--cg-text-muted)]">
                   Validated 32-column CSV, Admin API &amp; ZIP bundle
                 </p>
               </div>
-              <ArrowUpRight className="h-4 w-4 text-white shrink-0" />
+              <ArrowUpRight className="h-4 w-4 text-[var(--cg-accent)] shrink-0" aria-hidden="true" />
             </button>
           </div>
 
