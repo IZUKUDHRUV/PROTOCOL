@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { parsePrice, resolvePriceCents } from '../shared/price.mjs';
 import { getGeminiTextModel } from './studioGemini.mjs';
 import { formatDelimitedBlock, sanitizeUntrustedText } from './studioSecurity.mjs';
 
@@ -61,7 +62,7 @@ function buildMissingSpecNotes({ productName, sellerNotes, attributes, price, sk
   if (!/(dimension|size|\d+\s*[x×]\s*\d+|\bcm\b|\bmm\b|\binch|\bxs\b|\bsmall\b|\bmedium\b|\blarge\b|\bxl\b)/.test(lowerAll)) {
     notes.push('Dimensions / sizing unspecified — supply measurements rather than estimating.');
   }
-  if (!String(price || '').replace(/[^0-9.]/g, '')) {
+  if (!parsePrice(price).paise) {
     notes.push('Price missing — confirm final retail price in INR.');
   }
   if (!sku) {
@@ -322,10 +323,7 @@ export function checkMarketplaceGuidelines(product = {}) {
   const images = Array.isArray(product.images) ? product.images : [];
   const title = String(product.generatedTitle || product.productNameInput || '').trim();
   const desc = String(product.generatedDescription || '').trim();
-  const priceNum =
-    typeof product.priceCents === 'number' && product.priceCents > 0
-      ? product.priceCents / 100
-      : Number(String(product.askingPrice || '').replace(/[^0-9.]/g, ''));
+  const priceNum = resolvePriceCents(product) / 100;
 
   const rules = [
     {

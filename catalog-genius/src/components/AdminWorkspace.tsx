@@ -1,3 +1,4 @@
+import { resolvePriceCents } from '../../shared/price.mjs';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -169,10 +170,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     };
   }, [products, orders, users]);
 
-  const getPriceNum = (p: ProductListing) => {
-    if (typeof p.priceCents === 'number' && p.priceCents > 0) return p.priceCents;
-    return Math.round(Number(String(p.askingPrice || '').replace(/[^0-9.]/g, '') || 0) * 100);
-  };
+  const getPriceNum = (p: ProductListing) => resolvePriceCents(p);
 
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();

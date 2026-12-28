@@ -1,3 +1,4 @@
+import { parsePrice, resolvePriceCents } from '../../shared/price.mjs';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
@@ -301,13 +302,17 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
 
   const handleAddVariant = () => {
     if (!activeListing || !newVariantOpt.trim()) return;
-    const priceNum = Number(String(newVariantPrice || activeListing.askingPrice || '0').replace(/[^0-9.]/g, ''));
+    const variantPrice = newVariantPrice.trim() ? parsePrice(newVariantPrice) : null;
+    if (variantPrice && !variantPrice.ok) {
+      onToast(variantPrice.error);
+      return;
+    }
     const nextVar: ProductVariant = {
       id: `var-${Date.now()}`,
       option1Name: 'Option',
       option1Value: newVariantOpt.trim(),
       sku: newVariantSku.trim() || `${activeListing.sku || activeListing.id}-${(activeListing.variants?.length || 0) + 1}`,
-      priceCents: priceNum > 0 ? Math.round(priceNum * 100) : activeListing.priceCents,
+      priceCents: variantPrice?.paise || resolvePriceCents(activeListing) || undefined,
       stockQty: activeListing.stockQty ?? 5,
     };
     onChangeField('variants', [...(activeListing.variants || []), nextVar]);

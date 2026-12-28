@@ -3,7 +3,6 @@ import { runAdminReviewChat, runCustomerSupportChat } from './customerChat.mjs';
 import {
   extractProductExtra,
   hashPassword,
-  parsePriceToCents,
   rowToOrder,
   rowToProduct,
   rowToReview,
@@ -23,12 +22,15 @@ import { classifyImageOrigin } from './imageClassifier.mjs';
 import { analyzeImageForProcessing } from './imageProcessor.mjs';
 import {
   applyOrderStatusTransition,
-  buildOrderLogistics,
   ensureOrderLogistics,
   prepareShopifyCsvImageMap,
   runAutomatedFulfilmentCycle,
   servePublishedProductImage,
 } from './orderAutomation.mjs';
+import { HttpError } from './httpError.mjs';
+import { beginLoginAttempt, createMemoryCounters } from './loginLimiter.mjs';
+import { prepareOrder } from './services/orders.mjs';
+import { applyProductPatch, buildProductRecord } from './services/products.mjs';
 import { exportProductsToShopify } from './shopifyExport.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
@@ -188,6 +190,60 @@ export function createRequestHandler(db, options = {}) {
     return token;
   }
 
+  const loginCounters = createMemoryCounters();
+
+  function saveProduct(product, isNew) {
+    const columns = {
+      id: product.id,
+      product_name_input: String(product.productNameInput),
+      seller_notes: String(product.sellerNotes),
+      asking_price: product.askingPrice,
+      price_cents: product.priceCents,
+      stock_qty: product.stockQty,
+      marketplace: String(product.marketplace),
+      tone: String(product.tone),
+      images_json: JSON.stringify(product.images),
+      generated_title: String(product.generatedTitle),
+      generated_description: String(product.generatedDescription),
+      generated_category: String(product.generatedCategory),
+      generated_tags_json: JSON.stringify(product.generatedTags),
+      attributes_json: JSON.stringify(product.attributes),
+      suggested_price_range: String(product.suggestedPriceRange),
+      authenticity_json: JSON.stringify(product.authenticity),
+      draft_status: String(product.draftStatus),
+      is_published: product.isPublished ? 1 : 0,
+      is_edited: product.isEdited ? 1 : 0,
+      extra_json: JSON.stringify(extractProductExtra(product)),
+      updated_at: product.updatedAt,
+    };
+    const names = Object.keys(columns);
+    const sql = isNew
+      ? `INSERT INTO products (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`
+      : `UPDATE products SET ${names.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`;
+    db.prepare(sql).run(...Object.values(columns), ...(isNew ? [] : [product.id]));
+  }
+
+  async function readSavedProduct(id, user) {
+    const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+    const [hydrated] = await syncProductDisclosures({
+      store: disclosureStore,
+      products: [rowToProduct(row)],
+      actorUser: user,
+      customDetector,
+      mediaStorage: studioMediaStorage,
+    });
+    return hydrated;
+  }
+
+  async function createProduct(input, user) {
+    const product = buildProductRecord(input);
+    if (db.prepare('SELECT 1 FROM products WHERE id = ?').get(product.id)) {
+      throw new HttpError(409, 'A product with this ID already exists.');
+    }
+    saveProduct(product, true);
+    return readSavedProduct(product.id, user);
+  }
+
   return async function handleRequest(req, res) {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const path = url.pathname;
@@ -258,6 +314,19 @@ export function createRequestHandler(db, options = {}) {
           return sendJson(res, 400, { error: 'Username and password are required.' });
         }
 
+        const attempt = await beginLoginAttempt(loginCounters, {
+          address: String(req.socket?.remoteAddress || 'unknown'),
+          username,
+        });
+        if (!attempt.allowed) {
+          return sendJson(
+            res,
+            429,
+            { error: `Too many sign-in attempts. Try again in ${Math.ceil(attempt.retryAfterSec / 60)} min.` },
+            { 'Retry-After': String(attempt.retryAfterSec) }
+          );
+        }
+
         const row = db
           .prepare('SELECT id, username, password_hash, display_name, role FROM users WHERE username = ?')
           .get(username);
@@ -265,6 +334,7 @@ export function createRequestHandler(db, options = {}) {
         if (!row || !verifyPassword(password, row.password_hash)) {
           return sendJson(res, 401, { error: 'Invalid username or password.' });
         }
+        await attempt.succeeded();
 
         const token = createSessionForUser(row.id);
         const user = {
@@ -469,37 +539,7 @@ export function createRequestHandler(db, options = {}) {
         saveState: savePlatformState,
         listAllProducts: async () =>
           db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
-        createOrUpdateProduct: async (prod) => {
-          const id = String(prod.id || `product-${Date.now()}`);
-          db.prepare(`
-            INSERT OR REPLACE INTO products (
-              id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
-              marketplace, tone, images_json, generated_title, generated_description,
-              generated_bullets_json, generated_category, generated_tags_json,
-              authenticity_json, is_published, draft_status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            id,
-            prod.productNameInput || '',
-            prod.sellerNotes || '',
-            prod.askingPrice || '₹0.00',
-            typeof prod.priceCents === 'number' ? prod.priceCents : parsePriceToCents(prod.askingPrice),
-            typeof prod.stockQty === 'number' ? prod.stockQty : 1,
-            prod.marketplace || 'shopify',
-            prod.tone || 'luxury',
-            JSON.stringify(prod.images || []),
-            prod.generatedTitle || prod.productNameInput || '',
-            prod.generatedDescription || '',
-            JSON.stringify(prod.generatedBullets || []),
-            prod.generatedCategory || '',
-            JSON.stringify(prod.generatedTags || []),
-            JSON.stringify(prod.authenticity || { status: 'No obvious concerns', notes: [] }),
-            prod.isPublished ? 1 : 0,
-            prod.draftStatus || 'draft',
-            prod.createdAt || new Date().toISOString()
-          );
-          return { ...prod, id };
-        },
+        createOrUpdateProduct: (prod) => createProduct(prod, user),
         restoreProductSnapshot: async (snapshot) => snapshot,
       });
       if (platformHandled) return;
@@ -540,54 +580,7 @@ export function createRequestHandler(db, options = {}) {
             .map(rowToReview),
         listAllProducts: async () =>
           db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
-        createOrUpdateProduct: async (prod) => {
-          const id = String(prod.id || `product-${Date.now()}`);
-          const priceCents =
-            typeof prod.priceCents === 'number' && prod.priceCents >= 0
-              ? Math.round(prod.priceCents)
-              : parsePriceToCents(prod.askingPrice);
-          const stockQty =
-            typeof prod.stockQty === 'number' && prod.stockQty >= 0 ? Math.floor(prod.stockQty) : 1;
-          db.prepare(`
-            INSERT INTO products (
-              id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
-              marketplace, tone, images_json, generated_title, generated_description,
-              generated_category, generated_tags_json, attributes_json, suggested_price_range,
-              authenticity_json, draft_status, is_published, is_edited, extra_json, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            id,
-            String(prod.productNameInput || 'New Product'),
-            String(prod.sellerNotes || ''),
-            String(prod.askingPrice || '₹0.00'),
-            priceCents,
-            stockQty,
-            String(prod.marketplace || 'shopify'),
-            String(prod.tone || 'balanced'),
-            JSON.stringify(Array.isArray(prod.images) ? prod.images : []),
-            String(prod.generatedTitle || 'New Product Listing'),
-            String(prod.generatedDescription || ''),
-            String(prod.generatedCategory || 'Featured Catalog'),
-            JSON.stringify(Array.isArray(prod.generatedTags) ? prod.generatedTags : []),
-            JSON.stringify(Array.isArray(prod.attributes) ? prod.attributes : []),
-            String(prod.suggestedPriceRange || '₹3,800 – ₹7,999'),
-            JSON.stringify(prod.authenticity || {}),
-            String(prod.draftStatus || 'draft'),
-            prod.isPublished ? 1 : 0,
-            prod.isEdited ? 1 : 0,
-            JSON.stringify(extractProductExtra(prod)),
-            String(prod.updatedAt || 'Just now')
-          );
-          const created = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
-          const [hydrated] = await syncProductDisclosures({
-            store: disclosureStore,
-            products: [rowToProduct(created)],
-            actorUser: user,
-            customDetector,
-            mediaStorage: studioMediaStorage,
-          });
-          return hydrated;
-        },
+        createOrUpdateProduct: (prod) => createProduct(prod, user),
       });
       if (overhaulHandled) return;
 
@@ -850,55 +843,7 @@ export function createRequestHandler(db, options = {}) {
         if (user.role !== 'admin') {
           return sendJson(res, 403, { error: 'Admin privileges required.' });
         }
-        const p = await readJsonBody(req);
-        const id = String(p.id || `product-${Date.now()}`);
-        const priceCents =
-          typeof p.priceCents === 'number' && p.priceCents >= 0
-            ? Math.round(p.priceCents)
-            : parsePriceToCents(p.askingPrice);
-        const stockQty =
-          typeof p.stockQty === 'number' && p.stockQty >= 0 ? Math.floor(p.stockQty) : 1;
-
-        db.prepare(`
-          INSERT INTO products (
-            id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
-            marketplace, tone, images_json, generated_title, generated_description,
-            generated_category, generated_tags_json, attributes_json, suggested_price_range,
-            authenticity_json, draft_status, is_published, is_edited, extra_json, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          id,
-          String(p.productNameInput || 'New Product'),
-          String(p.sellerNotes || ''),
-          String(p.askingPrice || '₹0.00'),
-          priceCents,
-          stockQty,
-          String(p.marketplace || 'shopify'),
-          String(p.tone || 'balanced'),
-          JSON.stringify(Array.isArray(p.images) ? p.images : []),
-          String(p.generatedTitle || 'New Product Listing'),
-          String(p.generatedDescription || ''),
-          String(p.generatedCategory || 'Featured Catalog'),
-          JSON.stringify(Array.isArray(p.generatedTags) ? p.generatedTags : []),
-          JSON.stringify(Array.isArray(p.attributes) ? p.attributes : []),
-          String(p.suggestedPriceRange || '₹3,800 – ₹7,999'),
-          JSON.stringify(p.authenticity || {}),
-          String(p.draftStatus || 'draft'),
-          p.isPublished ? 1 : 0,
-          p.isEdited ? 1 : 0,
-          JSON.stringify(extractProductExtra(p)),
-          String(p.updatedAt || 'Just now')
-        );
-
-        const created = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
-        const [hydratedCreated] = await syncProductDisclosures({
-          store: disclosureStore,
-          products: [rowToProduct(created)],
-          actorUser: user,
-          customDetector,
-          mediaStorage: studioMediaStorage,
-        });
-        return sendJson(res, 201, { product: hydratedCreated });
+        return sendJson(res, 201, { product: await createProduct(await readJsonBody(req), user) });
       }
 
       if (path.startsWith('/api/products/')) {
@@ -913,79 +858,12 @@ export function createRequestHandler(db, options = {}) {
         }
 
         if (method === 'PUT') {
-          const p = await readJsonBody(req);
-          const askingPrice = p.askingPrice !== undefined ? String(p.askingPrice) : existing.asking_price;
-          const priceCents =
-            typeof p.priceCents === 'number' && p.priceCents >= 0
-              ? Math.round(p.priceCents)
-              : p.askingPrice !== undefined
-              ? parsePriceToCents(askingPrice)
-              : existing.price_cents;
-          const stockQty =
-            typeof p.stockQty === 'number' && p.stockQty >= 0
-              ? Math.floor(p.stockQty)
-              : existing.stock_qty;
-
-          const mergedExtra = {
-            ...rowToProduct(existing),
-            ...p,
-          };
-          db.prepare(`
-            UPDATE products SET
-              product_name_input = ?,
-              seller_notes = ?,
-              asking_price = ?,
-              price_cents = ?,
-              stock_qty = ?,
-              marketplace = ?,
-              tone = ?,
-              images_json = ?,
-              generated_title = ?,
-              generated_description = ?,
-              generated_category = ?,
-              generated_tags_json = ?,
-              attributes_json = ?,
-              suggested_price_range = ?,
-              authenticity_json = ?,
-              draft_status = ?,
-              is_published = ?,
-              is_edited = ?,
-              extra_json = ?,
-              updated_at = ?
-            WHERE id = ?
-          `).run(
-            p.productNameInput !== undefined ? String(p.productNameInput) : existing.product_name_input,
-            p.sellerNotes !== undefined ? String(p.sellerNotes) : existing.seller_notes,
-            askingPrice,
-            priceCents,
-            stockQty,
-            p.marketplace !== undefined ? String(p.marketplace) : existing.marketplace,
-            p.tone !== undefined ? String(p.tone) : existing.tone,
-            p.images !== undefined ? JSON.stringify(p.images) : existing.images_json,
-            p.generatedTitle !== undefined ? String(p.generatedTitle) : existing.generated_title,
-            p.generatedDescription !== undefined ? String(p.generatedDescription) : existing.generated_description,
-            p.generatedCategory !== undefined ? String(p.generatedCategory) : existing.generated_category,
-            p.generatedTags !== undefined ? JSON.stringify(p.generatedTags) : existing.generated_tags_json,
-            p.attributes !== undefined ? JSON.stringify(p.attributes) : existing.attributes_json,
-            p.suggestedPriceRange !== undefined ? String(p.suggestedPriceRange) : existing.suggested_price_range,
-            p.authenticity !== undefined ? JSON.stringify(p.authenticity) : existing.authenticity_json,
-            p.draftStatus !== undefined ? String(p.draftStatus) : existing.draft_status,
-            p.isPublished !== undefined ? (p.isPublished ? 1 : 0) : existing.is_published,
-            p.isEdited !== undefined ? (p.isEdited ? 1 : 0) : existing.is_edited,
-            JSON.stringify(extractProductExtra(mergedExtra)),
-            p.updatedAt !== undefined ? String(p.updatedAt) : 'Just now',
-            productId
-          );
-
-          const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
-          const [hydratedUpdated] = await syncProductDisclosures({
-            store: disclosureStore,
-            products: [rowToProduct(updated)],
-            actorUser: user,
-            customDetector,
-            mediaStorage: studioMediaStorage,
-          });
-          return sendJson(res, 200, { product: hydratedUpdated });
+          const patch = await readJsonBody(req);
+          // Re-read after the await: an order may have changed the stock meanwhile.
+          const current = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+          if (!current) return sendJson(res, 404, { error: 'Product not found.' });
+          saveProduct(applyProductPatch(rowToProduct(current), patch), false);
+          return sendJson(res, 200, { product: await readSavedProduct(productId, user) });
         }
 
         if (method === 'DELETE') {
@@ -1059,111 +937,59 @@ export function createRequestHandler(db, options = {}) {
 
       if (method === 'POST' && path === '/api/orders') {
         const body = await readJsonBody(req);
-        const requestedItems = Array.isArray(body.items) ? body.items : [];
-        const shippingName = String(body.shippingName || user.displayName || '').trim();
-        const shippingAddress = String(body.shippingAddress || '').trim();
-        const customerEmail = String(body.customerEmail || '').trim();
-        const autoFulfill = body.autoFulfill !== false;
-
-        if (requestedItems.length === 0) {
-          return sendJson(res, 400, { error: 'Cart is empty.' });
-        }
-        if (!shippingName || !shippingAddress) {
-          return sendJson(res, 400, { error: 'Shipping name and address are required.' });
-        }
-
+        let prepared;
         db.exec('BEGIN IMMEDIATE;');
         try {
-          let totalCents = 0;
-          const resolvedItems = [];
-
-          for (const entry of requestedItems) {
-            const productId = String(entry.productId || '');
-            const qty = Math.floor(Number(entry.quantity || 0));
-            if (!productId || !Number.isFinite(qty) || qty < 1) {
-              throw new Error('INVALID_ITEM');
-            }
-
-            const row = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
-            if (!row || !row.is_published) {
-              throw new Error(`UNAVAILABLE:${productId}`);
-            }
-            if (row.stock_qty < qty) {
-              throw new Error(`OUT_OF_STOCK:${row.generated_title}`);
-            }
-
-            const unitPriceCents = row.price_cents > 0 ? row.price_cents : parsePriceToCents(row.asking_price);
-            const lineTotalCents = unitPriceCents * qty;
-            totalCents += lineTotalCents;
-
-            db.prepare('UPDATE products SET stock_qty = stock_qty - ? WHERE id = ?').run(qty, productId);
-
-            const images = JSON.parse(row.images_json);
-            const cover = images.find((i) => i.isPrimary) || images[0];
-
-            resolvedItems.push({
-              productId,
-              title: row.generated_title,
-              quantity: qty,
-              unitPriceCents,
-              lineTotalCents,
-              imageUrl: cover?.url || '',
-            });
-          }
-
-          const orderId = `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-          const createdAt = new Date().toISOString();
-          const logistics = buildOrderLogistics({
-            orderId,
-            shippingAddress,
-            customerEmail,
-            autoFulfill,
-            createdAt,
+          prepared = prepareOrder({
+            body,
+            user,
+            findProduct: (id) => {
+              const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+              return row ? rowToProduct(row) : null;
+            },
           });
-
+          for (const { productId, quantity } of prepared.lines) {
+            db.prepare('UPDATE products SET stock_qty = stock_qty - ? WHERE id = ?').run(
+              quantity,
+              productId
+            );
+          }
+          const { order, logistics } = prepared;
           db.prepare(`
             INSERT INTO orders (id, user_id, username, items_json, total_cents, shipping_name, shipping_address, status, metadata_json, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).run(
-            orderId,
-            user.id,
-            user.username,
-            JSON.stringify(resolvedItems),
-            totalCents,
-            shippingName,
-            shippingAddress,
-            'Confirmed',
+            order.id,
+            order.userId,
+            order.username,
+            JSON.stringify(order.items),
+            order.totalCents,
+            order.shippingName,
+            order.shippingAddress,
+            order.status,
             JSON.stringify(logistics),
-            createdAt
+            order.createdAt
           );
-
           db.exec('COMMIT;');
-          const createdRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-          let createdOrder = rowToOrder(createdRow);
-          if (createdOrder.customerEmail) {
-            const emailResult = await sendOrderStatusGmail({
-              order: createdOrder,
-              recipientEmail: createdOrder.customerEmail,
-            });
-            logistics.emailNotifications.push(emailResult);
-            db.prepare('UPDATE orders SET metadata_json = ? WHERE id = ?').run(
-              JSON.stringify(logistics),
-              orderId
-            );
-            createdOrder = { ...createdOrder, emailNotifications: logistics.emailNotifications };
-          }
-          return sendJson(res, 201, { order: createdOrder });
         } catch (err) {
           db.exec('ROLLBACK;');
-          const msg = err instanceof Error ? err.message : '';
-          if (msg.startsWith('OUT_OF_STOCK:')) {
-            return sendJson(res, 409, { error: `Insufficient stock for ${msg.slice(13)}.` });
-          }
-          if (msg.startsWith('UNAVAILABLE:')) {
-            return sendJson(res, 400, { error: 'One or more items are no longer available for purchase.' });
-          }
-          return sendJson(res, 400, { error: 'Invalid order items.' });
+          throw err;
         }
+
+        // The order is saved. Email runs outside the transaction and cannot undo it.
+        const { order, logistics } = prepared;
+        if (order.customerEmail) {
+          const emailResult = await sendOrderStatusGmail({
+            order,
+            recipientEmail: order.customerEmail,
+          });
+          logistics.emailNotifications.push(emailResult);
+          db.prepare('UPDATE orders SET metadata_json = ? WHERE id = ?').run(
+            JSON.stringify(logistics),
+            order.id
+          );
+        }
+        return sendJson(res, 201, { order: { ...order, ...logistics } });
       }
 
       if (method === 'PATCH' && path.startsWith('/api/orders/')) {
@@ -1398,6 +1224,9 @@ export function createRequestHandler(db, options = {}) {
       }
       if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
         return sendJson(res, 413, { error: 'Payload too large.' });
+      }
+      if (err instanceof HttpError) {
+        return sendJson(res, err.statusCode, { error: err.message, code: err.code }, err.headers);
       }
       console.error('Server error:', err);
       return sendJson(res, 500, { error: 'Internal server error.' });

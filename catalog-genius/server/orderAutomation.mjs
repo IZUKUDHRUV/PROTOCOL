@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { sendOrderStatusGmail } from './emailNotifier.mjs';
+import { getAuthSecret } from './runtimeEnv.mjs';
 
 export const ORDER_STATUS_SEQUENCE = ['Confirmed', 'Packed', 'Shipped', 'Delivered'];
 
@@ -155,17 +156,9 @@ export async function runAutomatedFulfilmentCycle({
   return { progressed, emailLogs };
 }
 
-export function getExportSigningSecret() {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.VERCEL_PROJECT_ID ||
-    'catalog-genius-media-export-hmac-secret'
-  );
-}
-
 export function createExportMediaSignature(mediaPath) {
   return crypto
-    .createHmac('sha256', getExportSigningSecret())
+    .createHmac('sha256', getAuthSecret())
     .update(String(mediaPath || ''))
     .digest('base64url');
 }

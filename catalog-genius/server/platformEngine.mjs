@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { formatPaise, parsePrice } from '../shared/price.mjs';
 import { generateGroundedProductListing } from './listingGenerator.mjs';
 
 export const DEFAULT_PLANS = [
@@ -333,13 +334,21 @@ export async function runBulkCreateJob({
       continue;
     }
 
+    const rawPrice = String(raw.price ?? raw.askingPrice ?? '').trim();
+    const parsedPrice = rawPrice ? parsePrice(rawPrice) : { ok: true, paise: 0 };
+    if (!parsedPrice.ok) {
+      failedCount++;
+      jobItems.push({ index: i, name, status: 'failed', error: parsedPrice.error });
+      continue;
+    }
+
     try {
       const gen = await generateGroundedProductListing({
         productNameInput: name,
         sellerNotes: String(raw.description || raw.sellerNotes || ''),
         category: String(raw.category || 'General'),
         vendor: String(raw.vendor || 'Catalog Genius'),
-        askingPrice: String(raw.price || raw.askingPrice || '₹999'),
+        askingPrice: rawPrice,
         sku: String(raw.sku || `BULK-${Date.now()}-${i + 1}`),
         targetLanguage: 'en',
       });
@@ -349,7 +358,8 @@ export async function runBulkCreateJob({
         id: `bulk-${Date.now()}-${i + 1}`,
         productNameInput: name,
         sellerNotes: String(raw.description || ''),
-        askingPrice: String(raw.price || '₹999'),
+        askingPrice: formatPaise(parsedPrice.paise),
+        priceCents: parsedPrice.paise,
         vendor: String(raw.vendor || 'Catalog Genius'),
         sku: String(raw.sku || `BULK-${Date.now()}-${i + 1}`),
         marketplace: 'shopify',

@@ -275,7 +275,7 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
       body: JSON.stringify({
         id: 'wallet-01',
         productNameInput: 'Bifold Leather Wallet',
-        askingPrice: '$85.00',
+        askingPrice: '₹85.00',
         generatedTitle: 'Obsidian Bifold Leather Wallet',
         isPublished: false,
         draftStatus: 'draft',
@@ -591,7 +591,7 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
       body: JSON.stringify({
         id: 'cleanup-prod-01',
         productNameInput: 'Studio Cleanup Product',
-        askingPrice: '$49.00',
+        askingPrice: '₹49.00',
         generatedTitle: 'Studio Cleanup Product',
         isPublished: true,
         draftStatus: 'published',

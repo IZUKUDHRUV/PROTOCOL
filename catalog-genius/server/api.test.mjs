@@ -63,7 +63,7 @@ describe('Catalog Genius Auth, RBAC & SQLite Database API', () => {
       body: JSON.stringify({
         id: 'prod-1',
         productNameInput: 'Studio Headphones',
-        askingPrice: '$199.00',
+        askingPrice: '₹199.00',
         stockQty: 3,
         generatedTitle: 'Studio Headphones Pro',
         isPublished: true,
@@ -79,7 +79,7 @@ describe('Catalog Genius Auth, RBAC & SQLite Database API', () => {
       body: JSON.stringify({
         id: 'prod-hidden',
         productNameInput: 'Hidden Draft Bag',
-        askingPrice: '$120.00',
+        askingPrice: '₹120.00',
         stockQty: 1,
         generatedTitle: 'Hidden Draft Bag',
         isPublished: false,

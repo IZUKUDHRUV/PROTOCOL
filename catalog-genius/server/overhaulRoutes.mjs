@@ -15,6 +15,8 @@ import {
   generateGroundedProductListing,
   summarizeProductReviews,
 } from './listingGenerator.mjs';
+import { formatPaise, parsePrice } from '../shared/price.mjs';
+import { isProduction } from './runtimeEnv.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
 import { scrapeProductFromUrl } from './urlImporter.mjs';
 
@@ -72,9 +74,18 @@ export async function handlePublicOverhaulRoute({
     return true;
   }
 
-  // Shopify Webhooks endpoint (authenticated via X-Shopify-Hmac-Sha256 when SHOPIFY_WEBHOOK_SECRET is set)
+  // Shopify Webhooks endpoint (authenticated via X-Shopify-Hmac-Sha256 ; SHOPIFY_WEBHOOK_SECRET is required in production)
   if (method === 'POST' && pathName === '/api/webhooks/shopify/orders') {
+    if (isProduction() && !String(process.env.SHOPIFY_WEBHOOK_SECRET || '').trim()) {
+      sendJson(res, 503, { error: 'Shopify webhooks are not configured: set SHOPIFY_WEBHOOK_SECRET.' });
+      return true;
+    }
+    // The signature covers the exact bytes Shopify sent, never a re-serialised body.
     const rawBody = await readRawBody();
+    if (rawBody === null) {
+      sendJson(res, 400, { error: 'The raw webhook body is unavailable, so it cannot be verified.' });
+      return true;
+    }
     const hmac = req.headers?.['x-shopify-hmac-sha256'];
     const verification = verifyShopifyWebhookHmac(rawBody, hmac);
     if (!verification.skipped && !verification.verified) {
@@ -204,6 +215,12 @@ export async function handleAuthenticatedOverhaulRoute({
         failedRows.push({ index: i + 1, name: '(empty row)', error: 'Missing product name/title.' });
         continue;
       }
+      const rawPrice = String(row.price ?? row.askingPrice ?? '').trim();
+      const parsedPrice = rawPrice ? parsePrice(rawPrice) : { ok: true, paise: 0 };
+      if (!parsedPrice.ok) {
+        failedRows.push({ index: i + 1, name, error: parsedPrice.error });
+        continue;
+      }
       try {
         // Generate listing sequentially to avoid bursting external AI rate limits
         const gen = await generateGroundedProductListing({
@@ -211,18 +228,18 @@ export async function handleAuthenticatedOverhaulRoute({
           sellerNotes: String(row.description || row.notes || ''),
           category: String(row.category || ''),
           vendor: String(row.vendor || row.brand || ''),
-          askingPrice: String(row.price || row.askingPrice || '₹999.00'),
+          askingPrice: rawPrice,
           sku: String(row.sku || ''),
           targetLanguage,
         });
 
-        const priceNum = Number(String(row.price || row.askingPrice || '999').replace(/[^0-9.]/g, '')) || 999;
+        const priceNum = parsedPrice.paise / 100;
         const productRecord = {
           id: `batch-${Date.now()}-${i}-${crypto.randomBytes(2).toString('hex')}`,
           productNameInput: name,
           sellerNotes: String(row.description || row.notes || ''),
-          askingPrice: `₹${priceNum.toFixed(2)}`,
-          priceCents: Math.round(priceNum * 100),
+          askingPrice: formatPaise(parsedPrice.paise),
+          priceCents: parsedPrice.paise,
           stockQty: Math.max(0, Math.floor(Number(row.stock || row.stockQty || 5) || 5)),
           marketplace: 'shopify',
           tone: 'balanced',

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createDatabase, parsePriceToCents, rowToOrder, rowToProduct } from './db.mjs';
+import { parsePrice } from '../shared/price.mjs';
+import { createDatabase, rowToOrder, rowToProduct } from './db.mjs';
 
 const [, , cmd, ...args] = process.argv;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -49,7 +50,12 @@ if (cmd === 'list') {
   }
   const id = `prod-${Date.now()}`;
   const stockQty = Math.max(0, Number(stockArg || 1) || 1);
-  const priceCents = parsePriceToCents(price);
+  const parsedPrice = parsePrice(price);
+  if (!parsedPrice.ok || parsedPrice.paise === 0) {
+    console.error(`Error: ${parsedPrice.error || 'Price must be above ₹0.'}`);
+    process.exit(1);
+  }
+  const priceCents = parsedPrice.paise;
   const authenticity = {
     status: 'No obvious concerns',
     summary: 'Verified locally by store owner.',

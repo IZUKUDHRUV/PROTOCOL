@@ -1,8 +1,10 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { parsePrice } from '../shared/price.mjs';
 
 const MAX_HTML_BYTES = 1_500_000;
 const FETCH_TIMEOUT_MS = 8000;
+const MAX_REDIRECTS = 5;
 
 function isPrivateIpAddress(ip) {
   const normalized = String(ip || '').trim().toLowerCase();
@@ -161,8 +163,10 @@ function findJsonLdProduct(node) {
 }
 
 function formatImportedPrice(amount, currency) {
-  const numStr = String(amount ?? '').replace(/[^\d.]/g, '').trim();
-  if (!numStr) return '';
+  // Ranges and other text are left blank for the seller to fill in, not guessed.
+  const text = String(amount ?? '').trim();
+  if (!parsePrice(text).ok) return '';
+  const numStr = text.replace(/[^\d.]/g, '');
   const cur = String(currency || '').toUpperCase();
   if (cur === 'INR' || cur === '₹') return `₹${numStr}`;
   if (cur === 'USD' || cur === '$') return `$${numStr}`;
@@ -305,17 +309,9 @@ export async function scrapeProductFromUrl(rawUrl, options = {}) {
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
-    const response = await fetchFn(parsed.href, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'CatalogGeniusBot/1.0 (+https://catalog-genius.vercel.app)',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      },
-    });
-
+    const { response, url } = await fetchPublicPage(parsed, { ...options, fetchFn }, controller.signal);
     if (!response.ok) {
+      await response.body?.cancel();
       throw new Error(`Target page returned HTTP ${response.status}.`);
     }
 
@@ -325,20 +321,11 @@ export async function scrapeProductFromUrl(rawUrl, options = {}) {
       !contentType.includes('text/html') &&
       !contentType.includes('application/xhtml+xml')
     ) {
+      await response.body?.cancel();
       throw new Error(`Unsupported content type (${contentType}). Expected an HTML product page.`);
     }
 
-    const html = await response.text();
-    if (Buffer.byteLength(html, 'utf8') > MAX_HTML_BYTES) {
-      throw new Error('Target page exceeded the 1.5 MB size limit.');
-    }
-
-    const finalUrl = response.url || parsed.href;
-    if (!options.allowLocalHttp && finalUrl !== parsed.href) {
-      await validatePublicHttpUrl(finalUrl, options);
-    }
-
-    return extractProductFromHtml(html, finalUrl);
+    return extractProductFromHtml(await readLimitedText(response), url.href);
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       throw new Error('Timed out while fetching the product URL.');
@@ -347,4 +334,56 @@ export async function scrapeProductFromUrl(rawUrl, options = {}) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Follows redirects one at a time, validating each target before contacting it. */
+async function fetchPublicPage(startUrl, options, signal) {
+  let url = startUrl;
+  for (let redirects = 0; ; redirects++) {
+    const response = await options.fetchFn(url.href, {
+      method: 'GET',
+      redirect: 'manual',
+      signal,
+      headers: {
+        'User-Agent': 'CatalogGeniusBot/1.0 (+https://catalog-genius.vercel.app)',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+    });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url };
+
+    await response.body?.cancel();
+    const location = response.headers.get('location');
+    if (!location) throw new Error('Target page sent a redirect without an address.');
+    if (redirects >= MAX_REDIRECTS) throw new Error('Target page redirected too many times.');
+    let next;
+    try {
+      next = new URL(location, url);
+    } catch {
+      throw new Error('Target page redirected to an invalid address.');
+    }
+    url = await validatePublicHttpUrl(next.href, options);
+  }
+}
+
+async function readLimitedText(response) {
+  const tooLarge = () => new Error('Target page exceeded the 1.5 MB size limit.');
+  if (Number(response.headers.get('content-length')) > MAX_HTML_BYTES) {
+    await response.body?.cancel();
+    throw tooLarge();
+  }
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_HTML_BYTES) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }

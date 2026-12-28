@@ -1,3 +1,5 @@
+import { resolvePriceCents } from '../shared/price.mjs';
+
 function normalizeStoreDomain(rawDomain) {
   let domain = String(rawDomain || '')
     .trim()
@@ -10,12 +12,8 @@ function normalizeStoreDomain(rawDomain) {
   return domain;
 }
 
-function formatShopifyPrice(askingPrice, priceCents) {
-  if (typeof priceCents === 'number' && priceCents > 0) {
-    return (priceCents / 100).toFixed(2);
-  }
-  const num = Number(String(askingPrice || '').replace(/[^0-9.]/g, ''));
-  return Number.isFinite(num) && num > 0 ? num.toFixed(2) : '0.00';
+function formatShopifyPrice(product) {
+  return (resolvePriceCents(product) / 100).toFixed(2);
 }
 
 function descriptionToHtml(text) {
@@ -73,10 +71,11 @@ export function buildShopifyCsv(products = []) {
     const handle = toHandle(title || product?.id);
     const bodyHtml = descriptionToHtml(product?.generatedDescription || product?.sellerNotes || '');
     const vendor = String(product?.vendor || 'Catalog Genius').trim();
-    const category = String(product?.generatedCategory || product?.categoryInput || '').trim();
+    const category = String(product?.generatedCategory || '').trim();
     const tags = Array.isArray(product?.generatedTags) ? product.generatedTags.join(', ') : '';
-    const published = product?.published === false ? 'false' : 'true';
-    const price = formatShopifyPrice(product?.askingPrice, product?.priceCents);
+    // A product without a price stays a draft in Shopify, even if it was published here.
+    const isActive = product?.isPublished === true && resolvePriceCents(product) > 0;
+    const price = formatShopifyPrice(product);
     const sku = String(product?.sku || '').trim();
     const images = Array.isArray(product?.images)
       ? product.images.filter((img) => /^https?:\/\//i.test(String(img?.url || '')))
@@ -92,7 +91,7 @@ export function buildShopifyCsv(products = []) {
         category,
         category,
         tags,
-        published,
+        isActive ? 'true' : 'false',
         'Title',
         'Default Title',
         sku,
@@ -102,7 +101,7 @@ export function buildShopifyCsv(products = []) {
         firstImg?.altText || title,
         product?.seoTitle || title,
         product?.seoDescription || '',
-        product?.published === false ? 'draft' : 'active',
+        isActive ? 'active' : 'draft',
       ]
         .map(csvEscape)
         .join(',')
@@ -169,6 +168,9 @@ export async function exportProductsToShopify({
 
   for (const product of products) {
     try {
+      if (resolvePriceCents(product) <= 0) {
+        throw new Error('Set a price above ₹0 before exporting this product.');
+      }
       const brandAttr = (product.attributes || []).find((a) =>
         /brand|vendor|maker/i.test(a.key)
       )?.value;
@@ -208,7 +210,7 @@ export async function exportProductsToShopify({
           status: publishStatus === 'active' ? 'active' : 'draft',
           variants: [
             {
-              price: formatShopifyPrice(product.askingPrice, product.priceCents),
+              price: formatShopifyPrice(product),
               sku: skuAttr || product.id,
               inventory_management: 'shopify',
               inventory_quantity: product.stockQty ?? 1,

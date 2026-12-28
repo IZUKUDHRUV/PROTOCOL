@@ -63,7 +63,7 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
       body: JSON.stringify({
         id: 'v-prod-1',
         productNameInput: 'Vintage Camera',
-        askingPrice: '$150.00',
+        askingPrice: '₹150.00',
         stockQty: 2,
         generatedTitle: 'Vintage Film Camera',
         isPublished: true,

@@ -23,14 +23,17 @@ Configure strictly server-side (never prefix secrets with `VITE_`; see `.env.exa
 - `GMAIL_USER`, `GMAIL_APP_PASSWORD` *(optional)* — SMTP fallback for Gmail alerts.
 - `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_TOKEN`, `SHOPIFY_WEBHOOK_SECRET` *(optional)* — Direct Shopify Admin API push and HMAC webhook signature verification.
 - `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `BLOB_READ_WRITE_TOKEN` — Persistent cloud storage on Vercel.
-- `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `AUTH_SECRET` — Admin bootstrap credentials and HMAC session signing secret.
+- `ADMIN_USERNAME`, `ADMIN_PASSWORD` — Admin bootstrap credentials.
+- `AUTH_SECRET` — **Required in production.** Long random value that signs sessions and export links; the API returns 503 without it.
+- Redis (`KV_REST_API_URL` + `KV_REST_API_TOKEN`, or `REDIS_URL`) is needed for the lock that keeps simultaneous Vercel requests from overwriting each other. With Blob alone, only requests on the same instance are protected. When Redis is first added, the existing Blob data is copied into it.
+- `SHOPIFY_WEBHOOK_SECRET` — required in production for Shopify webhooks; unsigned webhooks are rejected.
 
 ## Run Locally
 
 ```bash
 cd catalog-genius
 npm install
-npm run create-admin Admin1 admin1234 "Catalog Admin"
+npm run create-admin <username> <strong-password> "Catalog Admin"
 npm run dev
 ```
 

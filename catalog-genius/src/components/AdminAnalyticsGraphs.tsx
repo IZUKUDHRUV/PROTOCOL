@@ -1,3 +1,4 @@
+import { resolvePriceCents } from '../../shared/price.mjs';
 import React, { useMemo, useState } from 'react';
 import { BarChart3, Calendar, IndianRupee, Layers, TrendingUp } from 'lucide-react';
 import { formatCents } from '../api/client';
@@ -75,10 +76,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
   const totalUnitPriceCents = useMemo(
     () =>
       products.reduce((s, p) => {
-        const unitCents =
-          typeof p.priceCents === 'number' && p.priceCents > 0
-            ? p.priceCents
-            : Math.round(Number(String(p.askingPrice || '').replace(/[^0-9.]/g, '') || 0) * 100);
+        const unitCents = resolvePriceCents(p);
         return s + unitCents;
       }, 0),
     [products]
@@ -86,10 +84,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
   const allCatalogValueCents = useMemo(
     () =>
       products.reduce((s, p) => {
-        const unitCents =
-          typeof p.priceCents === 'number' && p.priceCents > 0
-            ? p.priceCents
-            : Math.round(Number(String(p.askingPrice || '').replace(/[^0-9.]/g, '') || 0) * 100);
+        const unitCents = resolvePriceCents(p);
         const stock = Math.max(1, p.stockQty ?? 1);
         return s + unitCents * stock;
       }, 0),
@@ -99,10 +94,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
   // 2. Product Views & Value Dual-Spline Series (across live products sorted or indexed cleanly)
   const productValueChart = useMemo(() => {
     const items = (products.length > 0 ? products.slice(0, 7) : []).map((p) => {
-      const unitCents =
-        typeof p.priceCents === 'number' && p.priceCents > 0
-          ? p.priceCents
-          : Math.round(Number(String(p.askingPrice || '').replace(/[^0-9.]/g, '') || 0) * 100);
+      const unitCents = resolvePriceCents(p);
       const stock = Math.max(1, p.stockQty ?? 1);
       const inventoryValueCents = unitCents * stock;
       const orderQty = orders.reduce(

@@ -1,3 +1,4 @@
+import { resolvePriceCents } from '../shared/price.mjs';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from './sampleCatalog.mjs';
@@ -15,12 +16,6 @@ export function verifyPassword(password, storedHash) {
   const actual = crypto.scryptSync(password, salt, 64);
   if (expected.length !== actual.length) return false;
   return crypto.timingSafeEqual(expected, actual);
-}
-
-export function parsePriceToCents(priceStr) {
-  const num = Number(String(priceStr || '').replace(/[^0-9.]/g, ''));
-  if (!Number.isFinite(num) || num <= 0) return 0;
-  return Math.round(num * 100);
 }
 
 export function createDatabase(dbPath, { seedProducts = true } = {}) {
@@ -254,7 +249,7 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
           p.productNameInput,
           p.sellerNotes,
           p.askingPrice,
-          p.priceCents ?? parsePriceToCents(p.askingPrice),
+          resolvePriceCents(p),
           p.stockQty ?? 1,
           p.marketplace,
           p.tone,

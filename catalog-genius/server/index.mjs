@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequestHandler } from './app.mjs';
 import { createDatabase } from './db.mjs';
+import { getAuthSecret } from './runtimeEnv.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,6 +14,8 @@ for (const envCandidate of [path.join(__dirname, '.env'), path.resolve(__dirname
     process.loadEnvFile(envCandidate);
   }
 }
+
+getAuthSecret(); // Stops here in production when AUTH_SECRET is missing.
 
 const dbPath = process.env.CATALOG_DB_PATH || path.join(__dirname, 'catalog.db');
 const port = Number(process.env.PORT || 5175);

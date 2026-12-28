@@ -203,7 +203,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
       body: JSON.stringify({
         id: 'prod-mixed-1',
         productNameInput: 'Heritage Leather Satchel',
-        askingPrice: '$240.00',
+        askingPrice: '₹240.00',
         generatedTitle: 'Heritage Leather Satchel',
         isPublished: true,
         draftStatus: 'published',
@@ -562,7 +562,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
       body: JSON.stringify({
         id: 'prod-secret-draft',
         productNameInput: 'Unreleased Phantom Prototype',
-        askingPrice: '$999.00',
+        askingPrice: '₹999.00',
         generatedTitle: 'Unreleased Phantom Prototype',
         isPublished: false,
         draftStatus: 'draft',

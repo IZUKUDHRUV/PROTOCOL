@@ -1,3 +1,4 @@
+import { resolvePriceCents } from '../../../shared/price.mjs';
 import { ProductListing, ProductReview } from '../../types/catalog';
 
 export interface SavedAddress {
@@ -11,9 +12,7 @@ export interface SavedAddress {
 }
 
 export function getPriceCents(p: ProductListing): number {
-  if (typeof p.priceCents === 'number' && p.priceCents > 0) return p.priceCents;
-  const num = Number(String(p.askingPrice || '').replace(/[^0-9.]/g, ''));
-  return Number.isFinite(num) ? Math.round(num * 100) : 0;
+  return resolvePriceCents(p);
 }
 
 /**

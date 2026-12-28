@@ -171,15 +171,15 @@ export async function handleMcpJsonRpc(
       const onlyPublished = isAdmin ? Boolean(args.onlyPublished) : true;
       const limit = Math.min(100, Math.max(1, Number(args.limit) || 20));
       const filtered = (Array.isArray(all) ? all : [])
-        .filter((p) => !onlyPublished || p.published !== false)
+        .filter((p) => !onlyPublished || p.isPublished === true)
         .slice(0, limit)
         .map((p) => ({
           id: p.id,
           title: p.generatedTitle || p.productNameInput || 'Untitled',
           vendor: p.vendor || '',
-          category: p.categoryInput || '',
+          category: p.generatedCategory || '',
           price: p.askingPrice || '',
-          published: p.published !== false,
+          published: p.isPublished === true,
           imageCount: Array.isArray(p.images) ? p.images.length : 0,
           disclosures: Array.isArray(p.images)
             ? p.images.map((img) => ({

@@ -1,6 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { runAdminReviewChat, runCustomerSupportChat } from '../server/customerChat.mjs';
 import { checkStudioRateLimit } from '../server/studioSecurity.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from '../server/disclosureRoutes.mjs';
@@ -16,14 +14,26 @@ import { classifyImageOrigin } from '../server/imageClassifier.mjs';
 import { analyzeImageForProcessing } from '../server/imageProcessor.mjs';
 import {
   applyOrderStatusTransition,
-  buildOrderLogistics,
   ensureOrderLogistics,
   prepareShopifyCsvImageMap,
   runAutomatedFulfilmentCycle,
   servePublishedProductImage,
 } from '../server/orderAutomation.mjs';
-import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from '../server/sampleCatalog.mjs';
-import { runRedisUrlCommand } from '../server/redisResp.mjs';
+import { HttpError } from '../server/httpError.mjs';
+import {
+  beginLoginAttempt,
+  createMemoryCounters,
+  createRedisCounters,
+} from '../server/loginLimiter.mjs';
+import { getAuthSecret, hasAuthSecret } from '../server/runtimeEnv.mjs';
+import { prepareOrder } from '../server/services/orders.mjs';
+import { applyProductPatch, buildProductRecord } from '../server/services/products.mjs';
+import {
+  getRedisCommand,
+  getStorageStatus,
+  openState,
+  transaction,
+} from '../server/stateStore.mjs';
 import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
@@ -40,274 +50,7 @@ import { createStateStudioStore } from '../server/studioStore.mjs';
 
 const COOKIE_NAME = 'cg_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const STORE_KEY = 'catalog_genius_state_v1';
-const TMP_FILE = path.join('/tmp', 'catalog-genius-state.json');
-
-const TOKEN_SECRET =
-  process.env.AUTH_SECRET ||
-  process.env.VERCEL_PROJECT_ID ||
-  'catalog-genius-dev-hmac-secret-change-me';
-
-let memoryState = null;
-let lastKvStatus = { ok: true, mode: null, error: null };
-
-function emptyState() {
-  return {
-    nextUserId: 1,
-    users: [],
-    products: JSON.parse(JSON.stringify(INITIAL_SAMPLE_PRODUCTS)),
-    orders: [],
-    reviews: [],
-    inrMigrated: true,
-  };
-}
-
-function getKvConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  const readOnlyToken = process.env.KV_REST_API_READ_ONLY_TOKEN;
-  if (url && token) {
-    return { url: url.replace(/\/$/, ''), token, readOnlyToken: readOnlyToken || null };
-  }
-  return null;
-}
-
-function getRedisTcpUrl() {
-  const u = String(process.env.REDIS_URL || process.env.KV_URL || '').trim();
-  return /^rediss?:\/\//i.test(u) ? u : null;
-}
-
-function getBlobStateConfig() {
-  const token = String(process.env.BLOB_READ_WRITE_TOKEN || '').trim();
-  if (!token) return null;
-  const baseUrl = String(process.env.VERCEL_BLOB_API_URL || 'https://blob.vercel-storage.com')
-    .trim()
-    .replace(/\/$/, '');
-  return { token, baseUrl };
-}
-
-async function migrateLoadedState(state) {
-  if (!state || state.inrMigrated || !Array.isArray(state.products)) return state;
-  let dirty = false;
-  state.products = state.products.map((p) => {
-    const { changed, product } = migrateProductToInr(p);
-    if (changed) dirty = true;
-    return product;
-  });
-  state.inrMigrated = true;
-  if (dirty) {
-    try {
-      await saveState(state);
-    } catch {
-      // Persist best-effort
-    }
-  }
-  return state;
-}
-
-function loadFromLocalFallback() {
-  if (memoryState) return memoryState;
-  try {
-    if (fs.existsSync(TMP_FILE)) {
-      const raw = fs.readFileSync(TMP_FILE, 'utf8');
-      memoryState = JSON.parse(raw);
-      return memoryState;
-    }
-  } catch {
-    // Ignore read errors
-  }
-  memoryState = emptyState();
-  return memoryState;
-}
-
-async function loadState() {
-  const kv = getKvConfig();
-  if (kv) {
-    for (const authTok of [kv.token, kv.readOnlyToken].filter(Boolean)) {
-      try {
-        const res = await fetch(`${kv.url}/get/${encodeURIComponent(STORE_KEY)}`, {
-          headers: { Authorization: `Bearer ${authTok}` },
-        });
-        if (res.ok) {
-          lastKvStatus = { ok: true, mode: 'vercel-kv', error: null };
-          const payload = await res.json();
-          if (payload && typeof payload.result === 'string' && payload.result) {
-            const parsed = JSON.parse(payload.result);
-            const stateObj = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
-            memoryState = stateObj;
-            return await migrateLoadedState(stateObj);
-          }
-          return await migrateLoadedState(loadFromLocalFallback());
-        }
-        const errBody = await res.text().catch(() => '');
-        lastKvStatus = {
-          ok: false,
-          mode: 'kv-fallback-tmp',
-          error: `KV read HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`,
-        };
-      } catch (err) {
-        lastKvStatus = {
-          ok: false,
-          mode: 'kv-fallback-tmp',
-          error: err instanceof Error ? err.message : 'KV read network error',
-        };
-      }
-    }
-  }
-
-  const redisUrl = getRedisTcpUrl();
-  if (redisUrl) {
-    try {
-      const raw = await runRedisUrlCommand(redisUrl, ['GET', STORE_KEY]);
-      if (typeof raw === 'string' && raw) {
-        lastKvStatus = { ok: true, mode: 'redis-tcp', error: null };
-        const parsed = JSON.parse(raw);
-        const stateObj = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
-        memoryState = stateObj;
-        return await migrateLoadedState(stateObj);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Redis TCP GET failed';
-      lastKvStatus = {
-        ok: false,
-        mode: 'kv-fallback-tmp',
-        error: `${lastKvStatus.error ? `${lastKvStatus.error} | ` : ''}Redis TCP: ${msg}`,
-      };
-    }
-  }
-
-  const blobCfg = getBlobStateConfig();
-  if (blobCfg) {
-    try {
-      const listRes = await fetch(
-        `${blobCfg.baseUrl}?prefix=${encodeURIComponent('catalog-genius-state/state.json')}&limit=1`,
-        {
-          headers: {
-            Authorization: `Bearer ${blobCfg.token}`,
-            'x-api-version': '7',
-          },
-          cache: 'no-store',
-        }
-      );
-      if (listRes.ok) {
-        const listData = await listRes.json();
-        const entry = Array.isArray(listData?.blobs)
-          ? listData.blobs.find((b) => b.pathname === 'catalog-genius-state/state.json') || listData.blobs[0]
-          : null;
-        lastKvStatus = { ok: true, mode: 'vercel-blob', error: null };
-        if (entry?.url) {
-          const blobRes = await fetch(`${entry.downloadUrl || entry.url}?ts=${Date.now()}`, {
-            cache: 'no-store',
-          });
-          if (blobRes.ok) {
-            const stateObj = await blobRes.json();
-            memoryState = stateObj;
-            return await migrateLoadedState(stateObj);
-          }
-        }
-        return await migrateLoadedState(loadFromLocalFallback());
-      }
-      const errBody = await listRes.text().catch(() => '');
-      lastKvStatus = {
-        ok: false,
-        mode: 'blob-fallback-tmp',
-        error: `Blob read HTTP ${listRes.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''}`,
-      };
-    } catch (err) {
-      lastKvStatus = {
-        ok: false,
-        mode: 'blob-fallback-tmp',
-        error: err instanceof Error ? err.message : 'Blob read error',
-      };
-    }
-  }
-
-  return await migrateLoadedState(loadFromLocalFallback());
-}
-
-async function saveState(state) {
-  memoryState = state;
-  try {
-    fs.writeFileSync(TMP_FILE, JSON.stringify(state), 'utf8');
-  } catch {
-    // Ignore /tmp write failures in restricted environments
-  }
-
-  const kv = getKvConfig();
-  if (kv) {
-    try {
-      const res = await fetch(kv.url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${kv.token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(['SET', STORE_KEY, JSON.stringify(state)]),
-      });
-      if (res.ok) {
-        lastKvStatus = { ok: true, mode: 'vercel-kv', error: null };
-        return;
-      }
-      const errBody = await res.text().catch(() => '');
-      lastKvStatus = {
-        ok: false,
-        mode: 'kv-fallback-tmp',
-        error: `KV write HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`,
-      };
-    } catch (err) {
-      lastKvStatus = {
-        ok: false,
-        mode: 'kv-fallback-tmp',
-        error: err instanceof Error ? err.message : 'KV write network error',
-      };
-    }
-  }
-
-  const redisUrl = getRedisTcpUrl();
-  if (redisUrl) {
-    try {
-      await runRedisUrlCommand(redisUrl, ['SET', STORE_KEY, JSON.stringify(state)]);
-      lastKvStatus = { ok: true, mode: 'redis-tcp', error: null };
-      return;
-    } catch {
-      // Fall through cleanly to Blob or /tmp
-    }
-  }
-
-  const blobCfg = getBlobStateConfig();
-  if (blobCfg) {
-    try {
-      const putRes = await fetch(`${blobCfg.baseUrl}/catalog-genius-state/state.json`, {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${blobCfg.token}`,
-          'Content-Type': 'application/json',
-          'x-add-random-suffix': '0',
-          'x-allow-overwrite': '1',
-          'x-api-version': '7',
-          'x-cache-control-max-age': '0',
-        },
-        body: JSON.stringify(state),
-      });
-      if (putRes.ok) {
-        lastKvStatus = { ok: true, mode: 'vercel-blob', error: null };
-      } else {
-        const errBody = await putRes.text().catch(() => '');
-        lastKvStatus = {
-          ok: false,
-          mode: 'blob-fallback-tmp',
-          error: `Blob write HTTP ${putRes.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''}`,
-        };
-      }
-    } catch (err) {
-      lastKvStatus = {
-        ok: false,
-        mode: 'blob-fallback-tmp',
-        error: err instanceof Error ? err.message : 'Blob write error',
-      };
-    }
-  }
-}
+const loginCounters = createMemoryCounters();
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -324,12 +67,6 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(expected, actual);
 }
 
-function parsePriceToCents(priceStr) {
-  const num = Number(String(priceStr || '').replace(/[^0-9.]/g, ''));
-  if (!Number.isFinite(num) || num <= 0) return 0;
-  return Math.round(num * 100);
-}
-
 function signToken(user) {
   const payload = {
     uid: user.id,
@@ -339,7 +76,7 @@ function signToken(user) {
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
-    .createHmac('sha256', TOKEN_SECRET)
+    .createHmac('sha256', getAuthSecret())
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
@@ -350,7 +87,7 @@ function verifyToken(token) {
   const [encoded, sig] = token.split('.');
   if (!encoded || !sig) return null;
   const expectedSig = crypto
-    .createHmac('sha256', TOKEN_SECRET)
+    .createHmac('sha256', getAuthSecret())
     .update(encoded)
     .digest('base64url');
   const sigBuf = Buffer.from(sig);
@@ -439,6 +176,21 @@ async function readJsonBody(req) {
   });
 }
 
+/** The exact body bytes, or null when something upstream has already consumed them. */
+async function readRawBodyText(req) {
+  if (typeof req.rawBody === 'string' || Buffer.isBuffer(req.rawBody)) return String(req.rawBody);
+  if (req.readableEnded || req.readableDidRead) return null;
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+/** Vercel sets x-real-ip itself; anywhere else the header could be forged. */
+function getClientAddress(req) {
+  const forwarded = process.env.VERCEL ? req.headers['x-real-ip'] : null;
+  return String(forwarded || req.socket?.remoteAddress || 'unknown');
+}
+
 function resolveApiPath(req) {
   const url = new URL(req.url || '/', 'http://127.0.0.1');
   const routeParam = url.searchParams.get('route');
@@ -461,61 +213,52 @@ function sanitizeUser(u) {
 export default async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   const pathName = resolveApiPath(req);
-  const hasPersistentBackend = Boolean(getKvConfig() || getRedisTcpUrl() || getBlobStateConfig());
-  const configuredStorageMode = hasPersistentBackend
-    ? lastKvStatus.ok
-      ? lastKvStatus.mode || 'vercel-kv'
-      : lastKvStatus.mode || 'kv-fallback-tmp'
-    : 'ephemeral-tmp';
 
   if (method === 'GET' && pathName === '/api/health') {
-    await loadState().catch(() => null);
+    await openState().catch(() => null);
+    const storage = getStorageStatus();
     return sendJson(res, 200, {
       ok: true,
-      storageMode:
-        getKvConfig() || getRedisTcpUrl() || getBlobStateConfig()
-          ? lastKvStatus.ok
-            ? lastKvStatus.mode || (getBlobStateConfig() ? 'vercel-blob' : 'vercel-kv')
-            : lastKvStatus.mode || 'kv-fallback-tmp'
-          : 'ephemeral-tmp',
-      kvWarning: lastKvStatus.ok ? null : lastKvStatus.error,
+      storageMode: storage.mode,
+      kvWarning: storage.warning,
+      stateLock: storage.lock,
+      authSecretConfigured: hasAuthSecret(),
     });
   }
 
   try {
-    const state = await loadState();
-    const storageMode =
-      getKvConfig() || getRedisTcpUrl() || getBlobStateConfig()
-        ? lastKvStatus.ok
-          ? lastKvStatus.mode || (getBlobStateConfig() ? 'vercel-blob' : 'vercel-kv')
-          : lastKvStatus.mode || 'kv-fallback-tmp'
-        : configuredStorageMode;
+    getAuthSecret(); // Fails here, before any data is read, when production has no secret.
+    const { state, commit } = await openState();
+    const storageMode = getStorageStatus().mode;
 
     // Optional private env-configured admin (set only in private Vercel/server env)
     const envAdminUser = String(process.env.ADMIN_USERNAME || '').trim();
     const envAdminPass = String(process.env.ADMIN_PASSWORD || '');
     const envAdminDisplay = String(process.env.ADMIN_DISPLAY_NAME || 'Catalog Admin').trim();
     if (envAdminUser && envAdminPass.length >= 6) {
-      const existingEnvAdmin = state.users.find(
-        (u) => u.username.toLowerCase() === envAdminUser.toLowerCase()
-      );
-      if (!existingEnvAdmin) {
-        state.users.push({
-          id: state.nextUserId++,
-          username: envAdminUser,
-          passwordHash: hashPassword(envAdminPass),
-          displayName: envAdminDisplay,
-          role: 'admin',
-          createdAt: new Date().toISOString(),
+      const isEnvAdmin = (u) => u.username.toLowerCase() === envAdminUser.toLowerCase();
+      const displayChanged = (u) =>
+        Boolean(process.env.ADMIN_DISPLAY_NAME) && u.displayName !== envAdminDisplay;
+      const current = state.users.find(isEnvAdmin);
+      if (!current || current.role !== 'admin' || displayChanged(current)) {
+        const passwordHash = current ? null : hashPassword(envAdminPass);
+        state.users = await transaction((latest) => {
+          const existing = latest.users.find(isEnvAdmin);
+          if (existing) {
+            existing.role = 'admin';
+            if (displayChanged(existing)) existing.displayName = envAdminDisplay;
+          } else {
+            latest.users.push({
+              id: latest.nextUserId++,
+              username: envAdminUser,
+              passwordHash: passwordHash || hashPassword(envAdminPass),
+              displayName: envAdminDisplay,
+              role: 'admin',
+              createdAt: new Date().toISOString(),
+            });
+          }
+          return latest.users;
         });
-        await saveState(state);
-      } else if (
-        existingEnvAdmin.role !== 'admin' ||
-        (process.env.ADMIN_DISPLAY_NAME && existingEnvAdmin.displayName !== envAdminDisplay)
-      ) {
-        existingEnvAdmin.role = 'admin';
-        existingEnvAdmin.displayName = envAdminDisplay;
-        await saveState(state);
       }
     }
 
@@ -585,19 +328,23 @@ export default async function handler(req, res) {
           redirectUri: getGoogleRedirectUri(req),
         });
         const cleanUsername = profile.email.replace(/[^a-zA-Z0-9_.@-]/g, '_').slice(0, 40);
-        let user = state.users.find((u) => u.username.toLowerCase() === cleanUsername.toLowerCase());
-        if (!user) {
-          user = {
-            id: state.nextUserId++,
+        const passwordHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+        const user = await transaction((latest) => {
+          const existing = latest.users.find(
+            (u) => u.username.toLowerCase() === cleanUsername.toLowerCase()
+          );
+          if (existing) return existing;
+          const created = {
+            id: latest.nextUserId++,
             username: cleanUsername,
-            passwordHash: hashPassword(crypto.randomBytes(24).toString('hex')),
+            passwordHash,
             displayName: profile.name || cleanUsername,
             role: 'user',
             createdAt: new Date().toISOString(),
           };
-          state.users.push(user);
-          await saveState(state);
-        }
+          latest.users.push(created);
+          return created;
+        });
         const token = signToken(user);
         res.writeHead(302, {
           Location: `/?oauth_token=${encodeURIComponent(token)}`,
@@ -632,20 +379,22 @@ export default async function handler(req, res) {
       if (password.length < 6) {
         return sendJson(res, 400, { error: 'Password must be at least 6 characters long.' });
       }
-      if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
-        return sendJson(res, 409, { error: 'That username is already taken.' });
-      }
-
-      const newUser = {
-        id: state.nextUserId++,
-        username,
-        passwordHash: hashPassword(password),
-        displayName,
-        role: 'user',
-        createdAt: new Date().toISOString(),
-      };
-      state.users.push(newUser);
-      await saveState(state);
+      const passwordHash = hashPassword(password);
+      const newUser = await transaction((latest) => {
+        if (latest.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+          throw new HttpError(409, 'That username is already taken.');
+        }
+        const created = {
+          id: latest.nextUserId++,
+          username,
+          passwordHash,
+          displayName,
+          role: 'user',
+          createdAt: new Date().toISOString(),
+        };
+        latest.users.push(created);
+        return created;
+      });
 
       const user = sanitizeUser(newUser);
       const token = signToken(user);
@@ -666,10 +415,24 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { error: 'Username and password are required.' });
       }
 
+      const redis = getRedisCommand();
+      const attempt = await beginLoginAttempt(
+        redis ? createRedisCounters(redis, loginCounters) : loginCounters,
+        { address: getClientAddress(req), username }
+      );
+      if (!attempt.allowed) {
+        return sendJson(
+          res,
+          429,
+          { error: `Too many sign-in attempts. Try again in ${Math.ceil(attempt.retryAfterSec / 60)} min.` },
+          { 'Retry-After': String(attempt.retryAfterSec) }
+        );
+      }
       const found = state.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
       if (!found || !verifyPassword(password, found.passwordHash)) {
         return sendJson(res, 401, { error: 'Invalid username or password.' });
       }
+      await attempt.succeeded();
 
       const user = sanitizeUser(found);
       const token = signToken(user);
@@ -697,7 +460,7 @@ export default async function handler(req, res) {
     }
 
     const studioMediaStorage = createStudioMediaStorage();
-    const disclosureStore = createStateDisclosureStore(state, () => saveState(state));
+    const disclosureStore = createStateDisclosureStore(state, commit);
 
     // ---- PUBLIC MEDIA FOR PUBLISHED PRODUCTS (Shopify CSV & Storefront) ----
     const prodMediaMatch = /^\/api\/media\/product\/([^/]+)\/([^/]+)$/.exec(pathName);
@@ -713,7 +476,7 @@ export default async function handler(req, res) {
 
     if (method === 'GET' && pathName.startsWith('/api/studio/media/')) {
       const optionalUser = getAuthUser();
-      const studioStore = createStateStudioStore(state, () => saveState(state));
+      const studioStore = createStateStudioStore(state, commit);
       const studioGeminiService = createStudioGeminiService();
       const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
       const handled = await handleStudioRoute({
@@ -732,7 +495,7 @@ export default async function handler(req, res) {
       if (handled) return;
     }
 
-    const gmailStore = createStateGmailStore(state, () => saveState(state));
+    const gmailStore = createStateGmailStore(state, commit);
     const urlObjPublic = new URL(req.url || '/', 'http://127.0.0.1');
     const publicOverhaulHandled = await handlePublicOverhaulRoute({
       method,
@@ -740,8 +503,7 @@ export default async function handler(req, res) {
       url: urlObjPublic,
       req,
       res,
-      readRawBody: async () =>
-        typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}),
+      readRawBody: () => readRawBodyText(req),
       gmailStore,
       sendJson,
     });
@@ -755,7 +517,7 @@ export default async function handler(req, res) {
 
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
     if (pathName.startsWith('/api/studio/')) {
-      const studioStore = createStateStudioStore(state, () => saveState(state));
+      const studioStore = createStateStudioStore(state, commit);
       const studioGeminiService = createStudioGeminiService();
       const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
       const handled = await handleStudioRoute({
@@ -774,6 +536,22 @@ export default async function handler(req, res) {
       if (handled) return;
     }
 
+    const createProduct = async (input) => {
+      const product = buildProductRecord(input);
+      if (state.products.some((p) => p.id === product.id)) {
+        throw new HttpError(409, 'A product with this ID already exists.');
+      }
+      state.products.push(product);
+      await commit();
+      const [hydrated] = await syncProductDisclosures({
+        store: disclosureStore,
+        products: [product],
+        actorUser: user,
+        mediaStorage: studioMediaStorage,
+      });
+      return hydrated;
+    };
+
     const overhaulHandled = await handleAuthenticatedOverhaulRoute({
       method,
       pathName,
@@ -788,17 +566,7 @@ export default async function handler(req, res) {
           (r) => r.productId === prodId && r.status === 'published'
         ),
       listAllProducts: async () => [...state.products].reverse(),
-      createOrUpdateProduct: async (prod) => {
-        state.products.push(prod);
-        await saveState(state);
-        const [hydrated] = await syncProductDisclosures({
-          store: disclosureStore,
-          products: [prod],
-          actorUser: user,
-          mediaStorage: studioMediaStorage,
-        });
-        return hydrated;
-      },
+      createOrUpdateProduct: createProduct,
     });
     if (overhaulHandled) return;
 
@@ -811,19 +579,9 @@ export default async function handler(req, res) {
       readBody: readJsonBody,
       sendJson,
       state,
-      saveState,
+      saveState: commit,
       listAllProducts: async () => [...state.products].reverse(),
-      createOrUpdateProduct: async (prod) => {
-        state.products.push(prod);
-        await saveState(state);
-        const [hydrated] = await syncProductDisclosures({
-          store: disclosureStore,
-          products: [prod],
-          actorUser: user,
-          mediaStorage: studioMediaStorage,
-        });
-        return hydrated;
-      },
+      createOrUpdateProduct: createProduct,
       restoreProductSnapshot: async (snapshot) => {
         const idx = state.products.findIndex((p) => p.id === snapshot.id);
         if (idx >= 0) {
@@ -831,7 +589,7 @@ export default async function handler(req, res) {
         } else {
           state.products.push(snapshot);
         }
-        await saveState(state);
+        await commit();
         return snapshot;
       },
     });
@@ -993,7 +751,7 @@ export default async function handler(req, res) {
         state.reviews = [];
       }
       state.reviews.push(review);
-      await saveState(state);
+      await commit();
       return sendJson(res, 201, {
         review: {
           ...review,
@@ -1033,7 +791,7 @@ export default async function handler(req, res) {
           updatedAt: now,
         };
         stateReviews[idx] = updated;
-        await saveState(state);
+        await commit();
         const prod = state.products.find((p) => p.id === updated.productId);
         return sendJson(res, 200, {
           review: {
@@ -1044,7 +802,7 @@ export default async function handler(req, res) {
       }
       if (method === 'DELETE') {
         stateReviews.splice(idx, 1);
-        await saveState(state);
+        await commit();
         return sendJson(res, 200, { ok: true });
       }
     }
@@ -1085,42 +843,7 @@ export default async function handler(req, res) {
       if (user.role !== 'admin') {
         return sendJson(res, 403, { error: 'Admin privileges required.' });
       }
-      const p = await readJsonBody(req);
-      const product = {
-        ...p,
-        id: String(p.id || `product-${Date.now()}`),
-        productNameInput: String(p.productNameInput || 'New Product'),
-        sellerNotes: String(p.sellerNotes || ''),
-        askingPrice: String(p.askingPrice || '₹0.00'),
-        priceCents:
-          typeof p.priceCents === 'number' && p.priceCents >= 0
-            ? Math.round(p.priceCents)
-            : parsePriceToCents(p.askingPrice),
-        stockQty: typeof p.stockQty === 'number' && p.stockQty >= 0 ? Math.floor(p.stockQty) : 1,
-        marketplace: String(p.marketplace || 'shopify'),
-        tone: String(p.tone || 'balanced'),
-        images: Array.isArray(p.images) ? p.images : [],
-        generatedTitle: String(p.generatedTitle || 'New Product Listing'),
-        generatedDescription: String(p.generatedDescription || ''),
-        generatedCategory: String(p.generatedCategory || 'Featured Catalog'),
-        generatedTags: Array.isArray(p.generatedTags) ? p.generatedTags : [],
-        attributes: Array.isArray(p.attributes) ? p.attributes : [],
-        suggestedPriceRange: String(p.suggestedPriceRange || '₹3,800 – ₹7,999'),
-        authenticity: p.authenticity || {},
-        draftStatus: String(p.draftStatus || 'draft'),
-        isPublished: Boolean(p.isPublished),
-        isEdited: Boolean(p.isEdited),
-        updatedAt: String(p.updatedAt || 'Just now'),
-      };
-      state.products.push(product);
-      await saveState(state);
-      const [hydratedProduct] = await syncProductDisclosures({
-        store: disclosureStore,
-        products: [product],
-        actorUser: user,
-        mediaStorage: studioMediaStorage,
-      });
-      return sendJson(res, 201, { product: hydratedProduct });
+      return sendJson(res, 201, { product: await createProduct(await readJsonBody(req)) });
     }
 
     if (pathName.startsWith('/api/products/')) {
@@ -1134,30 +857,9 @@ export default async function handler(req, res) {
       }
 
       if (method === 'PUT') {
-        const patch = await readJsonBody(req);
-        const existing = state.products[idx];
-        const askingPrice =
-          patch.askingPrice !== undefined ? String(patch.askingPrice) : existing.askingPrice;
-        const priceCents =
-          typeof patch.priceCents === 'number' && patch.priceCents >= 0
-            ? Math.round(patch.priceCents)
-            : patch.askingPrice !== undefined
-            ? parsePriceToCents(askingPrice)
-            : existing.priceCents;
-        const updated = {
-          ...existing,
-          ...patch,
-          id: existing.id,
-          askingPrice,
-          priceCents,
-          stockQty:
-            typeof patch.stockQty === 'number' && patch.stockQty >= 0
-              ? Math.floor(patch.stockQty)
-              : existing.stockQty,
-          updatedAt: patch.updatedAt !== undefined ? String(patch.updatedAt) : 'Just now',
-        };
+        const updated = applyProductPatch(state.products[idx], await readJsonBody(req));
         state.products[idx] = updated;
-        await saveState(state);
+        await commit();
         const [hydratedUpdated] = await syncProductDisclosures({
           store: disclosureStore,
           products: [updated],
@@ -1169,7 +871,7 @@ export default async function handler(req, res) {
 
       if (method === 'DELETE') {
         state.products.splice(idx, 1);
-        await saveState(state);
+        await commit();
         return sendJson(res, 200, { ok: true });
       }
     }
@@ -1191,7 +893,7 @@ export default async function handler(req, res) {
         forceAdvance: true,
       });
       if (progressed.length > 0) {
-        await saveState(state);
+        await commit();
       }
       return sendJson(res, 200, {
         progressedCount: progressed.length,
@@ -1208,7 +910,7 @@ export default async function handler(req, res) {
         forceAdvance: false,
       });
       if (progressed.length > 0) {
-        await saveState(state);
+        await commit();
       }
       const normalized = state.orders.map(ensureOrderLogistics);
       const orders =
@@ -1220,92 +922,28 @@ export default async function handler(req, res) {
 
     if (method === 'POST' && pathName === '/api/orders') {
       const body = await readJsonBody(req);
-      const requestedItems = Array.isArray(body.items) ? body.items : [];
-      const shippingName = String(body.shippingName || user.displayName || '').trim();
-      const shippingAddress = String(body.shippingAddress || '').trim();
-      const customerEmail = String(body.customerEmail || '').trim();
-      const autoFulfill = body.autoFulfill !== false;
-
-      if (requestedItems.length === 0) {
-        return sendJson(res, 400, { error: 'Cart is empty.' });
-      }
-      if (!shippingName || !shippingAddress) {
-        return sendJson(res, 400, { error: 'Shipping name and address are required.' });
-      }
-
-      let totalCents = 0;
-      const resolvedItems = [];
-      const stockUpdates = [];
-
-      for (const entry of requestedItems) {
-        const productId = String(entry.productId || '');
-        const qty = Math.floor(Number(entry.quantity || 0));
-        if (!productId || !Number.isFinite(qty) || qty < 1) {
-          return sendJson(res, 400, { error: 'Invalid order items.' });
+      const order = await transaction((latest) => {
+        const findProduct = (id) => latest.products.find((p) => p.id === id);
+        const prepared = prepareOrder({ body, user, findProduct });
+        for (const { productId, quantity } of prepared.lines) {
+          findProduct(productId).stockQty -= quantity;
         }
-        const product = state.products.find((p) => p.id === productId);
-        if (!product || !product.isPublished) {
-          return sendJson(res, 400, {
-            error: 'One or more items are no longer available for purchase.',
-          });
-        }
-        if ((product.stockQty ?? 0) < qty) {
-          return sendJson(res, 409, {
-            error: `Insufficient stock for ${product.generatedTitle}.`,
-          });
-        }
-        const unitPriceCents =
-          product.priceCents > 0 ? product.priceCents : parsePriceToCents(product.askingPrice);
-        const lineTotalCents = unitPriceCents * qty;
-        totalCents += lineTotalCents;
-        stockUpdates.push({ product, qty });
-
-        const cover = product.images?.find((i) => i.isPrimary) || product.images?.[0];
-        resolvedItems.push({
-          productId,
-          title: product.generatedTitle,
-          quantity: qty,
-          unitPriceCents,
-          lineTotalCents,
-          imageUrl: cover?.url || '',
-        });
-      }
-
-      for (const { product, qty } of stockUpdates) {
-        product.stockQty -= qty;
-      }
-
-      const orderId = `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-      const createdAt = new Date().toISOString();
-      const logistics = buildOrderLogistics({
-        orderId,
-        shippingAddress,
-        customerEmail,
-        autoFulfill,
-        createdAt,
+        latest.orders.push(prepared.order);
+        return prepared.order;
       });
 
-      const order = {
-        id: orderId,
-        userId: user.id,
-        username: user.username,
-        items: resolvedItems,
-        totalCents,
-        shippingName,
-        shippingAddress,
-        status: 'Confirmed',
-        createdAt,
-        ...logistics,
-      };
+      // The order is saved. Email runs outside the lock and cannot undo it.
       if (order.customerEmail) {
         const emailResult = await sendOrderStatusGmail({
           order,
           recipientEmail: order.customerEmail,
         });
         order.emailNotifications.push(emailResult);
+        await transaction((latest) => {
+          const saved = latest.orders.find((o) => o.id === order.id);
+          if (saved) saved.emailNotifications = [...(saved.emailNotifications || []), emailResult];
+        }).catch((err) => console.error('Could not record the order email result:', err.message));
       }
-      state.orders.push(order);
-      await saveState(state);
       return sendJson(res, 201, { order });
     }
 
@@ -1332,7 +970,7 @@ export default async function handler(req, res) {
         automated: false,
       });
       state.orders[idx] = updated;
-      await saveState(state);
+      await commit();
       return sendJson(res, 200, { order: updated, emailResult });
     }
 
@@ -1370,7 +1008,7 @@ export default async function handler(req, res) {
         return sendJson(res, 404, { error: 'User not found.' });
       }
       target.role = role;
-      await saveState(state);
+      await commit();
       return sendJson(res, 200, {
         user: { ...sanitizeUser(target), createdAt: target.createdAt },
       });
@@ -1392,7 +1030,7 @@ export default async function handler(req, res) {
         return sendJson(res, 404, { error: 'User not found.' });
       }
       state.users.splice(idx, 1);
-      await saveState(state);
+      await commit();
       return sendJson(res, 200, { ok: true });
     }
 
@@ -1435,7 +1073,7 @@ export default async function handler(req, res) {
         );
       }
       const body = await readJsonBody(req);
-      const studioStore = createStateStudioStore(state, () => saveState(state));
+      const studioStore = createStateStudioStore(state, commit);
       try {
         const analysis = await analyzeImageForProcessing({
           dataUrl: body.dataUrl,
@@ -1524,6 +1162,9 @@ export default async function handler(req, res) {
   } catch (err) {
     if (err instanceof Error && err.message === 'INVALID_JSON') {
       return sendJson(res, 400, { error: 'Malformed JSON body.' });
+    }
+    if (err instanceof HttpError) {
+      return sendJson(res, err.statusCode, { error: err.message, code: err.code }, err.headers);
     }
     console.error('Vercel API error:', err);
     return sendJson(res, 500, { error: 'Internal server error.' });

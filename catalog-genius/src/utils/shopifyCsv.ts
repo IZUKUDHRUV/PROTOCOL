@@ -1,3 +1,4 @@
+import { resolvePriceCents } from '../../shared/price.mjs';
 import { ProductListing } from '../types/catalog';
 
 const SHOPIFY_HEADERS = [
@@ -53,11 +54,7 @@ export function slugifyHandle(title: string, fallbackId: string): string {
 }
 
 export function formatShopifyPrice(askingPrice: string, priceCents?: number): string {
-  if (typeof priceCents === 'number' && priceCents > 0) {
-    return (priceCents / 100).toFixed(2);
-  }
-  const num = Number(String(askingPrice || '').replace(/[^0-9.]/g, ''));
-  return Number.isFinite(num) && num > 0 ? num.toFixed(2) : '0.00';
+  return (resolvePriceCents({ askingPrice, priceCents }) / 100).toFixed(2);
 }
 
 function descriptionToHtml(text: string): string {
