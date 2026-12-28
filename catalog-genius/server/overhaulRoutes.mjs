@@ -16,6 +16,7 @@ import {
   summarizeProductReviews,
 } from './listingGenerator.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
+import { scrapeProductFromUrl } from './urlImporter.mjs';
 
 function getOriginFromReq(req) {
   const proto = String(req.headers?.['x-forwarded-proto'] || 'http').split(',')[0].trim();
@@ -147,6 +148,7 @@ export async function handleAuthenticatedOverhaulRoute({
     pathName === '/api/admin/batch-listings' ||
     pathName === '/api/admin/forensics/analyze' ||
     pathName === '/api/admin/guidelines-check' ||
+    pathName === '/api/admin/import-url' ||
     pathName.startsWith('/api/admin/gmail/');
 
   if (!isOverhaulAdminPath) return false;
@@ -430,6 +432,34 @@ export async function handleAuthenticatedOverhaulRoute({
     });
     const snapshot = await buildGmailSettingsSnapshot(gmailStore, getOriginFromReq(req));
     sendJson(res, 200, { settings: snapshot });
+    return true;
+  }
+
+  // ---- URL PRODUCT IMPORTER (WEB SCRAPER) ----
+  if (method === 'POST' && pathName === '/api/admin/import-url') {
+    if (user.role !== 'admin') {
+      sendJson(res, 403, { error: 'Admin role required to import products from URL.' });
+      return true;
+    }
+    const rate = checkStudioRateLimit(user.id, 'url_import');
+    if (!rate.allowed) {
+      sendJson(res, 429, { error: rate.error || 'Rate limit reached. Please wait briefly.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const targetUrl = String(body?.url || '').trim();
+    if (!targetUrl) {
+      sendJson(res, 400, { error: 'Product URL is required.' });
+      return true;
+    }
+    try {
+      const imported = await scrapeProductFromUrl(targetUrl);
+      sendJson(res, 200, imported);
+    } catch (err) {
+      sendJson(res, 400, {
+        error: err instanceof Error ? err.message : 'Unable to import product from URL.',
+      });
+    }
     return true;
   }
 

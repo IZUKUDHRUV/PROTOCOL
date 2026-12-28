@@ -159,6 +159,55 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
   const [newVariantOpt, setNewVariantOpt] = useState('');
   const [newVariantSku, setNewVariantSku] = useState('');
   const [newVariantPrice, setNewVariantPrice] = useState('');
+  const [importUrl, setImportUrl] = useState('');
+  const [importingUrl, setImportingUrl] = useState(false);
+
+  const handleImportFromUrl = async () => {
+    if (!activeListing || importingUrl) return;
+    const trimmed = importUrl.trim();
+    if (!trimmed) {
+      onToast('Enter a public product URL to import.');
+      return;
+    }
+    setImportingUrl(true);
+    try {
+      const res = await api.importProductFromUrl(trimmed);
+      const p = res.product;
+      if (p.name) onChangeField('productNameInput', p.name);
+      if (p.vendor) onChangeField('vendor', p.vendor);
+      if (p.sku) onChangeField('sku', p.sku);
+      if (p.category) onChangeField('generatedCategory', p.category);
+      if (p.askingPrice) onChangeField('askingPrice', p.askingPrice);
+      if (p.description) onChangeField('sellerNotes', p.description);
+      if (Array.isArray(p.imageUrls) && p.imageUrls.length > 0) {
+        const existingUrls = new Set(activeListing.images.map((img) => img.url));
+        const hasPrimary = activeListing.images.some((img) => img.isPrimary);
+        const importedImgs: ProductImage[] = p.imageUrls
+          .filter((u) => !existingUrls.has(u))
+          .map((u, idx) => ({
+            id: `url-import-${Date.now()}-${idx}`,
+            name: `Imported Image ${idx + 1}`,
+            url: u,
+            angleLabel: idx === 0 ? 'Primary / Imported' : `Imported View ${idx + 1}`,
+            isPrimary: !hasPrimary && idx === 0,
+            source: 'upload',
+            disclosureStatus: 'ORIGIN_UNVERIFIED',
+            sellerDeclaration: 'unsure',
+            originLabel: 'Imported via URL (unverified)',
+          }));
+        if (importedImgs.length > 0) {
+          onChangeField('images', [...activeListing.images, ...importedImgs]);
+        }
+      }
+      onToast(
+        `Imported product data (${res.extractionMethod}) with ${p.imageUrls.length} image(s).`
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to import from URL.');
+    } finally {
+      setImportingUrl(false);
+    }
+  };
 
   const handleRunGroundedListing = async (sections?: string[]) => {
     if (!activeListing || isGeneratingGrounded) return;
@@ -437,6 +486,42 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
           {/* STEP 1 — PRODUCT INPUT */}
           {step === 1 && (
             <div className="space-y-4">
+              <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#1C1917] flex items-center gap-1.5">
+                      <Globe className="h-3.5 w-3.5 text-[#A85D35]" /> Import from Product URL (Web Scraper)
+                    </h3>
+                    <p className="text-[11px] text-[#78716C]">
+                      Paste an existing public store/supplier product URL to auto-fill title, price, specs, and product images.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    value={importUrl}
+                    onChange={(e) => setImportUrl(e.target.value)}
+                    placeholder="https://example.com/products/leather-wallet"
+                    className="flex-1 border border-[#D6D3CD] px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={importingUrl || !importUrl.trim()}
+                    onClick={handleImportFromUrl}
+                    className="inline-flex items-center justify-center gap-1.5 border border-[#1C1917] bg-[#1C1917] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-white disabled:opacity-50"
+                  >
+                    {importingUrl ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Importing...
+                      </>
+                    ) : (
+                      'Fetch & Fill'
+                    )}
+                  </button>
+                </div>
+              </div>
+
               <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>

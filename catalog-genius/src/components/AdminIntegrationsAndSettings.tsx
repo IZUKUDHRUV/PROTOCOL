@@ -47,6 +47,13 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [recipientDraft, setRecipientDraft] = useState('');
   const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [copiedMcp, setCopiedMcp] = useState(false);
+  const [mcpInfo, setMcpInfo] = useState<{
+    name: string;
+    protocolVersion: string;
+    endpoint: string;
+    tools: Array<{ name: string; description: string }>;
+  } | null>(null);
 
   const loadSettings = useCallback(async () => {
     setLoading(true);
@@ -54,6 +61,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
       const s = await api.getGmailSettings();
       setGmail(s);
       setRecipientDraft(s.preferences.recipientEmail || s.oauthEmail || s.smtpUser || '');
+      api.getMcpServerInfo().then(setMcpInfo).catch(() => null);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to load Gmail settings.');
     } finally {
@@ -405,6 +413,66 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Catalog Genius MCP Server */}
+      <div className="border border-[#262626] bg-[#121212] p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Globe className="h-4 w-4 text-[#A85D35]" /> Catalog Genius MCP Server (Streamable HTTP)
+            </h3>
+            <p className="text-xs text-[#8E8E93] mt-0.5">
+              Connect external AI agents (Claude, Cursor, Antigravity) to list products, import URLs, check image authenticity, and export Shopify CSVs.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const endpoint =
+                mcpInfo?.endpoint ||
+                `${typeof window !== 'undefined' ? window.location.origin : ''}/api/mcp`;
+              const snippet = JSON.stringify(
+                {
+                  mcpServers: {
+                    'catalog-genius': {
+                      type: 'http',
+                      url: endpoint,
+                      headers: { Authorization: 'Bearer <YOUR_ADMIN_TOKEN>' },
+                    },
+                  },
+                },
+                null,
+                2
+              );
+              navigator.clipboard?.writeText(snippet);
+              setCopiedMcp(true);
+              setTimeout(() => setCopiedMcp(false), 2000);
+              onToast('MCP client config copied to clipboard.');
+            }}
+            className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-1.5 text-[11px] font-semibold text-white hover:border-white"
+          >
+            <Copy className="h-3.5 w-3.5" /> {copiedMcp ? 'Copied!' : 'Copy MCP Config'}
+          </button>
+        </div>
+
+        <div className="border border-[#262626] bg-[#0A0A0A] px-3 py-2 text-[11px] font-mono text-[#D4D4D8]">
+          Endpoint: {mcpInfo?.endpoint || '/api/mcp'} • Protocol: {mcpInfo?.protocolVersion || '2024-11-05'}
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2 text-xs">
+          {(mcpInfo?.tools || [
+            { name: 'list_catalog_products', description: 'List products & per-image disclosure statuses' },
+            { name: 'import_product_from_url', description: 'Extract product metadata from a public URL' },
+            { name: 'check_image_authenticity', description: 'Run pixel forensics & C2PA disclosure check' },
+            { name: 'export_shopify_csv', description: 'Generate Shopify-ready product import CSV' },
+          ]).map((t) => (
+            <div key={t.name} className="border border-[#262626] bg-[#0A0A0A] p-2.5">
+              <p className="font-mono text-[11px] font-semibold text-white">{t.name}</p>
+              <p className="text-[11px] text-[#8E8E93] mt-0.5">{t.description}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

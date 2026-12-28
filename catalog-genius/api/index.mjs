@@ -28,6 +28,7 @@ import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
 import { handleStudioRoute } from '../server/studioRoutes.mjs';
+import { getMcpDiscoveryMetadata, handleMcpJsonRpc } from '../server/mcpServer.mjs';
 import { createStateStudioStore } from '../server/studioStore.mjs';
 
 const COOKIE_NAME = 'cg_session';
@@ -518,6 +519,24 @@ export default async function handler(req, res) {
       const found = state.users.find((u) => u.id === claims.uid);
       return found ? sanitizeUser(found) : null;
     };
+
+    // ---- CATALOG GENIUS MCP SERVER (Streamable HTTP / JSON-RPC 2.0) ----
+    if (pathName === '/api/mcp') {
+      if (method === 'GET') {
+        const proto = String(req.headers?.['x-forwarded-proto'] || 'https').split(',')[0].trim();
+        const host = String(req.headers?.['x-forwarded-host'] || req.headers?.host || '').split(',')[0].trim();
+        return sendJson(res, 200, getMcpDiscoveryMetadata(host ? `${proto}://${host}` : ''));
+      }
+      if (method === 'POST') {
+        const mcpUser = getAuthUser();
+        const rpcPayload = await readJsonBody(req);
+        const rpcRes = await handleMcpJsonRpc(rpcPayload, {
+          user: mcpUser,
+          listAllProducts: async () => [...state.products].reverse(),
+        });
+        return sendJson(res, rpcRes.status, rpcRes.body);
+      }
+    }
 
     // ---- AUTH ----
     if (method === 'GET' && pathName === '/api/auth/session') {

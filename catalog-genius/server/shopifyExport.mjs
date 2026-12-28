@@ -29,6 +29,116 @@ function descriptionToHtml(text) {
     .join('');
 }
 
+function csvEscape(value) {
+  const str = String(value ?? '');
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function toHandle(value) {
+  return String(value || 'product')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80) || 'product';
+}
+
+export function buildShopifyCsv(products = []) {
+  const headers = [
+    'Handle',
+    'Title',
+    'Body (HTML)',
+    'Vendor',
+    'Product Category',
+    'Type',
+    'Tags',
+    'Published',
+    'Option1 Name',
+    'Option1 Value',
+    'Variant SKU',
+    'Variant Price',
+    'Image Src',
+    'Image Position',
+    'Image Alt Text',
+    'SEO Title',
+    'SEO Description',
+    'Status',
+  ];
+  const rows = [headers.join(',')];
+
+  for (const product of Array.isArray(products) ? products : []) {
+    const title = String(product?.generatedTitle || product?.productNameInput || 'Untitled Product').trim();
+    const handle = toHandle(title || product?.id);
+    const bodyHtml = descriptionToHtml(product?.generatedDescription || product?.sellerNotes || '');
+    const vendor = String(product?.vendor || 'Catalog Genius').trim();
+    const category = String(product?.generatedCategory || product?.categoryInput || '').trim();
+    const tags = Array.isArray(product?.generatedTags) ? product.generatedTags.join(', ') : '';
+    const published = product?.published === false ? 'false' : 'true';
+    const price = formatShopifyPrice(product?.askingPrice, product?.priceCents);
+    const sku = String(product?.sku || '').trim();
+    const images = Array.isArray(product?.images)
+      ? product.images.filter((img) => /^https?:\/\//i.test(String(img?.url || '')))
+      : [];
+
+    const firstImg = images[0];
+    rows.push(
+      [
+        handle,
+        title,
+        bodyHtml,
+        vendor,
+        category,
+        category,
+        tags,
+        published,
+        'Title',
+        'Default Title',
+        sku,
+        price,
+        firstImg?.url || '',
+        firstImg ? '1' : '',
+        firstImg?.altText || title,
+        product?.seoTitle || title,
+        product?.seoDescription || '',
+        product?.published === false ? 'draft' : 'active',
+      ]
+        .map(csvEscape)
+        .join(',')
+    );
+
+    for (let i = 1; i < images.length; i++) {
+      rows.push(
+        [
+          handle,
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          images[i].url,
+          String(i + 1),
+          images[i].altText || title,
+          '',
+          '',
+          '',
+        ]
+          .map(csvEscape)
+          .join(',')
+      );
+    }
+  }
+
+  return rows.join('\n');
+}
+
 export async function exportProductsToShopify({
   storeDomain,
   accessToken,

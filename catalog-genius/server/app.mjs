@@ -15,6 +15,7 @@ import {
   handlePublicOverhaulRoute,
 } from './overhaulRoutes.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from './disclosureRoutes.mjs';
+import { getMcpDiscoveryMetadata, handleMcpJsonRpc } from './mcpServer.mjs';
 import { createSqliteDisclosureStore } from './disclosureStore.mjs';
 import { getGmailConfigStatus, sendOrderStatusGmail } from './emailNotifier.mjs';
 import { runImageGenerationAgent } from './imageAgent.mjs';
@@ -326,6 +327,24 @@ export function createRequestHandler(db, options = {}) {
           customDetector,
         });
         if (handled) return;
+      }
+
+      if (path === '/api/mcp') {
+        if (method === 'GET') {
+          const proto = String(req.headers?.['x-forwarded-proto'] || 'http').split(',')[0].trim();
+          const host = String(req.headers?.['x-forwarded-host'] || req.headers?.host || '').split(',')[0].trim();
+          return sendJson(res, 200, getMcpDiscoveryMetadata(host ? `${proto}://${host}` : ''));
+        }
+        if (method === 'POST') {
+          const optionalAuth = getAuthenticatedUser(req);
+          const rpcPayload = await readJsonBody(req);
+          const rpcRes = await handleMcpJsonRpc(rpcPayload, {
+            user: optionalAuth?.user || null,
+            listAllProducts: async () =>
+              db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
+          });
+          return sendJson(res, rpcRes.status, rpcRes.body);
+        }
       }
 
       const publicOverhaulHandled = await handlePublicOverhaulRoute({

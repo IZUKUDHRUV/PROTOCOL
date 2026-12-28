@@ -726,6 +726,36 @@ export const api = {
       method: 'POST',
     });
   },
+
+  async importProductFromUrl(url: string): Promise<{
+    sourceUrl: string;
+    extractionMethod: string;
+    product: {
+      name: string;
+      vendor: string;
+      sku: string;
+      category: string;
+      askingPrice: string;
+      description: string;
+      imageUrls: string[];
+    };
+  }> {
+    return request('/api/admin/import-url', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    });
+  },
+
+  async getMcpServerInfo(): Promise<{
+    name: string;
+    version: string;
+    protocolVersion: string;
+    transport: string;
+    endpoint: string;
+    tools: Array<{ name: string; description: string }>;
+  }> {
+    return request('/api/mcp');
+  },
 };
 
 export function formatCents(cents: number): string {
