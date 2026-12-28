@@ -3,8 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Globe,
   Heart,
   LayoutGrid,
@@ -36,6 +34,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { AccountAndWishlistView } from './storefront/AccountAndWishlistView';
 import { CartAndCheckoutDrawer, CartEntry } from './storefront/CartAndCheckoutDrawer';
 import { EditorialProductCard } from './storefront/EditorialProductCard';
+import { HeroSpotlightCard } from './storefront/HeroSpotlightCard';
 import { ProductDetailPage } from './storefront/ProductDetailPage';
 import {
   extractAttributeValue,
@@ -927,118 +926,22 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   </motion.div>
                 </motion.div>
 
-                {/* Right Column: Astryx Studio Spotlight Showcase */}
-                <div className="lg:col-span-6 relative h-[360px] sm:h-[460px] rounded-xl bg-[var(--astryx-surface)] border border-[var(--astryx-border)] overflow-hidden group">
-                  {/* Subtle Animated Radial Glow Backdrop */}
-                  <motion.div
-                    aria-hidden="true"
-                    animate={{
-                      opacity: [0.35, 0.65, 0.35],
-                      scale: [0.96, 1.06, 0.96],
-                    }}
-                    transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.11)_0%,transparent_64%)]"
+                {/* Right Column: Upgraded Theme-Matched Animated AI Spotlight Card */}
+                <div className="lg:col-span-6">
+                  <HeroSpotlightCard
+                    slides={heroSlides}
+                    activeIdx={heroIdx}
+                    onChangeIdx={setHeroIdx}
+                    onViewProduct={openProductDetail}
+                    onAddToBag={(item) => addToCart(item, 1, undefined, false)}
+                    onOpenDisclosure={(prod, img) =>
+                      setDisclosureTarget({
+                        productId: prod.id,
+                        productTitle: prod.generatedTitle,
+                        image: img,
+                      })
+                    }
                   />
-
-                  {heroSlides.length > 0 ? (
-                    <>
-                      <AnimatePresence mode="wait">
-                        {(() => {
-                          const slide = heroSlides[heroIdx % heroSlides.length];
-                          const img = slide.images.find((i) => i.isPrimary) || slide.images[0];
-                          return (
-                            <motion.div
-                              key={slide.id}
-                              initial={{ opacity: 0, scale: 1.04, x: 14 }}
-                              animate={{ opacity: 1, scale: 1, x: 0 }}
-                              exit={{ opacity: 0, scale: 0.98, x: -14 }}
-                              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                              className="relative h-full w-full"
-                            >
-                              {img && (
-                                <motion.img
-                                  src={img.url}
-                                  alt={slide.generatedTitle}
-                                  animate={{ y: [0, -7, 0] }}
-                                  transition={{
-                                    duration: 4.8,
-                                    repeat: Infinity,
-                                    ease: 'easeInOut',
-                                  }}
-                                  className="h-full w-full object-contain p-8 pb-24"
-                                />
-                              )}
-                              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-transparent" />
-                              <div className="keep-dark-pill absolute inset-x-4 bottom-4 border border-[#333333] bg-[#0E0E0E] p-4 flex items-center justify-between gap-3 text-white">
-                                <div className="min-w-0">
-                                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8E8E93]">
-                                    FEATURED DROP · {formatCents(getPriceCents(slide))}
-                                  </p>
-                                  <p className="truncate text-xs font-semibold uppercase tracking-[0.1em] text-white">
-                                    {slide.generatedTitle}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => openProductDetail(slide)}
-                                  className="shrink-0 border border-[#444444] px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white hover:border-white hover:bg-white hover:text-[#0A0A0A] transition"
-                                >
-                                  VIEW →
-                                </button>
-                              </div>
-                            </motion.div>
-                          );
-                        })()}
-                      </AnimatePresence>
-
-                      {/* Slide Controls */}
-                      {heroSlides.length > 1 && (
-                        <>
-                          <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5">
-                            {heroSlides.map((s, idx) => (
-                              <button
-                                key={s.id}
-                                type="button"
-                                aria-label={`Show hero product ${idx + 1}`}
-                                onClick={() => setHeroIdx(idx)}
-                                className={`h-1.5 transition-all duration-300 ${
-                                  idx === heroIdx % heroSlides.length
-                                    ? 'w-7 bg-white'
-                                    : 'w-2 bg-[#444444] hover:bg-[#8E8E93]'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <div className="absolute top-3 right-3 z-20 flex items-center gap-1">
-                            <button
-                              type="button"
-                              aria-label="Previous hero slide"
-                              onClick={() =>
-                                setHeroIdx(
-                                  (i) => (i - 1 + heroSlides.length) % heroSlides.length
-                                )
-                              }
-                              className="inline-flex h-7 w-7 items-center justify-center border border-[#333333] bg-[#0A0A0A]/80 text-white hover:border-white transition"
-                            >
-                              <ChevronLeft className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label="Next hero slide"
-                              onClick={() => setHeroIdx((i) => (i + 1) % heroSlides.length)}
-                              className="inline-flex h-7 w-7 items-center justify-center border border-[#333333] bg-[#0A0A0A]/80 text-white hover:border-white transition"
-                            >
-                              <ChevronRight className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-xs uppercase tracking-widest text-[#8E8E93]">
-                      Publish products in Admin to showcase hero imagery
-                    </div>
-                  )}
                 </div>
               </div>
             </section>
