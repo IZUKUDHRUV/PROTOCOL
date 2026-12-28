@@ -403,10 +403,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               </div>
               <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
                 {formatCents(
-                  products.reduce((s, p) => s + getPriceNum(p), 0)
+                  products.reduce((s, p) => s + getPriceNum(p) * Math.max(1, p.stockQty ?? 1), 0)
                 )}
               </p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Shopify &amp; WooCommerce ready</p>
+              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+                {products.reduce((s, p) => s + Math.max(1, p.stockQty ?? 1), 0)} units in stock •{' '}
+                {formatCents(orders.reduce((s, o) => s + Number(o.totalCents || 0), 0))} revenue
+              </p>
             </div>
           </div>
 

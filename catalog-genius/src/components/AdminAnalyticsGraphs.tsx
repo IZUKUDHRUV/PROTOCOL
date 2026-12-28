@@ -64,9 +64,36 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
   }, [orders]);
 
   const maxMonthlyRevenue = Math.max(...monthlySeries.map((m) => m.revenueCents), 1);
+  const sixMonthRevenueCents = useMemo(
+    () => monthlySeries.reduce((s, m) => s + m.revenueCents, 0),
+    [monthlySeries]
+  );
   const totalRevenueCents = useMemo(
     () => orders.reduce((s, o) => s + Number(o.totalCents || 0), 0),
     [orders]
+  );
+  const totalUnitPriceCents = useMemo(
+    () =>
+      products.reduce((s, p) => {
+        const unitCents =
+          typeof p.priceCents === 'number' && p.priceCents > 0
+            ? p.priceCents
+            : Math.round(Number(String(p.askingPrice || '').replace(/[^0-9.]/g, '') || 0) * 100);
+        return s + unitCents;
+      }, 0),
+    [products]
+  );
+  const allCatalogValueCents = useMemo(
+    () =>
+      products.reduce((s, p) => {
+        const unitCents =
+          typeof p.priceCents === 'number' && p.priceCents > 0
+            ? p.priceCents
+            : Math.round(Number(String(p.askingPrice || '').replace(/[^0-9.]/g, '') || 0) * 100);
+        const stock = Math.max(1, p.stockQty ?? 1);
+        return s + unitCents * stock;
+      }, 0),
+    [products]
   );
 
   // 2. Product Views & Value Dual-Spline Series (across live products sorted or indexed cleanly)
@@ -126,10 +153,11 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
 
   const safeValueIdx = Math.min(activeValueIdx, Math.max(0, productValueChart.pts.length - 1));
   const activeValuePt = productValueChart.pts[safeValueIdx] || null;
-  const totalCatalogValueCents = useMemo(
-    () => productValueChart.pts.reduce((s, p) => s + p.valueCents, 0),
-    [productValueChart.pts]
-  );
+  const totalCatalogValueCents = allCatalogValueCents;
+  const realizedPct =
+    totalCatalogValueCents > 0
+      ? Math.min(100, (totalRevenueCents / totalCatalogValueCents) * 100)
+      : 0;
 
   // 3. Weekly View Graph (Sun–Sat real orders by weekday + catalog activity)
   const weeklySeries = useMemo(() => {
@@ -214,7 +242,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                 Monthly Revenue
               </h3>
               <p className="text-xs text-[#78716C]">
-                6-month order revenue ({formatCents(totalRevenueCents)} total)
+                All-time revenue: {formatCents(totalRevenueCents)} • 6-mo: {formatCents(sixMonthRevenueCents)}
               </p>
             </div>
             <span className="border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#1C1917]">
@@ -267,6 +295,46 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                 </button>
               );
             })}
+          </div>
+
+          {/* Stock Value vs All-Time Order Revenue Comparison Bar */}
+          <div className="border-t border-[var(--cg-border)] pt-3 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-semibold text-[var(--cg-text)]">
+                Catalog Stock vs. All-Time Revenue
+              </span>
+              <span className="font-mono font-semibold text-[var(--cg-text-muted)]">
+                {realizedPct < 0.1 && totalRevenueCents > 0
+                  ? '<0.1%'
+                  : `${realizedPct.toFixed(1)}%`}{' '}
+                realized
+              </span>
+            </div>
+            <div
+              className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--cg-border)]"
+              role="progressbar"
+              aria-valuenow={Math.round(realizedPct)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="All-time order revenue compared to total catalog stock value"
+            >
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${totalRevenueCents > 0 ? Math.max(3, realizedPct) : 0}%`,
+                  backgroundColor: 'var(--cg-success)',
+                }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[var(--cg-text-muted)]">
+              <span>
+                Revenue: {formatCents(totalRevenueCents)} ({orders.length}{' '}
+                {orders.length === 1 ? 'order' : 'orders'})
+              </span>
+              <span>
+                Stock: {formatCents(totalCatalogValueCents)} (unit sum {formatCents(totalUnitPriceCents)})
+              </span>
+            </div>
           </div>
         </section>
 
