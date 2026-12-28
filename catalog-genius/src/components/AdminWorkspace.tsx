@@ -228,19 +228,24 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  const navItems = [
+  const menuItems = [
     { id: 'overview', label: 'Dashboard', Icon: LayoutGrid },
+    { id: 'catalog', label: 'Product Catalog', Icon: Package },
     { id: 'studio-hub', label: 'AI Image Studio', Icon: Sparkles },
     { id: 'bulk-create', label: 'Bulk AI Studio', Icon: Layers },
     { id: 'brand-assets', label: 'Brand Assets', Icon: Palette },
-    { id: 'catalog', label: 'Product Catalog', Icon: Package },
     { id: 'transparency', label: 'Authenticity Lab', Icon: ShieldCheck },
     { id: 'storefront', label: 'Storefront Preview', Icon: Store },
+  ] as const;
+
+  const generalItems = [
     { id: 'shopify-export', label: 'Shopify & Woo', Icon: FileSpreadsheet },
     { id: 'integrations', label: 'MCP & Connectors', Icon: Plug },
     { id: 'pricing', label: 'Pricing & Credits', Icon: Coins },
     { id: 'settings', label: 'Workspace Settings', Icon: Settings },
   ] as const;
+
+  const navItems = [...menuItems, ...generalItems];
 
   const activeNavMeta =
     navItems.find(
@@ -250,64 +255,126 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         (item.id === 'transparency' && activeTab === 'review-chat')
     ) || navItems[0];
 
+  const totalImagesCount = products.reduce((s, p) => s + p.images.length, 0);
+  const flaggedImagesCount = products.reduce(
+    (s, p) =>
+      s +
+      p.images.filter((img) => {
+        const st = img.disclosure?.disclosureStatus;
+        return st === 'AI_SUSPECTED' || st === 'ORIGIN_UNVERIFIED';
+      }).length,
+    0
+  );
+  const totalStockValueCents = products.reduce(
+    (s, p) => s + getPriceNum(p) * Math.max(1, p.stockQty ?? 1),
+    0
+  );
+  const totalOrderRevenueCents = orders.reduce((s, o) => s + Number(o.totalCents || 0), 0);
+  const totalUnitsInStock = products.reduce((s, p) => s + Math.max(1, p.stockQty ?? 1), 0);
+  const publishedPct =
+    metrics.totalProducts > 0 ? Math.round((metrics.published / metrics.totalProducts) * 100) : 0;
+  const imagesOkPct =
+    totalImagesCount > 0
+      ? Math.round(((totalImagesCount - flaggedImagesCount) / totalImagesCount) * 100)
+      : 100;
+  const realizedPct =
+    totalStockValueCents > 0
+      ? Math.min(100, Math.round((totalOrderRevenueCents / totalStockValueCents) * 100))
+      : 0;
+
   return (
     <div
-      className={`astryx-shell flex flex-col lg:flex-row gap-6 ${
-        activeTab !== 'storefront' ? 'noire-admin-scope' : ''
+      className={`astryx-shell flex flex-col lg:flex-row gap-5 ${
+        activeTab !== 'storefront' ? 'noire-admin-scope orbyte-admin-shell' : ''
       }`}
     >
-      {/* Astryx Left SideNav (Desktop) */}
+      {/* Orbyte Glass Left SideNav (Desktop) */}
       <aside
-        aria-label="Astryx workspace navigation"
-        className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-20 lg:self-start rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 shadow-sm transition-all ${
-          sidebarCollapsed ? 'w-[68px]' : 'w-60'
+        aria-label="Workspace navigation"
+        className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-20 lg:self-start orbyte-glass p-3.5 transition-all ${
+          sidebarCollapsed ? 'w-[72px]' : 'w-60'
         }`}
       >
-        <div className="flex items-center justify-between px-2 py-1.5 mb-3 border-b border-[var(--astryx-border)]">
+        <div className="flex items-center justify-between px-2 py-2 mb-3 border-b border-white/10">
           {!sidebarCollapsed && (
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--astryx-muted)]">
-              Workspace
+            <span className="text-sm font-bold tracking-tight text-[var(--cg-text)]">
+              Catalog Genius
             </span>
           )}
           <button
             type="button"
             onClick={() => setSidebarCollapsed((c) => !c)}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="p-1.5 rounded-lg text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]"
+            className="p-1.5 rounded-full text-[var(--cg-text-muted)] hover:text-[var(--cg-text)] hover:bg-white/10 transition"
           >
             <Menu className="h-4 w-4" />
           </button>
         </div>
-        <nav className="space-y-1 flex-1">
-          {navItems.map(({ id, label, Icon }) => {
-            const active =
-              activeTab === id ||
-              (id === 'studio-hub' && isStudioHubOpen) ||
-              (id === 'transparency' && activeTab === 'review-chat');
-            return (
-              <button
-                key={id}
-                type="button"
-                title={label}
-                onClick={() => onChangeTab(id as AdminTab)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-semibold transition ${
-                  active
-                    ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
-                    : 'text-[var(--astryx-muted)] hover:bg-[var(--astryx-surface)] hover:text-[var(--astryx-text)]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!sidebarCollapsed && <span className="truncate">{label}</span>}
-              </button>
-            );
-          })}
+
+        <nav className="space-y-4 flex-1">
+          <div className="space-y-1">
+            {!sidebarCollapsed && (
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--cg-text-muted)]">
+                Menu
+              </p>
+            )}
+            {menuItems.map(({ id, label, Icon }) => {
+              const active =
+                activeTab === id ||
+                (id === 'studio-hub' && isStudioHubOpen) ||
+                (id === 'transparency' && activeTab === 'review-chat');
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  title={label}
+                  onClick={() => onChangeTab(id as AdminTab)}
+                  className={`flex w-full items-center gap-2.5 rounded-full px-3.5 py-2.5 text-xs font-semibold transition ${
+                    active
+                      ? 'orbyte-pill-active'
+                      : 'text-[var(--cg-text-muted)] hover:bg-white/10 hover:text-[var(--cg-text)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {!sidebarCollapsed && <span className="truncate">{label}</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-1 pt-2 border-t border-white/10">
+            {!sidebarCollapsed && (
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--cg-text-muted)]">
+                General
+              </p>
+            )}
+            {generalItems.map(({ id, label, Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  title={label}
+                  onClick={() => onChangeTab(id as AdminTab)}
+                  className={`flex w-full items-center gap-2.5 rounded-full px-3.5 py-2.5 text-xs font-semibold transition ${
+                    active
+                      ? 'orbyte-pill-active'
+                      : 'text-[var(--cg-text-muted)] hover:bg-white/10 hover:text-[var(--cg-text)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {!sidebarCollapsed && <span className="truncate">{label}</span>}
+                </button>
+              );
+            })}
+          </div>
         </nav>
       </aside>
 
       {/* Main Content Column */}
-      <div className="flex-1 min-w-0 space-y-6">
+      <div className="flex-1 min-w-0 space-y-5">
         {/* Mobile / Tablet Compact Navigation */}
-        <div className="flex lg:hidden flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-[var(--astryx-border)]">
+        <div className="flex lg:hidden flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-white/10">
           {navItems.map(({ id, label, Icon }) => {
             const active =
               activeTab === id ||
@@ -318,10 +385,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 key={id}
                 type="button"
                 onClick={() => onChangeTab(id as AdminTab)}
-                className={`inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)]'
-                    : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
+                    ? 'orbyte-pill-active'
+                    : 'text-[var(--cg-text-muted)] hover:text-[var(--cg-text)]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -331,26 +398,28 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           })}
         </div>
 
-        {/* Astryx Global Workspace Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border astryx-surface px-5 py-3.5">
+        {/* Orbyte Workspace Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 orbyte-glass px-5 py-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">
-              Catalog Genius · Astryx Workspace
+            <h2 className="text-xl font-bold tracking-tight text-[var(--cg-text)]">
+              {activeNavMeta.label}
+            </h2>
+            <p className="text-xs text-[var(--cg-text-muted)]">
+              Welcome to your AI product catalog &amp; authenticity command center
             </p>
-            <h2 className="text-lg font-bold tracking-tight">{activeNavMeta.label}</h2>
           </div>
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsExportOpen(true)}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] px-3.5 py-2 text-xs font-semibold hover:opacity-90"
+              className="cg-btn inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--cg-border)] bg-[var(--cg-surface-subtle)] px-4 py-2 text-xs font-semibold text-[var(--cg-text)] hover:border-[var(--cg-accent)]"
             >
               Export to Shopify
             </button>
             <button
               type="button"
               onClick={onCreateProduct}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[var(--astryx-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--astryx-accent-fg)] hover:opacity-90"
+              className="cg-btn orbyte-pill-active inline-flex min-h-[38px] items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold hover:opacity-95"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               New Product
@@ -361,56 +430,126 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       <div key={activeTab} className="space-y-6">
       {/* DASHBOARD OVERVIEW */}
       {activeTab === 'overview' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
-                <span>Canonical Products</span>
-                <Package className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />
+        <div className="space-y-5">
+          {/* Orbyte Top Row: 2×2 Glass KPI Grid + Catalog Health Bar Card */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* Left 2×2 KPI Cards */}
+            <div className="lg:col-span-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="cg-btn orbyte-gradient-card p-5 flex flex-col justify-between min-h-[146px]">
+                <div className="flex items-center gap-2.5 text-xs font-semibold">
+                  <span className="orbyte-icon-badge">
+                    <Package className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>Canonical Products</span>
+                </div>
+                <p className="mt-3 font-mono text-3xl font-bold tracking-tight">
+                  {metrics.totalProducts}
+                </p>
+                <div className="mt-2">
+                  <span className="orbyte-subpill">
+                    {metrics.published} published • {metrics.hidden} drafts
+                  </span>
+                </div>
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
-                {metrics.totalProducts}
-              </p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
-                {metrics.published} published • {metrics.hidden} drafts
-              </p>
+
+              <div className="cg-btn orbyte-glass p-5 flex flex-col justify-between min-h-[146px]">
+                <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--cg-text-muted)]">
+                  <span className="orbyte-icon-badge">
+                    <AlertTriangle className="h-4 w-4 text-[var(--cg-warning)]" aria-hidden="true" />
+                  </span>
+                  <span>Authenticity Alerts</span>
+                </div>
+                <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-[var(--cg-text)]">
+                  {metrics.flagged}
+                </p>
+                <div className="mt-2">
+                  <span className="orbyte-subpill">Needs review photos</span>
+                </div>
+              </div>
+
+              <div className="cg-btn orbyte-glass p-5 flex flex-col justify-between min-h-[146px]">
+                <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--cg-text-muted)]">
+                  <span className="orbyte-icon-badge">
+                    <ShieldCheck className="h-4 w-4 text-[var(--cg-success)]" aria-hidden="true" />
+                  </span>
+                  <span>Images Tracked</span>
+                </div>
+                <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-[var(--cg-text)]">
+                  {totalImagesCount}
+                </p>
+                <div className="mt-2">
+                  <span className="orbyte-subpill">Individual disclosures</span>
+                </div>
+              </div>
+
+              <div className="cg-btn orbyte-glass p-5 flex flex-col justify-between min-h-[146px]">
+                <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--cg-text-muted)]">
+                  <span className="orbyte-icon-badge">
+                    <IndianRupee className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />
+                  </span>
+                  <span>Catalog Value</span>
+                </div>
+                <p className="mt-3 font-mono text-2xl font-bold tracking-tight text-[var(--cg-text)]">
+                  {formatCents(totalStockValueCents)}
+                </p>
+                <div className="mt-2">
+                  <span className="orbyte-subpill">
+                    {totalUnitsInStock} units • {formatCents(totalOrderRevenueCents)} rev
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
-                <span>Authenticity Alerts</span>
-                <AlertTriangle className="h-4 w-4 text-[var(--cg-warning)]" aria-hidden="true" />
+            {/* Right: Catalog Health & Verification Bar Card (Orbyte Task Rate style) */}
+            <section className="lg:col-span-6 orbyte-glass p-5 flex flex-col justify-between min-h-[308px]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="orbyte-icon-badge">
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--cg-text)]">
+                      Catalog Health &amp; Readiness
+                    </h3>
+                    <p className="text-[11px] text-[var(--cg-text-muted)]">
+                      Live published ratio, image clearance &amp; stock realized
+                    </p>
+                  </div>
+                </div>
+                <span className="orbyte-subpill font-mono">{publishedPct}% live</span>
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">{metrics.flagged}</p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Needs review or flagged photos</p>
-            </div>
 
-            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
-                <span>Images Tracked</span>
-                <ShieldCheck className="h-4 w-4 text-[var(--cg-success)]" aria-hidden="true" />
+              <div className="grid grid-cols-3 gap-4 items-end pt-6 pb-1 flex-1">
+                {[
+                  { label: 'Published', pct: publishedPct, glow: true },
+                  { label: 'Images OK', pct: imagesOkPct, glow: false },
+                  { label: 'Realized', pct: realizedPct, glow: false },
+                ].map((bar) => (
+                  <div key={bar.label} className="flex flex-col items-center gap-2.5 h-full justify-end">
+                    <span className="font-mono text-xs font-semibold text-[var(--cg-text-muted)]">
+                      {bar.pct}%
+                    </span>
+                    <div className="relative w-full h-36 rounded-2xl orbyte-hatch overflow-hidden flex items-end p-1">
+                      <div
+                        className={`relative w-full rounded-xl transition-all duration-500 ${
+                          bar.glow ? 'orbyte-bar-glow' : 'orbyte-hatch'
+                        }`}
+                        style={{ height: `${Math.max(bar.pct, 12)}%` }}
+                      >
+                        <span
+                          className={`block mx-auto mt-2 h-0.5 w-7 rounded-full ${
+                            bar.glow ? 'bg-white/90' : 'bg-white/35'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                    <span className="text-xs font-medium text-[var(--cg-text-muted)]">
+                      {bar.label}
+                    </span>
+                  </div>
+                ))}
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
-                {products.reduce((s, p) => s + p.images.length, 0)}
-              </p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Individual image disclosures</p>
-            </div>
-
-            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
-                <span>Catalog Value</span>
-                <IndianRupee className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />
-              </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
-                {formatCents(
-                  products.reduce((s, p) => s + getPriceNum(p) * Math.max(1, p.stockQty ?? 1), 0)
-                )}
-              </p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
-                {products.reduce((s, p) => s + Math.max(1, p.stockQty ?? 1), 0)} units in stock •{' '}
-                {formatCents(orders.reduce((s, o) => s + Number(o.totalCents || 0), 0))} revenue
-              </p>
-            </div>
+            </section>
           </div>
 
           {/* Primary Pipeline Quick Actions */}
@@ -418,7 +557,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => onChangeTab('studio-hub')}
-              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
+              className="cg-btn orbyte-glass flex items-center justify-between p-4 text-left hover:border-white/30"
             >
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
@@ -433,7 +572,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => onChangeTab('transparency')}
-              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
+              className="cg-btn orbyte-glass flex items-center justify-between p-4 text-left hover:border-white/30"
             >
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
@@ -448,7 +587,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => onChangeTab('shopify-export')}
-              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
+              className="cg-btn orbyte-glass flex items-center justify-between p-4 text-left hover:border-white/30"
             >
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
