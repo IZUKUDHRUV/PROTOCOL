@@ -1,36 +1,10 @@
+import { SAMPLE_PHOTOS } from './samplePhotos.mjs';
+
 function svgToDataUri(svg) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg.trim())}`;
 }
 
 const ARTWORK = {
-  headphonesFront: svgToDataUri(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
-      <defs>
-        <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#f5f4f0"/>
-          <stop offset="100%" stop-color="#e7e5df"/>
-        </linearGradient>
-        <linearGradient id="navy" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1e293b"/>
-          <stop offset="100%" stop-color="#0f172a"/>
-        </linearGradient>
-      </defs>
-      <rect width="600" height="450" fill="url(#bg1)"/>
-      <ellipse cx="300" cy="390" rx="150" ry="22" fill="#d6d3cd" opacity="0.7"/>
-      <path d="M180 235 C180 115, 420 115, 420 235" fill="none" stroke="url(#navy)" stroke-width="26" stroke-linecap="round"/>
-      <path d="M200 235 C200 135, 400 135, 400 235" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
-      <rect x="166" y="218" width="22" height="58" rx="10" fill="#475569"/>
-      <rect x="412" y="218" width="22" height="58" rx="10" fill="#475569"/>
-      <ellipse cx="182" cy="295" rx="44" ry="68" fill="url(#navy)" stroke="#334155" stroke-width="3"/>
-      <ellipse cx="195" cy="295" rx="22" ry="52" fill="#0f172a"/>
-      <ellipse cx="418" cy="295" rx="44" ry="68" fill="url(#navy)" stroke="#334155" stroke-width="3"/>
-      <ellipse cx="405" cy="295" rx="22" ry="52" fill="#0f172a"/>
-      <text x="172" y="280" fill="#94a3b8" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" transform="rotate(-90 172 280)">SONY</text>
-      <text x="434" y="262" fill="#94a3b8" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" transform="rotate(90 434 262)">SONY</text>
-      <rect x="24" y="22" width="142" height="28" rx="6" fill="#ffffff" opacity="0.92"/>
-      <text x="38" y="40" fill="#44403c" font-family="sans-serif" font-size="12" font-weight="600">Natural Desk Light</text>
-    </svg>
-  `),
   headphonesBox: svgToDataUri(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
       <rect width="600" height="450" fill="#faf9f6"/>
@@ -52,20 +26,6 @@ const ARTWORK = {
       <text x="275" y="340" fill="#78716c" font-family="monospace" font-size="11">UPC 027242923232</text>
     </svg>
   `),
-  scarfFull: svgToDataUri(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
-      <rect width="600" height="450" fill="#faf7f2"/>
-      <rect x="115" y="35" width="370" height="370" rx="6" fill="#fffbeb" stroke="#b45309" stroke-width="10"/>
-      <rect x="135" y="55" width="330" height="330" fill="none" stroke="#92400e" stroke-width="2" stroke-dasharray="6 4"/>
-      <circle cx="300" cy="220" r="105" fill="#fef3c7" stroke="#d97706" stroke-width="4"/>
-      <circle cx="300" cy="220" r="78" fill="none" stroke="#7c2d12" stroke-width="2"/>
-      <path d="M225 220 C260 155, 340 155, 375 220 C340 285, 260 285, 225 220 Z" fill="#fde68a" stroke="#9a3412" stroke-width="2.5"/>
-      <circle cx="300" cy="220" r="24" fill="#9a3412"/>
-      <text x="300" y="362" text-anchor="middle" fill="#78350f" font-family="Georgia, serif" font-size="16" font-weight="700" letter-spacing="2">BRIDES de GALA</text>
-      <rect x="24" y="22" width="160" height="28" rx="6" fill="#ffffff" opacity="0.92"/>
-      <text x="38" y="40" fill="#44403c" font-family="sans-serif" font-size="12" font-weight="600">90cm Silk Twill Flatlay</text>
-    </svg>
-  `),
   scarfTag: svgToDataUri(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
       <rect width="600" height="450" fill="#f5efe6"/>
@@ -79,18 +39,6 @@ const ARTWORK = {
       <text x="300" y="330" text-anchor="middle" fill="#92400e" font-family="sans-serif" font-size="12" font-weight="700">Macro: Slight soft focus on weave</text>
     </svg>
   `),
-  bagStockLike: svgToDataUri(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
-      <rect width="600" height="450" fill="#ffffff"/>
-      <path d="M220 140 C220 65, 380 65, 380 140" fill="none" stroke="#ca8a04" stroke-width="8"/>
-      <rect x="170" y="140" width="260" height="195" rx="18" fill="#18181b"/>
-      <path d="M170 190 L300 245 L430 190" fill="#27272a" stroke="#3f3f46" stroke-width="2"/>
-      <rect x="278" y="228" width="44" height="32" rx="6" fill="#eab308"/>
-      <text x="300" y="295" text-anchor="middle" fill="#d4d4d8" font-family="serif" font-size="13" letter-spacing="3">PARIS</text>
-      <rect x="24" y="22" width="185" height="28" rx="6" fill="#fef2f2" stroke="#fecaca"/>
-      <text x="38" y="40" fill="#991b1b" font-family="sans-serif" font-size="12" font-weight="600">Pure White Studio Cutout</text>
-    </svg>
-  `),
   bagStamp: svgToDataUri(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
       <rect width="600" height="450" fill="#27272a"/>
@@ -101,19 +49,6 @@ const ARTWORK = {
       <text x="300" y="295" text-anchor="middle" fill="#71717a" font-family="monospace" font-size="14">SN: 8821-009-X</text>
       <rect x="155" y="315" width="290" height="30" rx="6" fill="#7f1d1d" opacity="0.92"/>
       <text x="300" y="334" text-anchor="middle" fill="#fecaca" font-family="sans-serif" font-size="12" font-weight="700">Irregular kerning &amp; uneven stitch spacing</text>
-    </svg>
-  `),
-  fleeceFront: svgToDataUri(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
-      <rect width="600" height="450" fill="#f5f4f0"/>
-      <path d="M210 95 L255 75 L345 75 L390 95 L455 170 L420 205 L385 165 L385 375 L215 375 L215 165 L180 205 L145 170 Z" fill="#475569" stroke="#334155" stroke-width="3"/>
-      <rect x="275" y="75" width="50" height="32" rx="4" fill="#334155"/>
-      <line x1="300" y1="107" x2="300" y2="215" stroke="#cbd5e1" stroke-width="5"/>
-      <rect x="328" y="175" width="38" height="16" rx="3" fill="#1e293b"/>
-      <rect x="332" y="180" width="30" height="3" fill="#f97316"/>
-      <rect x="332" y="185" width="30" height="3" fill="#38bdf8"/>
-      <rect x="24" y="22" width="160" height="28" rx="6" fill="#ffffff" opacity="0.9"/>
-      <text x="38" y="40" fill="#44403c" font-family="sans-serif" font-size="12" font-weight="600">Heathered Knit Fleece</text>
     </svg>
   `),
   fleeceTag: svgToDataUri(`
@@ -146,6 +81,32 @@ const ARTWORK = {
   `),
 };
 
+/** A stock photo of a similar item, named and labelled as one so it never passes for the seller's own. */
+function stockPhoto(id, key) {
+  const photo = SAMPLE_PHOTOS[key];
+  return {
+    id,
+    name: `pexels-${photo.pexelsId}.jpg`,
+    url: photo.url,
+    angleLabel: 'Stock photo of a similar item',
+    isPrimary: true,
+    dimensions: `${photo.width} × ${photo.height}`,
+    fileSizeLabel: `${Math.round(photo.bytes / 1024)} KB`,
+  };
+}
+
+function stockPhotoSignal(id) {
+  return {
+    id,
+    category: 'Image Provenance',
+    label: 'Main photo is a stock photo of a similar item',
+    severity: 'watch',
+    detail: 'It shows the type of product, not the exact item for sale.',
+    recommendation: 'Replace it with your own photo of the item.',
+    photoIndex: 0,
+  };
+}
+
 export const INITIAL_SAMPLE_PRODUCTS = [
   {
     id: 'sample-sony-xm5',
@@ -158,15 +119,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     marketplace: 'ebay',
     tone: 'balanced',
     images: [
-      {
-        id: 'img-sony-1',
-        name: 'sony-xm5-desk-front.jpg',
-        url: ARTWORK.headphonesFront,
-        angleLabel: 'Front & Earcup Profile',
-        isPrimary: true,
-        dimensions: '1600 × 1200',
-        fileSizeLabel: '1.4 MB',
-      },
+      stockPhoto('img-sony-photo', 'headphones'),
       {
         id: 'img-sony-2',
         name: 'sony-xm5-retail-box-serial.jpg',
@@ -198,10 +151,10 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     ],
     suggestedPriceRange: '₹20,500 – ₹23,999',
     authenticity: {
-      status: 'No obvious concerns',
+      status: 'Needs review',
       summary:
-        'Visual hardware geometry, matte navy finish, retail box typography, and serial label format align with typical Sony WH-1000XM5 production units.',
-      confidenceNote: '4 positive visual & metadata checks • 0 flags',
+        'The retail box typography and serial label format match typical Sony WH-1000XM5 packaging. The headphones themselves have not been photographed.',
+      confidenceNote: '2 positive packaging checks • 1 watch signal',
       checkedAt: '2026-12-04 11:15',
       signals: [
         {
@@ -220,22 +173,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
           detail: 'UPC 027242923232 and S01-6049218-B sticker layout are legible with crisp thermal print edges.',
           photoIndex: 1,
         },
-        {
-          id: 'sig-sony-3',
-          category: 'Construction & Finish',
-          label: 'Stepless slider & hinge profile match OEM spec',
-          severity: 'pass',
-          detail: 'Matte anodized finish and slim headband silhouette show no molded seam flash common in replicas.',
-          photoIndex: 0,
-        },
-        {
-          id: 'sig-sony-4',
-          category: 'Image Provenance',
-          label: 'Original seller photography in consistent lighting',
-          severity: 'pass',
-          detail: 'Desk lighting and depth of field indicate original photos rather than scraped catalog stock images.',
-          photoIndex: 0,
-        },
+        stockPhotoSignal('sig-sony-photo'),
       ],
     },
     draftStatus: 'published',
@@ -254,15 +192,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     marketplace: 'etsy',
     tone: 'storytelling',
     images: [
-      {
-        id: 'img-scarf-1',
-        name: 'brides-de-gala-flatlay.jpg',
-        url: ARTWORK.scarfFull,
-        angleLabel: 'Full 90cm Flatlay',
-        isPrimary: true,
-        dimensions: '1440 × 1080',
-        fileSizeLabel: '1.8 MB',
-      },
+      stockPhoto('img-scarf-photo', 'scarf'),
       {
         id: 'img-scarf-2',
         name: 'care-tag-macro.jpg',
@@ -296,8 +226,8 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     authenticity: {
       status: 'Needs review',
       summary:
-        'Design registration and silk twill drape look plausible, but care tag macro softness and missing artist/copyright close-up prevent confident verification.',
-      confidenceNote: '2 positive signals • 2 items need human verification',
+        'The scarf itself has not been photographed, and the soft care tag close-up and missing artist signature prevent confident verification.',
+      confidenceNote: '1 positive signal • 3 items need human verification',
       checkedAt: '2026-12-04 10:42',
       signals: [
         {
@@ -316,16 +246,8 @@ export const INITIAL_SAMPLE_PRODUCTS = [
           severity: 'watch',
           detail: 'High-value vintage silk scarves carry elevated marketplace dispute risk without documented provenance.',
           recommendation: 'State "estate find without box" clearly in the listing or attach a professional authentication certificate.',
-          photoIndex: 0,
         },
-        {
-          id: 'sig-sc-3',
-          category: 'Construction & Materials',
-          label: 'Hand-rolled edge profile & twill sheen observed',
-          severity: 'pass',
-          detail: 'Border proportions and color contrast align with classic 90cm screen-printed silk twill.',
-          photoIndex: 0,
-        },
+        stockPhotoSignal('sig-sc-photo'),
         {
           id: 'sig-sc-4',
           category: 'Seller Notes & Pricing',
@@ -351,15 +273,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     marketplace: 'poshmark',
     tone: 'concise',
     images: [
-      {
-        id: 'img-bag-1',
-        name: 'catalog-cutout-front.png',
-        url: ARTWORK.bagStockLike,
-        angleLabel: 'Primary Front Photo',
-        isPrimary: true,
-        dimensions: '1000 × 750',
-        fileSizeLabel: '420 KB',
-      },
+      stockPhoto('img-bag-photo', 'bag'),
       {
         id: 'img-bag-2',
         name: 'interior-stamp-close.jpg',
@@ -391,8 +305,8 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     authenticity: {
       status: 'High risk',
       summary:
-        'Multiple strong risk indicators detected: irregular interior heat-stamp kerning, stock-like pure white primary cutout, and deep discount pricing without provenance.',
-      confidenceNote: '3 high-severity flags • 1 watch signal',
+        'Multiple strong risk indicators detected: irregular interior heat-stamp kerning and deep discount pricing without provenance.',
+      confidenceNote: '2 high-severity flags • 2 watch signals',
       checkedAt: '2026-12-04 09:50',
       signals: [
         {
@@ -404,15 +318,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
           recommendation: 'Do not list as branded luxury without verified third-party physical authentication.',
           photoIndex: 1,
         },
-        {
-          id: 'sig-bag-2',
-          category: 'Image Provenance',
-          label: 'Primary photo resembles studio/stock cutout',
-          severity: 'flag',
-          detail: 'Pure #FFFFFF background on image 1 contrasts sharply with dim indoor lighting on image 2.',
-          recommendation: 'Replace cutout with original photos of the exact bag you have in hand.',
-          photoIndex: 0,
-        },
+        stockPhotoSignal('sig-bag-photo'),
         {
           id: 'sig-bag-3',
           category: 'Seller Notes & Pricing',
@@ -446,15 +352,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     marketplace: 'shopify',
     tone: 'balanced',
     images: [
-      {
-        id: 'img-pat-1',
-        name: 'patagonia-better-sweater-front.jpg',
-        url: ARTWORK.fleeceFront,
-        angleLabel: 'Front Garment Flatlay',
-        isPrimary: true,
-        dimensions: '1500 × 1125',
-        fileSizeLabel: '1.3 MB',
-      },
+      stockPhoto('img-pat-photo', 'pullover'),
       {
         id: 'img-pat-2',
         name: 'patagonia-sty25522-tag.jpg',
@@ -486,10 +384,10 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     ],
     suggestedPriceRange: '₹5,900 – ₹7,800',
     authenticity: {
-      status: 'No obvious concerns',
+      status: 'Needs review',
       summary:
-        'Woven chest patch proportions, YKK-style collar hardware, and valid Patagonia Fall 2023 style tag (STY25522FA23) match authentic garments.',
-      confidenceNote: '3 positive checks • 0 flags',
+        'The Patagonia Fall 2023 style tag (STY25522FA23) matches authentic garments. The garment itself has not been photographed.',
+      confidenceNote: '2 positive checks • 1 watch signal',
       checkedAt: 'Yesterday, 4:20 PM',
       signals: [
         {
@@ -500,14 +398,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
           detail: 'Style number 25522 correctly corresponds to Men’s Better Sweater 1/4-Zip; FA23 matches Fall 2023 season tag format.',
           photoIndex: 1,
         },
-        {
-          id: 'sig-p-2',
-          category: 'Typography & Branding',
-          label: 'Chest logo bar color bands & lettering aligned',
-          severity: 'pass',
-          detail: 'Woven Fitz Roy chest patch stitching and font crispness show no distortion.',
-          photoIndex: 0,
-        },
+        stockPhotoSignal('sig-p-photo'),
         {
           id: 'sig-p-3',
           category: 'Seller Notes & Pricing',
@@ -532,12 +423,13 @@ export const INITIAL_SAMPLE_PRODUCTS = [
     marketplace: 'amazon',
     tone: 'technical',
     images: [
+      stockPhoto('img-ap-photo', 'earbuds'),
       {
         id: 'img-ap-1',
         name: 'airpods-pro-2-sealed-box.jpg',
         url: ARTWORK.earbudsBox,
         angleLabel: 'Front Box & Plastic Wrap',
-        isPrimary: true,
+        isPrimary: false,
         dimensions: '1400 × 1050',
         fileSizeLabel: '1.1 MB',
       },
@@ -563,7 +455,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
       status: 'Needs review',
       summary:
         'Recent Apple AirPods Pro 2 (USB-C) retail boxes use paper pull-tabs rather than outer shrink-wrap. A visible plastic wrap seam requires verification.',
-      confidenceNote: '2 watch signals • back-of-box serial photo missing',
+      confidenceNote: '3 watch signals • back-of-box serial photo missing',
       checkedAt: 'Yesterday, 2:05 PM',
       signals: [
         {
@@ -573,7 +465,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
           severity: 'watch',
           detail: 'Apple transitioned AirPods Pro 2 retail packaging to tear-strip paper pull-tabs; aftermarket cellophane re-wrapping is a known risk signal.',
           recommendation: 'Upload a clear photo of the rear pull-tabs and serial/IMEI label sticker.',
-          photoIndex: 0,
+          photoIndex: 1,
         },
         {
           id: 'sig-ap-2',
@@ -583,6 +475,7 @@ export const INITIAL_SAMPLE_PRODUCTS = [
           detail: 'Second-hand sealed electronics require rear label inspection (font alignment, spacing, and serial check) prior to listing.',
           recommendation: 'Add rear box photo showing model number (A2968/A3047) and serial number.',
         },
+        stockPhotoSignal('sig-ap-photo'),
       ],
     },
     draftStatus: 'published',
@@ -651,5 +544,24 @@ export function migrateProductToInr(product) {
       priceCents: inrWhole * 100,
       suggestedPriceRange: nextRange,
     },
+  };
+}
+
+/** Gives a stored sample product the stock photo and matching checks, unless the seller changed its main image. */
+export function migrateSampleImages(product) {
+  const sample = SAMPLE_BY_ID.get(product?.id);
+  const [main, ...rest] = product?.images || [];
+  if (!sample || !main?.url?.startsWith('data:image/svg+xml')) return { changed: false, product };
+
+  const [photo, ...details] = sample.images;
+  const keepsMain = details.some((img) => img.id === main.id);
+  const images = [photo, ...(keepsMain ? [main] : []), ...rest].map((img) => ({
+    ...img,
+    isPrimary: img === photo,
+  }));
+  const checksUntouched = product.authenticity?.checkedAt === sample.authenticity.checkedAt;
+  return {
+    changed: true,
+    product: { ...product, images, authenticity: checksUntouched ? sample.authenticity : product.authenticity },
   };
 }

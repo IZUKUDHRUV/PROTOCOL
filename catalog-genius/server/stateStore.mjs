@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { HttpError } from './httpError.mjs';
 import { runRedisUrlCommand } from './redisResp.mjs';
 import { isProduction } from './runtimeEnv.mjs';
-import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from './sampleCatalog.mjs';
+import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr, migrateSampleImages } from './sampleCatalog.mjs';
 
 /**
  * Storage for the Vercel backend: one JSON document in KV, Redis or Blob.
@@ -40,6 +40,7 @@ function emptyState() {
     orders: [],
     reviews: [],
     inrMigrated: true,
+    sampleImagesMigrated: true,
   };
 }
 
@@ -196,6 +197,10 @@ function parseState(raw) {
   if (!state.inrMigrated && Array.isArray(state.products)) {
     state.products = state.products.map((p) => migrateProductToInr(p).product);
     state.inrMigrated = true;
+  }
+  if (!state.sampleImagesMigrated && Array.isArray(state.products)) {
+    state.products = state.products.map((p) => migrateSampleImages(p).product);
+    state.sampleImagesMigrated = true;
   }
   return state;
 }

@@ -454,8 +454,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   image={activeImage}
                   onClick={() => onOpenDisclosure(product, activeImage)}
                 />
-                <span className="tabular-nums text-[11px] uppercase tracking-widest text-muted">
-                  Angle {photoIdx + 1} / {product.images.length}
+                <span className="text-xs tabular-nums text-muted">
+                  {activeImage.angleLabel || 'Photo'} · {photoIdx + 1} / {product.images.length}
                 </span>
               </div>
             )}

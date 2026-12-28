@@ -1,7 +1,7 @@
 import { resolvePriceCents } from '../shared/price.mjs';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr } from './sampleCatalog.mjs';
+import { INITIAL_SAMPLE_PRODUCTS, migrateProductToInr, migrateSampleImages } from './sampleCatalog.mjs';
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -289,6 +289,15 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
         );
       }
     }
+  }
+
+  const drawingRows = db
+    .prepare("SELECT * FROM products WHERE id LIKE 'sample-%' AND images_json LIKE '[{%data:image/svg+xml%'")
+    .all();
+  const updateImages = db.prepare('UPDATE products SET images_json = ?, authenticity_json = ? WHERE id = ?');
+  for (const row of drawingRows) {
+    const { changed, product } = migrateSampleImages(rowToProduct(row));
+    if (changed) updateImages.run(JSON.stringify(product.images), JSON.stringify(product.authenticity || {}), row.id);
   }
 
   return db;
