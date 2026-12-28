@@ -30,6 +30,12 @@ import { createStudioMediaStorage } from '../server/studioMedia.mjs';
 import { handleStudioRoute } from '../server/studioRoutes.mjs';
 import { getMcpDiscoveryMetadata, handleMcpJsonRpc } from '../server/mcpServer.mjs';
 import { handlePlatformAdminRoute } from '../server/platformRoutes.mjs';
+import {
+  buildGoogleSignInUrl,
+  exchangeGoogleAuthCode,
+  getGoogleOAuthConfig,
+  getGoogleRedirectUri,
+} from '../server/googleAuth.mjs';
 import { createStateStudioStore } from '../server/studioStore.mjs';
 
 const COOKIE_NAME = 'cg_session';
@@ -536,6 +542,73 @@ export default async function handler(req, res) {
           listAllProducts: async () => [...state.products].reverse(),
         });
         return sendJson(res, rpcRes.status, rpcRes.body);
+      }
+    }
+
+    // ---- GOOGLE OAUTH 2.0 SIGN-IN ----
+    if (method === 'GET' && pathName === '/api/auth/google/status') {
+      const { configured } = getGoogleOAuthConfig();
+      return sendJson(res, 200, {
+        configured,
+        redirectUri: getGoogleRedirectUri(req),
+        requiredEnvVars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+      });
+    }
+
+    if (method === 'GET' && pathName === '/api/auth/google/start') {
+      try {
+        const authUrl = buildGoogleSignInUrl(req);
+        res.writeHead(302, { Location: authUrl });
+        res.end();
+        return;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Google OAuth not configured.';
+        res.writeHead(302, { Location: `/?auth_error=${encodeURIComponent(msg)}` });
+        res.end();
+        return;
+      }
+    }
+
+    if (method === 'GET' && pathName === '/api/auth/google/callback') {
+      const code = url.searchParams.get('code');
+      const errParam = url.searchParams.get('error');
+      if (errParam || !code) {
+        res.writeHead(302, {
+          Location: `/?auth_error=${encodeURIComponent(errParam || 'Google sign-in canceled.')}`,
+        });
+        res.end();
+        return;
+      }
+      try {
+        const profile = await exchangeGoogleAuthCode({
+          code,
+          redirectUri: getGoogleRedirectUri(req),
+        });
+        const cleanUsername = profile.email.replace(/[^a-zA-Z0-9_.@-]/g, '_').slice(0, 40);
+        let user = state.users.find((u) => u.username.toLowerCase() === cleanUsername.toLowerCase());
+        if (!user) {
+          user = {
+            id: state.nextUserId++,
+            username: cleanUsername,
+            passwordHash: hashPassword(crypto.randomBytes(24).toString('hex')),
+            displayName: profile.name || cleanUsername,
+            role: 'user',
+            createdAt: new Date().toISOString(),
+          };
+          state.users.push(user);
+          await saveState(state);
+        }
+        const token = signToken(user);
+        res.writeHead(302, {
+          Location: `/?oauth_token=${encodeURIComponent(token)}`,
+        });
+        res.end();
+        return;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Google authentication failed.';
+        res.writeHead(302, { Location: `/?auth_error=${encodeURIComponent(msg)}` });
+        res.end();
+        return;
       }
     }
 

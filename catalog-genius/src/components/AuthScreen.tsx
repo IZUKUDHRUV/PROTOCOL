@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   CheckCircle2,
@@ -23,6 +24,57 @@ interface AuthScreenProps {
   onAuthenticated: (user: AuthUser) => void;
 }
 
+const SHOWCASE_SLIDES = [
+  {
+    badge: 'AI Product Studio',
+    headline: 'Turn raw product photos into studio-grade, consistent catalogs.',
+    quote:
+      'Reference-guided photography preserves shape, colour, logo, and material while keeping every generated image under human approval.',
+    tag: 'Gemini 3.1 + Qwen 3.0',
+    image:
+      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    badge: 'AI Transparency Lab',
+    headline: 'Every image carries clear, verifiable origin disclosure.',
+    quote:
+      'Shoppers inspect per-image AI labels, provenance credentials, and forensic evidence—building real trust on every storefront.',
+    tag: '5-Tier Disclosure System',
+    image:
+      'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    badge: 'Bulk Create & MCP',
+    headline: 'One prompt, one spreadsheet, complete Shopify-ready catalogs.',
+    quote:
+      'Import .XLSX or .CSV catalogs, orchestrate MCP tools, and export standardized Shopify CSVs in minutes.',
+    tag: 'MCP + Shopify Ready',
+    image:
+      'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1400&q=80',
+  },
+];
+
+const GoogleIcon: React.FC = () => (
+  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+    />
+    <path
+      fill="#34A853"
+      d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+    />
+  </svg>
+);
+
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   initialPortal = 'user',
   onAuthenticated,
@@ -35,9 +87,56 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [displayName, setDisplayName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showRecoveryInfo, setShowRecoveryInfo] = useState(false);
+  const [showGoogleSetup, setShowGoogleSetup] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState<{
+    configured: boolean;
+    redirectUri: string;
+  }>({
+    configured: false,
+    redirectUri: `${typeof window !== 'undefined' ? window.location.origin : ''}/api/auth/google/callback`,
+  });
+  const [slideIdx, setSlideIdx] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const authErr = params.get('auth_error');
+      if (authErr) {
+        setError(authErr);
+        params.delete('auth_error');
+        const nextQs = params.toString();
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${nextQs ? `?${nextQs}` : ''}`
+        );
+      }
+    } catch {
+      // Ignore query parse error
+    }
+
+    fetch('/api/auth/google/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data.configured === 'boolean') {
+          setGoogleStatus({
+            configured: data.configured,
+            redirectUri: data.redirectUri || googleStatus.redirectUri,
+          });
+        }
+      })
+      .catch(() => null);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % SHOWCASE_SLIDES.length);
+    }, 5200);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const switchPortal = (nextPortal: LoginPortal) => {
     setPortal(nextPortal);
@@ -117,13 +216,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
   };
 
+  const slide = SHOWCASE_SLIDES[slideIdx];
+
   return (
-    <div className="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 astryx-shell">
-      {/* LEFT PANEL — Modern Account Creation / Login Form */}
-      <div className="flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16">
+    <div className="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 astryx-ambient-bg text-[var(--astryx-text)]">
+      {/* LEFT PANEL — Animated Form Panel */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className="flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16"
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] shadow-sm">
               <Package className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
@@ -160,14 +266,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <div
             role="tablist"
             aria-label="Select login portal"
-            className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-1"
+            className="grid grid-cols-2 gap-1 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={portal === 'user'}
               onClick={() => switchPortal('user')}
-              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-md px-3 text-xs font-semibold transition ${
+              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold transition ${
                 portal === 'user'
                   ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
                   : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
@@ -181,7 +287,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               role="tab"
               aria-selected={portal === 'admin'}
               onClick={() => switchPortal('admin')}
-              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-md px-3 text-xs font-semibold transition ${
+              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold transition ${
                 portal === 'admin'
                   ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
                   : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
@@ -228,7 +334,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-400"
+              className="flex items-start gap-2 rounded-[10px] border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-500"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{error}</span>
@@ -238,7 +344,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {successMsg && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-400"
+              className="flex items-start gap-2 rounded-[10px] border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-500"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{successMsg}</span>
@@ -248,10 +354,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <form onSubmit={handleSubmit} className="space-y-4">
             {portal === 'user' && userMode === 'register' && (
               <div>
-                <label
-                  htmlFor="auth-display-name"
-                  className="mb-1.5 block text-xs font-medium"
-                >
+                <label htmlFor="auth-display-name" className="mb-1.5 block text-xs font-medium">
                   Full Name
                 </label>
                 <input
@@ -261,16 +364,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Jordan Taylor"
-                  className="w-full min-h-[42px] rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--astryx-accent)]"
+                  className="w-full min-h-[42px] rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0074e2]"
                 />
               </div>
             )}
 
             <div>
-              <label
-                htmlFor="auth-username"
-                className="mb-1.5 block text-xs font-medium"
-              >
+              <label htmlFor="auth-username" className="mb-1.5 block text-xs font-medium">
                 Username or Email
               </label>
               <div className="relative">
@@ -289,7 +389,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={portal === 'admin' ? 'Admin username' : 'you@example.com or username'}
-                  className="w-full min-h-[42px] rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--astryx-accent)]"
+                  className="w-full min-h-[42px] rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0074e2]"
                 />
               </div>
             </div>
@@ -328,7 +428,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       ? 'At least 6 characters'
                       : 'Enter your password'
                   }
-                  className="w-full min-h-[42px] rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-11 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--astryx-accent)]"
+                  className="w-full min-h-[42px] rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-11 text-sm focus:outline-none focus:ring-2 focus:ring-[#0074e2]"
                 />
                 <button
                   type="button"
@@ -340,7 +440,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </button>
               </div>
               {showRecoveryInfo && (
-                <p className="mt-2 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-2.5 text-[11px] text-[var(--astryx-muted)]">
+                <p className="mt-2 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] p-2.5 text-[11px] text-[var(--astryx-muted)]">
                   Password recovery emails require an SMTP/OAuth reset provider. Contact your workspace administrator to reset local credentials.
                 </p>
               )}
@@ -348,10 +448,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
             {portal === 'user' && userMode === 'register' && (
               <div>
-                <label
-                  htmlFor="auth-confirm-password"
-                  className="mb-1.5 block text-xs font-medium"
-                >
+                <label htmlFor="auth-confirm-password" className="mb-1.5 block text-xs font-medium">
                   Confirm Password
                 </label>
                 <div className="relative">
@@ -367,7 +464,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full min-h-[42px] rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--astryx-accent)]"
+                    className="w-full min-h-[42px] rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0074e2]"
                   />
                 </div>
               </div>
@@ -376,7 +473,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--astryx-accent)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--astryx-accent-fg)] transition hover:opacity-90 disabled:opacity-60"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--astryx-accent)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--astryx-accent-fg)] transition hover:opacity-90 disabled:opacity-60"
             >
               {portal === 'admin' ? (
                 <>
@@ -400,59 +497,120 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t border-[var(--astryx-border)]" />
               </div>
-              <div className="relative flex justify-center text-[10px] uppercase">
+              <div className="relative flex justify-center text-[10px] font-semibold uppercase tracking-wider">
                 <span className="bg-[var(--astryx-bg)] px-2 text-[var(--astryx-muted)]">
                   External Sign-In
                 </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled
-              title="Google Sign-In requires GOOGLE_CLIENT_ID / OAuth configuration on the backend."
-              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-4 py-2 text-xs font-medium text-[var(--astryx-muted)] opacity-70 cursor-not-allowed"
-            >
-              Continue with Google (OAuth not configured)
-            </button>
+            {googleStatus.configured ? (
+              <a
+                href="/api/auth/google/start"
+                className="flex min-h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-4 py-2 text-xs font-semibold text-[var(--astryx-text)] transition hover:border-[#0074e2]"
+              >
+                <GoogleIcon />
+                Continue with Google
+              </a>
+            ) : (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGoogleSetup((v) => !v)}
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-4 py-2 text-xs font-semibold text-[var(--astryx-text)] transition hover:border-[#0074e2]"
+                >
+                  <GoogleIcon />
+                  Continue with Google
+                  <span className="text-[10px] font-normal text-[var(--astryx-muted)]">
+                    (Setup needed)
+                  </span>
+                </button>
+                {showGoogleSetup && (
+                  <div className="rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] p-3 text-[11px] text-[var(--astryx-muted)] space-y-1">
+                    <p className="font-semibold text-[var(--astryx-text)]">
+                      Google OAuth routes are ready on the server.
+                    </p>
+                    <p>
+                      Add <code className="font-mono">GOOGLE_CLIENT_ID</code> and{' '}
+                      <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in Vercel Environment Variables, with Authorized Redirect URI:
+                    </p>
+                    <p className="font-mono break-all text-[10px] text-[var(--astryx-text)]">
+                      {googleStatus.redirectUri}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </form>
         </div>
 
         <p className="text-[11px] text-[var(--astryx-muted)]">
           Catalog Genius · Per-image AI disclosure &amp; Shopify-ready catalog automation
         </p>
-      </div>
+      </motion.div>
 
-      {/* RIGHT PANEL — Curated Visual Panel with Editorial Overlay Card */}
-      <div className="keep-dark-pill relative hidden lg:flex flex-col justify-between overflow-hidden border-l border-[var(--astryx-border)] bg-[#15110C] p-12 text-white">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-55"
-          style={{
-            backgroundImage:
-              "url('https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1400&q=80')",
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/30" />
+      {/* RIGHT PANEL — Animated Multi-Slide Studio Showcase */}
+      <div className="keep-dark-pill relative hidden lg:flex flex-col justify-between overflow-hidden border-l border-[var(--astryx-border)] bg-[#141416] p-12 text-white">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={slideIdx}
+            initial={{ opacity: 0, scale: 1.06 }}
+            animate={{ opacity: 0.62, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url('${slide.image}')` }}
+          />
+        </AnimatePresence>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/45 to-black/35" />
 
-        <div className="relative z-10 inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-black/50 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-widest backdrop-blur-sm">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          Astryx Studio · Verified Commerce
-        </div>
-
-        <div className="relative z-10 max-w-lg space-y-5">
-          <h2 className="text-3xl font-bold leading-tight tracking-tight">
-            Turn raw product data into studio-grade, authentic, Shopify-ready catalogs.
-          </h2>
-          <div className="rounded-xl border border-white/15 bg-black/65 p-5 backdrop-blur-md space-y-2">
-            <p className="text-sm font-medium text-white/95">
-              “Reference-guided product photography, automated authenticity disclosure, and single-prompt bulk catalog generation in one unified workspace.”
-            </p>
-            <div className="flex items-center justify-between pt-2 text-xs text-white/70 border-t border-white/10">
-              <span>AI Product Studio + MCP Orchestrator</span>
-              <span className="font-semibold text-emerald-400">Shopify &amp; CSV Ready</span>
-            </div>
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-black/55 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-widest text-white backdrop-blur-sm">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            {slide.badge}
           </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[10px] font-medium text-emerald-400 border border-white/15 backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            Live Studio Ready
+          </span>
         </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`copy-${slideIdx}`}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 max-w-lg space-y-5"
+          >
+            <h2 className="text-3xl font-bold leading-tight tracking-tight text-white">
+              {slide.headline}
+            </h2>
+            <div className="rounded-xl border border-white/15 bg-black/65 p-5 backdrop-blur-md space-y-2.5">
+              <p className="text-sm font-medium text-white/95">“{slide.quote}”</p>
+              <div className="flex items-center justify-between pt-2 text-xs text-white/75 border-t border-white/10">
+                <span>Catalog Genius · Astryx Neutral</span>
+                <span className="font-semibold text-emerald-400">{slide.tag}</span>
+              </div>
+            </div>
+
+            {/* Interactive Slide Dots */}
+            <div className="flex items-center gap-2 pt-1">
+              {SHOWCASE_SLIDES.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`View showcase slide ${idx + 1}`}
+                  onClick={() => setSlideIdx(idx)}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === slideIdx ? 'w-8 bg-white' : 'w-2 bg-white/40 hover:bg-white/70'
+                  }`}
+                />
+              ))}
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );

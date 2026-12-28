@@ -80,6 +80,36 @@ html.light {
   color: var(--astryx-text);
 }
 
+@keyframes astryx-ambient-drift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.astryx-ambient-bg {
+  background-color: var(--astryx-bg);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(0, 116, 226, 0.08) 0%, transparent 42%),
+    radial-gradient(circle at 88% 82%, rgba(168, 93, 53, 0.07) 0%, transparent 45%);
+  background-size: 140% 140%;
+  animation: astryx-ambient-drift 18s ease-in-out infinite;
+}
+
+html.light .astryx-ambient-bg {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(0, 116, 226, 0.09) 0%, transparent 42%),
+    radial-gradient(circle at 88% 82%, rgba(168, 93, 53, 0.07) 0%, transparent 45%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astryx-ambient-bg {
+    animation: none;
+  }
+}
+
 .astryx-surface {
   background-color: var(--astryx-surface);
   border-color: var(--astryx-border);

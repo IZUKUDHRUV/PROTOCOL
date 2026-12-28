@@ -34,6 +34,12 @@ import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
 import { handleStudioRoute } from './studioRoutes.mjs';
 import { handlePlatformAdminRoute } from './platformRoutes.mjs';
+import {
+  buildGoogleSignInUrl,
+  exchangeGoogleAuthCode,
+  getGoogleOAuthConfig,
+  getGoogleRedirectUri,
+} from './googleAuth.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
 import { createSqliteStudioStore } from './studioStore.mjs';
 
@@ -345,6 +351,70 @@ export function createRequestHandler(db, options = {}) {
               db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
           });
           return sendJson(res, rpcRes.status, rpcRes.body);
+        }
+      }
+
+      if (method === 'GET' && path === '/api/auth/google/status') {
+        const { configured } = getGoogleOAuthConfig();
+        return sendJson(res, 200, {
+          configured,
+          redirectUri: getGoogleRedirectUri(req),
+          requiredEnvVars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+        });
+      }
+
+      if (method === 'GET' && path === '/api/auth/google/start') {
+        try {
+          res.writeHead(302, { Location: buildGoogleSignInUrl(req) });
+          res.end();
+          return;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Google OAuth not configured.';
+          res.writeHead(302, { Location: `/?auth_error=${encodeURIComponent(msg)}` });
+          res.end();
+          return;
+        }
+      }
+
+      if (method === 'GET' && path === '/api/auth/google/callback') {
+        const code = url.searchParams.get('code');
+        if (!code) {
+          res.writeHead(302, { Location: '/?auth_error=Google+sign-in+canceled.' });
+          res.end();
+          return;
+        }
+        try {
+          const profile = await exchangeGoogleAuthCode({
+            code,
+            redirectUri: getGoogleRedirectUri(req),
+          });
+          const cleanUsername = profile.email.replace(/[^a-zA-Z0-9_.@-]/g, '_').slice(0, 40);
+          let row = db
+            .prepare('SELECT * FROM users WHERE LOWER(username) = LOWER(?)')
+            .get(cleanUsername);
+          if (!row) {
+            const ins = db
+              .prepare(
+                'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
+              )
+              .run(
+                cleanUsername,
+                hashPassword(crypto.randomBytes(24).toString('hex')),
+                profile.name || cleanUsername,
+                'user',
+                new Date().toISOString()
+              );
+            row = db.prepare('SELECT * FROM users WHERE id = ?').get(ins.lastInsertRowid);
+          }
+          const token = signToken(row);
+          res.writeHead(302, { Location: `/?oauth_token=${encodeURIComponent(token)}` });
+          res.end();
+          return;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Google authentication failed.';
+          res.writeHead(302, { Location: `/?auth_error=${encodeURIComponent(msg)}` });
+          res.end();
+          return;
         }
       }
 
