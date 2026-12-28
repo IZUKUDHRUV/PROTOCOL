@@ -29,6 +29,7 @@ import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
 import { handleStudioRoute } from '../server/studioRoutes.mjs';
 import { getMcpDiscoveryMetadata, handleMcpJsonRpc } from '../server/mcpServer.mjs';
+import { handlePlatformAdminRoute } from '../server/platformRoutes.mjs';
 import { createStateStudioStore } from '../server/studioStore.mjs';
 
 const COOKIE_NAME = 'cg_session';
@@ -727,6 +728,41 @@ export default async function handler(req, res) {
       },
     });
     if (overhaulHandled) return;
+
+    const platformHandled = await handlePlatformAdminRoute({
+      method,
+      pathName,
+      req,
+      res,
+      user,
+      readBody: readJsonBody,
+      sendJson,
+      state,
+      saveState,
+      listAllProducts: async () => [...state.products].reverse(),
+      createOrUpdateProduct: async (prod) => {
+        state.products.push(prod);
+        await saveState(state);
+        const [hydrated] = await syncProductDisclosures({
+          store: disclosureStore,
+          products: [prod],
+          actorUser: user,
+          mediaStorage: studioMediaStorage,
+        });
+        return hydrated;
+      },
+      restoreProductSnapshot: async (snapshot) => {
+        const idx = state.products.findIndex((p) => p.id === snapshot.id);
+        if (idx >= 0) {
+          state.products[idx] = snapshot;
+        } else {
+          state.products.push(snapshot);
+        }
+        await saveState(state);
+        return snapshot;
+      },
+    });
+    if (platformHandled) return;
 
     // ---- CUSTOMER AI SUPPORT ASSISTANT ----
     if (method === 'POST' && pathName === '/api/assistant/chat') {

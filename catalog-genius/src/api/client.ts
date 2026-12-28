@@ -756,6 +756,302 @@ export const api = {
   }> {
     return request('/api/mcp');
   },
+
+  async smartMatchProducts(query: {
+    sku?: string;
+    productId?: string;
+    barcode?: string;
+    name?: string;
+    imageDataUrl?: string;
+    imageUrl?: string;
+  }): Promise<{
+    matches: Array<{
+      productId: string;
+      title: string;
+      sku: string;
+      vendor: string;
+      askingPrice: string;
+      thumbnail: string;
+      confidence: number;
+      matchReason: string;
+    }>;
+    requiresManualSelection: boolean;
+    message: string;
+  }> {
+    return request('/api/admin/products/smart-match', {
+      method: 'POST',
+      body: JSON.stringify(query),
+    });
+  },
+
+  async getMcpIntegrations(): Promise<{
+    integrations: Array<{
+      id: string;
+      name: string;
+      category: string;
+      enabled: boolean;
+      status: string;
+      description: string;
+      tools: string[];
+      lastSyncAt: string | null;
+    }>;
+    logs: Array<{
+      id: string;
+      timestamp: string;
+      integrationId: string;
+      action: string;
+      status: string;
+      detail: string;
+    }>;
+  }> {
+    return request('/api/admin/mcp/integrations');
+  },
+
+  async toggleMcpIntegration(id: string, enabled: boolean): Promise<{
+    integration: { id: string; enabled: boolean; status: string };
+    logs: Array<{
+      id: string;
+      timestamp: string;
+      integrationId: string;
+      action: string;
+      status: string;
+      detail: string;
+    }>;
+  }> {
+    return request(`/api/admin/mcp/integrations/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    });
+  },
+
+  async getBrandAssets(): Promise<{
+    assets: Array<{
+      id: string;
+      type: string;
+      name: string;
+      value: string;
+      notes: string;
+      createdAt: string;
+    }>;
+  }> {
+    return request('/api/admin/brand-assets');
+  },
+
+  async addBrandAsset(payload: {
+    type: string;
+    name: string;
+    value: string;
+    notes?: string;
+  }): Promise<{
+    assets: Array<{
+      id: string;
+      type: string;
+      name: string;
+      value: string;
+      notes: string;
+      createdAt: string;
+    }>;
+  }> {
+    return request('/api/admin/brand-assets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteBrandAsset(id: string): Promise<{
+    assets: Array<{
+      id: string;
+      type: string;
+      name: string;
+      value: string;
+      notes: string;
+      createdAt: string;
+    }>;
+  }> {
+    return request(`/api/admin/brand-assets/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getBulkJobs(): Promise<{
+    jobs: Array<{
+      id: string;
+      createdAt: string;
+      styleTemplate: string;
+      totalCount: number;
+      succeededCount: number;
+      failedCount: number;
+      creditsConsumed: number;
+      items: Array<{
+        index: number;
+        productId?: string;
+        name: string;
+        status: 'completed' | 'failed';
+        error?: string;
+        seoTitle?: string;
+        tags?: string[];
+      }>;
+    }>;
+    remainingCredits: number;
+  }> {
+    return request('/api/admin/bulk-jobs');
+  },
+
+  async runBulkCreateJob(payload: {
+    styleTemplate: string;
+    items: Array<{
+      name: string;
+      description?: string;
+      category?: string;
+      vendor?: string;
+      price?: string;
+      sku?: string;
+      imageUrl?: string;
+    }>;
+  }): Promise<{
+    job: {
+      id: string;
+      createdAt: string;
+      styleTemplate: string;
+      totalCount: number;
+      succeededCount: number;
+      failedCount: number;
+      creditsConsumed: number;
+      items: Array<{
+        index: number;
+        productId?: string;
+        name: string;
+        status: 'completed' | 'failed';
+        error?: string;
+        seoTitle?: string;
+        tags?: string[];
+      }>;
+    };
+    remainingCredits: number;
+  }> {
+    return request('/api/admin/bulk-jobs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getBillingState(): Promise<{
+    plans: Array<{
+      id: string;
+      name: string;
+      monthlyPriceInr: number;
+      yearlyPriceInr: number;
+      monthlyCredits: number;
+      features: string[];
+      bulkCreateEnabled: boolean;
+      mcpEnabled: boolean;
+      brandAssetsEnabled: boolean;
+      priorityProcessing: boolean;
+    }>;
+    billing: {
+      activePlanId: string;
+      billingCycle: 'monthly' | 'yearly';
+      remainingCredits: number;
+      usedCredits: number;
+      creditHistory: Array<{
+        id: string;
+        timestamp: string;
+        delta: number;
+        reason: string;
+      }>;
+    };
+  }> {
+    return request('/api/admin/billing');
+  },
+
+  async updatePlansConfig(payload: {
+    plans: Array<{
+      id: string;
+      name: string;
+      monthlyPriceInr: number;
+      yearlyPriceInr: number;
+      monthlyCredits: number;
+      features: string[];
+      bulkCreateEnabled: boolean;
+      mcpEnabled: boolean;
+      brandAssetsEnabled: boolean;
+      priorityProcessing: boolean;
+    }>;
+    activePlanId?: string;
+    billingCycle?: 'monthly' | 'yearly';
+  }): Promise<{
+    plans: Array<{
+      id: string;
+      name: string;
+      monthlyPriceInr: number;
+      yearlyPriceInr: number;
+      monthlyCredits: number;
+      features: string[];
+      bulkCreateEnabled: boolean;
+      mcpEnabled: boolean;
+      brandAssetsEnabled: boolean;
+      priorityProcessing: boolean;
+    }>;
+    billing: {
+      activePlanId: string;
+      billingCycle: 'monthly' | 'yearly';
+      remainingCredits: number;
+      usedCredits: number;
+      creditHistory: Array<{
+        id: string;
+        timestamp: string;
+        delta: number;
+        reason: string;
+      }>;
+    };
+  }> {
+    return request('/api/admin/plans', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async allocateCredits(
+    credits: number,
+    reason?: string
+  ): Promise<{
+    billing: {
+      activePlanId: string;
+      billingCycle: 'monthly' | 'yearly';
+      remainingCredits: number;
+      usedCredits: number;
+      creditHistory: Array<{
+        id: string;
+        timestamp: string;
+        delta: number;
+        reason: string;
+      }>;
+    };
+  }> {
+    return request('/api/admin/credits/allocate', {
+      method: 'POST',
+      body: JSON.stringify({ credits, reason }),
+    });
+  },
+
+  async getActivityHistory(): Promise<{
+    activity: Array<{
+      id: string;
+      timestamp: string;
+      productId?: string;
+      action: string;
+      summary: string;
+      snapshot?: unknown;
+    }>;
+  }> {
+    return request('/api/admin/activity');
+  },
+
+  async restoreActivitySnapshot(id: string) {
+    return request(`/api/admin/activity/${encodeURIComponent(id)}/restore`, {
+      method: 'POST',
+    });
+  },
 };
 
 export function formatCents(cents: number): string {

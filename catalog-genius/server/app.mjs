@@ -33,6 +33,7 @@ import { exportProductsToShopify } from './shopifyExport.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
 import { handleStudioRoute } from './studioRoutes.mjs';
+import { handlePlatformAdminRoute } from './platformRoutes.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
 import { createSqliteStudioStore } from './studioStore.mjs';
 
@@ -368,6 +369,70 @@ export function createRequestHandler(db, options = {}) {
         return sendJson(res, 401, { error: 'Authentication required.' });
       }
       const { user } = auth;
+
+      const platformState = {
+        platform: (() => {
+          try {
+            db.exec('CREATE TABLE IF NOT EXISTS platform_state (key TEXT PRIMARY KEY, value_json TEXT)');
+            const row = db.prepare("SELECT value_json FROM platform_state WHERE key = 'main'").get();
+            return row?.value_json ? JSON.parse(row.value_json) : {};
+          } catch {
+            return {};
+          }
+        })(),
+      };
+      const savePlatformState = async (s) => {
+        db.exec('CREATE TABLE IF NOT EXISTS platform_state (key TEXT PRIMARY KEY, value_json TEXT)');
+        db.prepare("INSERT OR REPLACE INTO platform_state (key, value_json) VALUES ('main', ?)").run(
+          JSON.stringify(s.platform || {})
+        );
+      };
+      const platformHandled = await handlePlatformAdminRoute({
+        method,
+        pathName: path,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        sendJson,
+        state: platformState,
+        saveState: savePlatformState,
+        listAllProducts: async () =>
+          db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
+        createOrUpdateProduct: async (prod) => {
+          const id = String(prod.id || `product-${Date.now()}`);
+          db.prepare(`
+            INSERT OR REPLACE INTO products (
+              id, product_name_input, seller_notes, asking_price, price_cents, stock_qty,
+              marketplace, tone, images_json, generated_title, generated_description,
+              generated_bullets_json, generated_category, generated_tags_json,
+              authenticity_json, is_published, draft_status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            id,
+            prod.productNameInput || '',
+            prod.sellerNotes || '',
+            prod.askingPrice || '₹0.00',
+            typeof prod.priceCents === 'number' ? prod.priceCents : parsePriceToCents(prod.askingPrice),
+            typeof prod.stockQty === 'number' ? prod.stockQty : 1,
+            prod.marketplace || 'shopify',
+            prod.tone || 'luxury',
+            JSON.stringify(prod.images || []),
+            prod.generatedTitle || prod.productNameInput || '',
+            prod.generatedDescription || '',
+            JSON.stringify(prod.generatedBullets || []),
+            prod.generatedCategory || '',
+            JSON.stringify(prod.generatedTags || []),
+            JSON.stringify(prod.authenticity || { status: 'No obvious concerns', notes: [] }),
+            prod.isPublished ? 1 : 0,
+            prod.draftStatus || 'draft',
+            prod.createdAt || new Date().toISOString()
+          );
+          return { ...prod, id };
+        },
+        restoreProductSnapshot: async (snapshot) => snapshot,
+      });
+      if (platformHandled) return;
 
       // ---- AI PRODUCT STUDIO (Gemini SDK) ----
       if (path.startsWith('/api/studio/')) {

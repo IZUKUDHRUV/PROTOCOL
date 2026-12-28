@@ -3,13 +3,16 @@ import {
   AlertTriangle,
   ArrowDownUp,
   ArrowUpRight,
+  Coins,
   Eye,
   EyeOff,
   FileSpreadsheet,
   IndianRupee,
+  Layers,
   LayoutGrid,
   MessageSquareText,
   Package,
+  Palette,
   Plug,
   Plus,
   Search,
@@ -34,7 +37,10 @@ import {
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
+import { AdminBrandAssetsPanel } from './AdminBrandAssetsPanel';
+import { AdminBulkCreateStudio } from './AdminBulkCreateStudio';
 import { AdminIntegrationsPanel, AdminSettingsPanel } from './AdminIntegrationsAndSettings';
+import { AdminPricingCreditsPanel } from './AdminPricingCreditsPanel';
 import { AdminReviewChatPanel } from './AdminReviewChatPanel';
 import { AdminTransparencyPanel } from './AdminTransparencyPanel';
 import { AdminUnifiedStudio, UnifiedStudioStep } from './AdminUnifiedStudio';
@@ -45,6 +51,8 @@ import { UserStorefrontView } from './UserStorefrontView';
 export type AdminTab =
   | 'overview'
   | 'studio-hub'
+  | 'bulk-create'
+  | 'brand-assets'
   | 'builder'
   | 'product-studio'
   | 'image-processing'
@@ -54,6 +62,7 @@ export type AdminTab =
   | 'storefront'
   | 'shopify-export'
   | 'integrations'
+  | 'pricing'
   | 'settings';
 
 interface AdminWorkspaceProps {
@@ -224,11 +233,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           {[
             { id: 'overview', label: 'Dashboard', Icon: LayoutGrid },
             { id: 'studio-hub', label: 'AI Studio', Icon: Sparkles },
+            { id: 'bulk-create', label: 'Bulk Create', Icon: Layers },
+            { id: 'brand-assets', label: 'Brand Assets', Icon: Palette },
             { id: 'catalog', label: 'Product Catalog', Icon: Package },
             { id: 'transparency', label: 'Authenticity & Trust', Icon: ShieldCheck },
             { id: 'storefront', label: 'Storefront Preview', Icon: Store },
             { id: 'shopify-export', label: 'Shopify Export', Icon: FileSpreadsheet },
-            { id: 'integrations', label: 'Integrations', Icon: Plug },
+            { id: 'integrations', label: 'MCP & Integrations', Icon: Plug },
+            { id: 'pricing', label: 'Pricing & Credits', Icon: Coins },
             { id: 'settings', label: 'Settings', Icon: Settings },
           ].map(({ id, label, Icon }) => {
             const active =
@@ -832,10 +844,29 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         />
       )}
 
+      {activeTab === 'bulk-create' && (
+        <AdminBulkCreateStudio products={products} onToast={onToast} />
+      )}
+
+      {activeTab === 'brand-assets' && (
+        <AdminBrandAssetsPanel
+          activeListing={products.find((p) => p.id === activeProductId)}
+          onToast={onToast}
+        />
+      )}
+
+      {activeTab === 'pricing' && (
+        <AdminPricingCreditsPanel onToast={onToast} />
+      )}
+
       {/* INTEGRATIONS (Shopify Webhooks + WooCommerce + Gmail OAuth Alerts) */}
       {activeTab === 'integrations' && (
         <AdminIntegrationsPanel
           onOpenShopifyExport={() => onChangeTab('shopify-export')}
+          onSelectProduct={(id) => {
+            onSelectProduct(id);
+            onChangeTab('studio-hub');
+          }}
           onToast={onToast}
         />
       )}

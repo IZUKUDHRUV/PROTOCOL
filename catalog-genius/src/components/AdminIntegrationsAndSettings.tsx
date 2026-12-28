@@ -22,6 +22,7 @@ import { ThemePreference, useThemeMode } from './ThemeToggle';
 
 interface IntegrationsProps {
   onOpenShopifyExport: () => void;
+  onSelectProduct?: (id: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -38,6 +39,7 @@ const EVENT_LABELS: Array<{
 
 export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
   onOpenShopifyExport,
+  onSelectProduct,
   onToast,
 }) => {
   const [gmail, setGmail] = useState<GmailSettingsState | null>(null);
@@ -54,6 +56,37 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
     endpoint: string;
     tools: Array<{ name: string; description: string }>;
   } | null>(null);
+  const [connectors, setConnectors] = useState<
+    Array<{
+      id: string;
+      name: string;
+      category: string;
+      enabled: boolean;
+      status: string;
+      description: string;
+      tools: string[];
+      lastSyncAt: string | null;
+    }>
+  >([]);
+  const [integrationLogs, setIntegrationLogs] = useState<
+    Array<{ id: string; timestamp: string; integrationId: string; action: string; status: string; detail: string }>
+  >([]);
+  const [matchSku, setMatchSku] = useState('');
+  const [matchName, setMatchName] = useState('');
+  const [matchImage, setMatchImage] = useState('');
+  const [matching, setMatching] = useState(false);
+  const [matchResult, setMatchResult] = useState<{
+    matches: Array<{
+      productId: string;
+      title: string;
+      sku: string;
+      thumbnail: string;
+      confidence: number;
+      matchReason: string;
+    }>;
+    requiresManualSelection: boolean;
+    message: string;
+  } | null>(null);
 
   const loadSettings = useCallback(async () => {
     setLoading(true);
@@ -62,6 +95,13 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
       setGmail(s);
       setRecipientDraft(s.preferences.recipientEmail || s.oauthEmail || s.smtpUser || '');
       api.getMcpServerInfo().then(setMcpInfo).catch(() => null);
+      api
+        .getMcpIntegrations()
+        .then((m) => {
+          setConnectors(m.integrations || []);
+          setIntegrationLogs(m.logs || []);
+        })
+        .catch(() => null);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to load Gmail settings.');
     } finally {
@@ -473,6 +513,180 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
             </div>
           ))}
         </div>
+
+        {/* Enable / Disable External Connectors */}
+        {connectors.length > 0 && (
+          <div className="pt-2 space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+              External Platform Connectors
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {connectors.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-3 border border-[#262626] bg-[#0A0A0A] p-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-white">{c.name}</p>
+                    <p className="text-[11px] text-[#8E8E93] truncate">{c.description}</p>
+                    <p className="text-[10px] text-[#A1A1AA] mt-0.5">
+                      Status: <span className={c.enabled ? 'text-[#34D399]' : 'text-[#8E8E93]'}>{c.status}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await api.toggleMcpIntegration(c.id, !c.enabled);
+                        setConnectors((prev) =>
+                          prev.map((x) =>
+                            x.id === c.id ? { ...x, enabled: res.integration.enabled, status: res.integration.status } : x
+                          )
+                        );
+                        setIntegrationLogs(res.logs || []);
+                        onToast(`${c.name} ${res.integration.enabled ? 'enabled' : 'disabled'}.`);
+                      } catch (err) {
+                        onToast(err instanceof Error ? err.message : 'Unable to toggle connector.');
+                      }
+                    }}
+                    className={`shrink-0 border px-3 py-1.5 text-[10px] font-semibold uppercase ${
+                      c.enabled
+                        ? 'border-[#34D399] text-[#34D399]'
+                        : 'border-[#333333] text-[#8E8E93] hover:text-white'
+                    }`}
+                  >
+                    {c.enabled ? 'Enabled' : 'Disabled'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Smart Product Identification */}
+        <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-3">
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+              Smart Product Identification
+            </h4>
+            <p className="text-[11px] text-[#8E8E93]">
+              Match by SKU, product name, or uploaded image before modifying catalog items. Uncertain matches require manual confirmation.
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3 text-xs">
+            <input
+              type="text"
+              value={matchSku}
+              onChange={(e) => setMatchSku(e.target.value)}
+              placeholder="SKU / Product ID / Barcode"
+              className="border border-[#333333] bg-[#121212] px-3 py-2 text-white"
+            />
+            <input
+              type="text"
+              value={matchName}
+              onChange={(e) => setMatchName(e.target.value)}
+              placeholder="Product name keywords"
+              className="border border-[#333333] bg-[#121212] px-3 py-2 text-white"
+            />
+            <div className="flex gap-2">
+              <label className="inline-flex cursor-pointer items-center border border-[#333333] bg-[#121212] px-3 py-2 text-[11px] text-white">
+                {matchImage ? 'Image Set' : 'Match Image'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') setMatchImage(reader.result);
+                    };
+                    reader.readAsDataURL(f);
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={matching || (!matchSku.trim() && !matchName.trim() && !matchImage)}
+                onClick={async () => {
+                  setMatching(true);
+                  try {
+                    const res = await api.smartMatchProducts({
+                      sku: matchSku,
+                      productId: matchSku,
+                      barcode: matchSku,
+                      name: matchName,
+                      imageDataUrl: matchImage || undefined,
+                    });
+                    setMatchResult(res);
+                  } catch (err) {
+                    onToast(err instanceof Error ? err.message : 'Smart match failed.');
+                  } finally {
+                    setMatching(false);
+                  }
+                }}
+                className="flex-1 border border-white bg-white px-3 py-2 text-[11px] font-semibold uppercase text-[#0A0A0A] disabled:opacity-50"
+              >
+                {matching ? 'Matching...' : 'Identify'}
+              </button>
+            </div>
+          </div>
+
+          {matchResult && (
+            <div className="space-y-2 pt-1 text-xs">
+              <p className="text-[11px] text-[#D4D4D8]">{matchResult.message}</p>
+              {matchResult.matches.map((m) => (
+                <div
+                  key={m.productId}
+                  className="flex items-center justify-between gap-3 border border-[#262626] bg-[#121212] p-2.5"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {m.thumbnail ? (
+                      <img src={m.thumbnail} alt={m.title} className="h-10 w-10 object-cover border border-[#333333]" />
+                    ) : (
+                      <div className="h-10 w-10 border border-[#333333] bg-[#0A0A0A]" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-semibold text-white truncate">{m.title}</p>
+                      <p className="text-[10px] text-[#8E8E93]">
+                        {m.confidence}% confidence • {m.matchReason}
+                      </p>
+                    </div>
+                  </div>
+                  {onSelectProduct && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectProduct(m.productId);
+                        onToast(`Confirmed match: ${m.title}`);
+                      }}
+                      className="shrink-0 border border-white px-3 py-1.5 text-[10px] font-semibold uppercase text-white hover:bg-white hover:text-[#0A0A0A]"
+                    >
+                      Confirm &amp; Open
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Integration Logs */}
+        {integrationLogs.length > 0 && (
+          <div className="border border-[#262626] bg-[#0A0A0A] p-3 space-y-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+              Recent MCP &amp; Integration Logs
+            </p>
+            <div className="max-h-32 overflow-y-auto space-y-1 text-[11px] font-mono text-[#D4D4D8]">
+              {integrationLogs.slice(0, 8).map((l) => (
+                <div key={l.id}>
+                  [{new Date(l.timestamp).toLocaleTimeString()}] {l.integrationId} • {l.action} — {l.detail}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
