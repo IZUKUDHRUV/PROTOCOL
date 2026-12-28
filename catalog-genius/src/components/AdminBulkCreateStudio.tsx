@@ -4,13 +4,22 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  Globe,
   Layers,
   Loader2,
   RefreshCw,
+  Search,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ProductListing } from '../types/catalog';
+import {
+  CatalogColumnField,
+  ParsedSpreadsheet,
+  parseCsvText,
+  parseXlsxFile,
+} from '../utils/spreadsheetParser';
 
 interface BulkCreateStudioProps {
   products: ProductListing[];
@@ -26,6 +35,7 @@ interface BulkDraftItem {
   price: string;
   sku: string;
   imageUrl?: string;
+  approved?: boolean;
 }
 
 const STYLE_TEMPLATES = [
@@ -35,14 +45,56 @@ const STYLE_TEMPLATES = [
   { id: 'minimal-dark', label: 'Dark Luxury Backdrop' },
 ];
 
+const COLUMN_FIELD_OPTIONS: Array<{ value: CatalogColumnField; label: string }> = [
+  { value: 'ignore', label: '— Ignore —' },
+  { value: 'name', label: 'Product Name' },
+  { value: 'brand', label: 'Brand / Vendor' },
+  { value: 'category', label: 'Category' },
+  { value: 'description', label: 'Description' },
+  { value: 'specs', label: 'Specifications' },
+  { value: 'colour', label: 'Colour' },
+  { value: 'material', label: 'Material' },
+  { value: 'sku', label: 'SKU' },
+  { value: 'price', label: 'Price' },
+  { value: 'variants', label: 'Variants' },
+  { value: 'imageUrl', label: 'Reference Image URL' },
+  { value: 'instructions', label: 'Additional Instructions' },
+];
+
 export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
   products,
   onToast,
 }) => {
   const [draftItems, setDraftItems] = useState<BulkDraftItem[]>([]);
+  const [parsedSheet, setParsedSheet] = useState<ParsedSpreadsheet | null>(null);
+  const [columnMapping, setColumnMapping] = useState<Record<number, CatalogColumnField>>({});
+  const [orchestratorPrompt, setOrchestratorPrompt] = useState(
+    'Generate professional e-commerce images for every product, preserve brand identity, create SEO-friendly descriptions, and prepare everything for Shopify.'
+  );
+  const [plannedSteps, setPlannedSteps] = useState<
+    Array<{ id: string; toolGroup: string; action: string }>
+  >([]);
   const [styleTemplate, setStyleTemplate] = useState('white-background');
   const [running, setRunning] = useState(false);
   const [remainingCredits, setRemainingCredits] = useState<number>(1000);
+
+  // Reference Discovery state
+  const [refQuery, setRefQuery] = useState('');
+  const [refUrl, setRefUrl] = useState('');
+  const [discoveringRefs, setDiscoveringRefs] = useState(false);
+  const [discoveredRefs, setDiscoveredRefs] = useState<
+    Array<{
+      id: string;
+      imageUrl: string;
+      sourceUrl: string;
+      sourceName: string;
+      sourceTier: string;
+      licenseNote: string;
+      selected: boolean;
+    }>
+  >([]);
+  const [refNotice, setRefNotice] = useState<string | null>(null);
+
   const [jobs, setJobs] = useState<
     Array<{
       id: string;
@@ -93,52 +145,90 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
       const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
       next.push({
         name: cleanName || 'New Product',
-        description: `Uploaded via Bulk Create Studio (${file.name})`,
+        description: `Uploaded via Bulk AI Catalog Studio (${file.name})`,
         category: 'General',
         vendor: 'Catalog Genius',
         price: '₹999',
         sku: `BULK-${Date.now().toString().slice(-4)}-${next.length + 1}`,
         imageUrl: dataUrl,
+        approved: true,
       });
     }
     setDraftItems((prev) => [...prev, ...next]);
     onToast(`Queued ${next.length} image(s) for bulk creation.`);
   };
 
-  const handleCsvUpload = async (file?: File | null) => {
+  const handleSpreadsheetUpload = async (file?: File | null) => {
     if (!file) return;
-    const text = await file.text();
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    if (lines.length < 2) {
-      onToast('CSV must contain a header row and at least one product row.');
-      return;
+    try {
+      const parsed = file.name.toLowerCase().endsWith('.xlsx')
+        ? await parseXlsxFile(file)
+        : parseCsvText(await file.text(), file.name);
+      setParsedSheet(parsed);
+      setColumnMapping(parsed.suggestedMapping);
+      onToast(`Loaded ${parsed.rows.length} row(s) from ${file.name}. Confirm column mapping below.`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to parse spreadsheet.');
     }
-    const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
-    const idxName = headers.findIndex((h) => h.includes('name') || h.includes('title'));
-    const idxPrice = headers.findIndex((h) => h.includes('price'));
-    const idxCat = headers.findIndex((h) => h.includes('category'));
-    const idxDesc = headers.findIndex((h) => h.includes('desc'));
-    const idxSku = headers.findIndex((h) => h.includes('sku'));
-    const idxVendor = headers.findIndex((h) => h.includes('vendor') || h.includes('brand'));
-    const idxImg = headers.findIndex((h) => h.includes('image'));
+  };
 
-    const parsed: BulkDraftItem[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
-      const name = idxName >= 0 ? cols[idxName] : cols[0];
-      if (!name) continue;
-      parsed.push({
-        name,
-        price: (idxPrice >= 0 && cols[idxPrice]) || '₹999',
-        category: (idxCat >= 0 && cols[idxCat]) || 'General',
-        description: (idxDesc >= 0 && cols[idxDesc]) || '',
-        sku: (idxSku >= 0 && cols[idxSku]) || `CSV-${i}`,
-        vendor: (idxVendor >= 0 && cols[idxVendor]) || 'Catalog Genius',
-        imageUrl: idxImg >= 0 ? cols[idxImg] : '',
+  const applyMappedSpreadsheet = () => {
+    if (!parsedSheet) return;
+    const mapped: BulkDraftItem[] = parsedSheet.rows
+      .map((row, idx) => {
+        const record: Record<string, string> = {};
+        row.forEach((val, colIdx) => {
+          const field = columnMapping[colIdx];
+          if (field && field !== 'ignore' && val) {
+            record[field] = record[field] ? `${record[field]} · ${val}` : val;
+          }
+        });
+        const extraSpecs = [record.specs, record.colour, record.material, record.variants, record.instructions]
+          .filter(Boolean)
+          .join(' | ');
+        return {
+          name: record.name || '',
+          description: [record.description, extraSpecs].filter(Boolean).join('\n'),
+          category: record.category || 'General',
+          vendor: record.brand || 'Catalog Genius',
+          price: record.price || '₹999',
+          sku: record.sku || `SHEET-${idx + 1}`,
+          imageUrl: record.imageUrl || '',
+          approved: true,
+        };
+      })
+      .filter((item) => Boolean(item.name));
+
+    setDraftItems((prev) => [...prev, ...mapped]);
+    setParsedSheet(null);
+    onToast(`Mapped and queued ${mapped.length} product(s) from spreadsheet.`);
+  };
+
+  const handleDiscoverReferences = async () => {
+    if ((!refQuery.trim() && !refUrl.trim()) || discoveringRefs) return;
+    setDiscoveringRefs(true);
+    setRefNotice(null);
+    try {
+      const res = await api.discoverReferences({
+        productName: refQuery.trim(),
+        sourceUrl: refUrl.trim() || undefined,
       });
+      setDiscoveredRefs(
+        (res.references || []).map((r, i) => ({
+          ...r,
+          selected: i === 0,
+        }))
+      );
+      if (res.awaitingCredentials && res.message) {
+        setRefNotice(res.message);
+      } else if (res.references.length === 0) {
+        setRefNotice('No permitted references found. You can upload photos or continue without references.');
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Reference discovery failed.');
+    } finally {
+      setDiscoveringRefs(false);
     }
-    setDraftItems((prev) => [...prev, ...parsed]);
-    onToast(`Imported ${parsed.length} row(s) from ${file.name}.`);
   };
 
   const handleLoadExistingProducts = () => {
@@ -150,6 +240,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
       price: p.askingPrice || '₹999',
       sku: p.sku || p.id,
       imageUrl: p.images?.[0]?.url || '',
+      approved: true,
     }));
     setDraftItems(mapped);
     onToast(`Loaded ${mapped.length} existing catalog item(s) into Bulk Studio.`);
@@ -159,15 +250,26 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
     if (itemsToRun.length === 0 || running) return;
     setRunning(true);
     try {
-      const res = await api.runBulkCreateJob({
+      const selectedRefUrl = discoveredRefs.find((r) => r.selected)?.imageUrl;
+      const enriched = itemsToRun.map((item) => ({
+        ...item,
+        imageUrl: item.imageUrl || selectedRefUrl || undefined,
+      }));
+      const res = await api.orchestrateBulkCatalog({
+        instruction: orchestratorPrompt,
         styleTemplate,
-        items: itemsToRun,
+        items: enriched,
       });
-      setRemainingCredits(res.remainingCredits);
-      setJobs((prev) => [res.job, ...prev]);
-      onToast(
-        `Bulk Create finished: ${res.job.succeededCount}/${res.job.totalCount} succeeded (${res.job.creditsConsumed} credits used).`
-      );
+      setPlannedSteps(res.steps || []);
+      if (typeof res.remainingCredits === 'number') {
+        setRemainingCredits(res.remainingCredits);
+      }
+      if (res.job) {
+        setJobs((prev) => [res.job!, ...prev]);
+        onToast(
+          `Bulk Orchestrator finished: ${res.job.succeededCount}/${res.job.totalCount} succeeded (${res.job.creditsConsumed} credits used).`
+        );
+      }
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Bulk Create failed.');
     } finally {
@@ -203,58 +305,114 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
     <div className="space-y-6">
       {/* KPI Summary */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="border border-[#262626] bg-[#121212] p-4">
-          <p className="text-[10px] uppercase tracking-wider text-[#8E8E93]">Queued Items</p>
-          <p className="mt-1 text-2xl font-bold text-white">{draftItems.length}</p>
+        <div className="rounded-xl border astryx-surface p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Queued Products</p>
+          <p className="mt-1 text-2xl font-bold">{draftItems.length}</p>
         </div>
-        <div className="border border-[#262626] bg-[#121212] p-4">
-          <p className="text-[10px] uppercase tracking-wider text-[#8E8E93]">Last Job Succeeded</p>
-          <p className="mt-1 text-2xl font-bold text-[#34D399]">{latestJob?.succeededCount ?? 0}</p>
+        <div className="rounded-xl border astryx-surface p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Last Job Succeeded</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-400">{latestJob?.succeededCount ?? 0}</p>
         </div>
-        <div className="border border-[#262626] bg-[#121212] p-4">
-          <p className="text-[10px] uppercase tracking-wider text-[#8E8E93]">Last Job Failed</p>
-          <p className="mt-1 text-2xl font-bold text-[#EF4444]">{latestJob?.failedCount ?? 0}</p>
+        <div className="rounded-xl border astryx-surface p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Last Job Failed</p>
+          <p className="mt-1 text-2xl font-bold text-red-400">{latestJob?.failedCount ?? 0}</p>
         </div>
-        <div className="border border-[#262626] bg-[#121212] p-4">
-          <p className="text-[10px] uppercase tracking-wider text-[#8E8E93]">Est. Credit Cost</p>
-          <p className="mt-1 text-2xl font-bold text-white">{estimatedCost}</p>
+        <div className="rounded-xl border astryx-surface p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Est. Credit Cost</p>
+          <p className="mt-1 text-2xl font-bold">{estimatedCost}</p>
         </div>
-        <div className="border border-[#262626] bg-[#121212] p-4">
-          <p className="text-[10px] uppercase tracking-wider text-[#8E8E93]">Remaining Credits</p>
-          <p className="mt-1 text-2xl font-bold text-[#A85D35]">{remainingCredits}</p>
+        <div className="rounded-xl border astryx-surface p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Remaining Credits</p>
+          <p className="mt-1 text-2xl font-bold">{remainingCredits}</p>
         </div>
       </div>
 
-      {/* Upload & Controls */}
-      <div className="border border-[#262626] bg-[#121212] p-5 space-y-4">
+      {/* Single-Prompt AI Orchestrator + Spreadsheet Import */}
+      <div className="rounded-xl border astryx-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <Layers className="h-4 w-4 text-[#A85D35]" /> Bulk Create Studio
-            </h2>
-            <p className="text-xs text-[#8E8E93] mt-0.5">
-              Drop multiple product photos, import a CSV catalog, or select existing listings to generate grounded SEO titles, tags, and styled variants in bulk.
+            <h3 className="text-base font-bold flex items-center gap-2">
+              <Layers className="h-4 w-4" /> Bulk AI Catalog Studio (Excel .xlsx &amp; CSV)
+            </h3>
+            <p className="text-xs text-[var(--astryx-muted)] mt-0.5">
+              Upload an .xlsx or .csv spreadsheet (or drag &amp; drop photos), map columns, and run one natural-language instruction across your catalog.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleLoadExistingProducts}
-              className="border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-[11px] font-semibold text-white hover:border-white"
+              className="rounded-lg border border-[var(--astryx-border)] px-3 py-2 text-xs font-semibold hover:opacity-80"
             >
               Load Existing Catalog
             </button>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-[11px] font-semibold text-white hover:border-white">
-              <FileSpreadsheet className="h-3.5 w-3.5" /> Import CSV
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--astryx-border)] px-3 py-2 text-xs font-semibold hover:opacity-80">
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Import .XLSX / .CSV
               <input
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="hidden"
-                onChange={(e) => handleCsvUpload(e.target.files?.[0])}
+                onChange={(e) => handleSpreadsheetUpload(e.target.files?.[0])}
               />
             </label>
           </div>
         </div>
+
+        {/* Flexible Column Mapping Drawer */}
+        {parsedSheet && (
+          <div className="rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold">
+                Map Columns from {parsedSheet.fileName} ({parsedSheet.rows.length} rows)
+              </p>
+              <button
+                type="button"
+                onClick={applyMappedSpreadsheet}
+                className="rounded-lg bg-[var(--astryx-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--astryx-accent-fg)]"
+              >
+                Apply Mapping &amp; Queue Rows
+              </button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+              {parsedSheet.headers.map((header, idx) => (
+                <label key={`${header}-${idx}`} className="block space-y-1">
+                  <span className="text-[11px] font-medium text-[var(--astryx-muted)] truncate block">
+                    {header}
+                  </span>
+                  <select
+                    value={columnMapping[idx] || 'ignore'}
+                    onChange={(e) =>
+                      setColumnMapping((prev) => ({
+                        ...prev,
+                        [idx]: e.target.value as CatalogColumnField,
+                      }))
+                    }
+                    className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                  >
+                    {COLUMN_FIELD_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Single Natural-Language Instruction */}
+        <label className="block space-y-1.5">
+          <span className="text-xs font-semibold flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5" /> Single-Prompt AI Orchestrator Instruction
+          </span>
+          <textarea
+            rows={2}
+            value={orchestratorPrompt}
+            onChange={(e) => setOrchestratorPrompt(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 text-xs"
+          />
+        </label>
 
         {/* Drag & Drop Zone */}
         <div
@@ -263,14 +421,12 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
             e.preventDefault();
             handleImageDrop(e.dataTransfer.files);
           }}
-          className="border border-dashed border-[#444444] bg-[#0A0A0A] p-6 text-center space-y-2"
+          className="rounded-lg border border-dashed border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-5 text-center space-y-2"
         >
-          <Upload className="h-6 w-6 text-[#A85D35] mx-auto" />
-          <p className="text-xs font-semibold text-white">
-            Drag &amp; drop multiple product images here
-          </p>
-          <label className="inline-block cursor-pointer border border-[#333333] px-3 py-1.5 text-[11px] text-[#D4D4D8] hover:border-white">
-            Browse Files
+          <Upload className="h-5 w-5 mx-auto text-[var(--astryx-muted)]" />
+          <p className="text-xs font-semibold">Drag &amp; drop multiple product images here</p>
+          <label className="inline-block cursor-pointer rounded-lg border border-[var(--astryx-border)] px-3 py-1.5 text-[11px] font-semibold">
+            Browse Images
             <input
               type="file"
               multiple
@@ -281,14 +437,13 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
           </label>
         </div>
 
-        {/* Template + Execute */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-[#8E8E93] font-semibold">Shared Style Template:</span>
+            <span className="font-semibold text-[var(--astryx-muted)]">Style Template:</span>
             <select
               value={styleTemplate}
               onChange={(e) => setStyleTemplate(e.target.value)}
-              className="border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-white"
+              className="rounded-lg border px-3 py-2 text-xs"
             >
               {STYLE_TEMPLATES.map((t) => (
                 <option key={t.id} value={t.id}>{t.label}</option>
@@ -300,7 +455,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               <button
                 type="button"
                 onClick={() => setDraftItems([])}
-                className="border border-[#333333] px-3 py-2 text-[11px] font-semibold text-[#8E8E93] hover:text-white"
+                className="rounded-lg border border-[var(--astryx-border)] px-3 py-2 text-xs font-semibold text-[var(--astryx-muted)]"
               >
                 Clear Queue
               </button>
@@ -309,26 +464,104 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               type="button"
               disabled={running || draftItems.length === 0}
               onClick={() => handleRunBulk(draftItems)}
-              className="inline-flex items-center gap-2 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--astryx-accent)] px-4 py-2 text-xs font-semibold text-[var(--astryx-accent-fg)] disabled:opacity-50"
             >
               {running ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Processing...
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Orchestrating...
                 </>
               ) : (
-                `Generate ${draftItems.length} Listing(s) (${estimatedCost} Credits)`
+                `Run Orchestrator (${draftItems.length} items · Est. ${estimatedCost} credits)`
               )}
             </button>
           </div>
         </div>
+
+        {plannedSteps.length > 0 && (
+          <div className="grid gap-2 sm:grid-cols-3 pt-2">
+            {plannedSteps.map((st, idx) => (
+              <div key={st.id} className="rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-2.5 text-[11px]">
+                <span className="font-bold">{idx + 1}. {st.toolGroup}</span>
+                <p className="text-[var(--astryx-muted)]">{st.action}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Automatic Product Reference Discovery */}
+      <div className="rounded-xl border astryx-surface p-5 space-y-3">
+        <div>
+          <h3 className="text-sm font-bold flex items-center gap-2">
+            <Globe className="h-4 w-4" /> Automatic Product Reference Discovery
+          </h3>
+          <p className="text-xs text-[var(--astryx-muted)]">
+            Search permitted product sources or paste an official brand/retailer product URL to retrieve reference photos and metadata before generation.
+          </p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3 text-xs">
+          <input
+            type="text"
+            value={refQuery}
+            onChange={(e) => setRefQuery(e.target.value)}
+            placeholder="e.g., Nike Air Force 1 Low '07 Triple White"
+            className="rounded-lg border px-3 py-2"
+          />
+          <input
+            type="url"
+            value={refUrl}
+            onChange={(e) => setRefUrl(e.target.value)}
+            placeholder="Optional direct brand/retailer URL"
+            className="rounded-lg border px-3 py-2"
+          />
+          <button
+            type="button"
+            disabled={discoveringRefs || (!refQuery.trim() && !refUrl.trim())}
+            onClick={handleDiscoverReferences}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--astryx-accent)] px-4 py-2 text-xs font-semibold text-[var(--astryx-accent-fg)] disabled:opacity-50"
+          >
+            {discoveringRefs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+            Discover References
+          </button>
+        </div>
+
+        {refNotice && (
+          <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300">
+            {refNotice}
+          </p>
+        )}
+
+        {discoveredRefs.length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {discoveredRefs.map((ref) => (
+              <div
+                key={ref.id}
+                onClick={() =>
+                  setDiscoveredRefs((prev) =>
+                    prev.map((r) => (r.id === ref.id ? { ...r, selected: !r.selected } : r))
+                  )
+                }
+                className={`cursor-pointer rounded-lg border p-2.5 text-xs space-y-1.5 ${
+                  ref.selected
+                    ? 'border-[var(--astryx-accent)] bg-[var(--astryx-surface-alt)]'
+                    : 'border-[var(--astryx-border)] opacity-75'
+                }`}
+              >
+                <img src={ref.imageUrl} alt={ref.sourceName} className="h-28 w-full object-contain rounded bg-black/30" />
+                <p className="font-semibold truncate">{ref.sourceName}</p>
+                <p className="text-[10px] text-[var(--astryx-muted)]">{ref.licenseNote}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Latest Job Results */}
       {latestJob && (
-        <div className="border border-[#262626] bg-[#121212] p-5 space-y-3">
+        <div className="rounded-xl border astryx-surface p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-white">
-              Latest Bulk Job ({latestJob.id}) — {latestJob.styleTemplate}
+            <h3 className="text-sm font-bold">
+              Batch Results ({latestJob.id}) — {latestJob.styleTemplate}
             </h3>
             <div className="flex items-center gap-2">
               {latestJob.failedCount > 0 && (
@@ -348,7 +581,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
                         }))
                     )
                   }
-                  className="inline-flex items-center gap-1 border border-[#D58B43] px-3 py-1.5 text-[11px] font-semibold text-[#D58B43]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/50 px-3 py-1.5 text-xs font-semibold text-amber-400"
                 >
                   <RefreshCw className="h-3 w-3" /> Retry Failed
                 </button>
@@ -356,31 +589,31 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               <button
                 type="button"
                 onClick={handleExportLatestCsv}
-                className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-1.5 text-[11px] font-semibold text-white hover:border-white"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--astryx-border)] px-3 py-1.5 text-xs font-semibold"
               >
                 <Download className="h-3.5 w-3.5" /> Export Completed CSV
               </button>
             </div>
           </div>
-          <div className="divide-y divide-[#262626] border border-[#262626] bg-[#0A0A0A] text-xs">
+          <div className="divide-y divide-[var(--astryx-border)] rounded-lg border border-[var(--astryx-border)] text-xs">
             {latestJob.items.map((item) => (
-              <div key={`${latestJob.id}-${item.index}`} className="flex items-center justify-between gap-3 px-3 py-2">
+              <div key={`${latestJob.id}-${item.index}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                 <div>
-                  <p className="font-semibold text-white">{item.name}</p>
+                  <p className="font-semibold">{item.name}</p>
                   {item.error ? (
-                    <p className="text-[11px] text-[#EF4444]">{item.error}</p>
+                    <p className="text-[11px] text-red-400">{item.error}</p>
                   ) : (
-                    <p className="text-[11px] text-[#8E8E93]">
+                    <p className="text-[11px] text-[var(--astryx-muted)]">
                       SEO: {item.seoTitle} • Tags: {(item.tags || []).slice(0, 4).join(', ')}
                     </p>
                   )}
                 </div>
                 {item.status === 'completed' ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#34D399]">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Completed
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#EF4444]">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-400">
                     <AlertTriangle className="h-3.5 w-3.5" /> Failed
                   </span>
                 )}

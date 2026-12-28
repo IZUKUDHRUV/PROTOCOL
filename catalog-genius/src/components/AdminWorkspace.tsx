@@ -10,6 +10,7 @@ import {
   IndianRupee,
   Layers,
   LayoutGrid,
+  Menu,
   MessageSquareText,
   Package,
   Palette,
@@ -225,24 +226,89 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     }
   };
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  const navItems = [
+    { id: 'overview', label: 'Dashboard', Icon: LayoutGrid },
+    { id: 'studio-hub', label: 'AI Image Studio', Icon: Sparkles },
+    { id: 'bulk-create', label: 'Bulk AI Studio', Icon: Layers },
+    { id: 'brand-assets', label: 'Brand Assets', Icon: Palette },
+    { id: 'catalog', label: 'Product Catalog', Icon: Package },
+    { id: 'transparency', label: 'Authenticity Lab', Icon: ShieldCheck },
+    { id: 'storefront', label: 'Storefront Preview', Icon: Store },
+    { id: 'shopify-export', label: 'Shopify & Woo', Icon: FileSpreadsheet },
+    { id: 'integrations', label: 'MCP & Connectors', Icon: Plug },
+    { id: 'pricing', label: 'Pricing & Credits', Icon: Coins },
+    { id: 'settings', label: 'Workspace Settings', Icon: Settings },
+  ] as const;
+
+  const activeNavMeta =
+    navItems.find(
+      (item) =>
+        item.id === activeTab ||
+        (item.id === 'studio-hub' && isStudioHubOpen) ||
+        (item.id === 'transparency' && activeTab === 'review-chat')
+    ) || navItems[0];
+
   return (
-    <div className={`space-y-6 ${activeTab !== 'storefront' ? 'noire-admin-scope' : ''}`}>
-      {/* Primary 8-Section Vendor Navigation */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[#1F1F1F] pb-3">
-        <div className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
-          {[
-            { id: 'overview', label: 'Dashboard', Icon: LayoutGrid },
-            { id: 'studio-hub', label: 'AI Studio', Icon: Sparkles },
-            { id: 'bulk-create', label: 'Bulk Create', Icon: Layers },
-            { id: 'brand-assets', label: 'Brand Assets', Icon: Palette },
-            { id: 'catalog', label: 'Product Catalog', Icon: Package },
-            { id: 'transparency', label: 'Authenticity & Trust', Icon: ShieldCheck },
-            { id: 'storefront', label: 'Storefront Preview', Icon: Store },
-            { id: 'shopify-export', label: 'Shopify Export', Icon: FileSpreadsheet },
-            { id: 'integrations', label: 'MCP & Integrations', Icon: Plug },
-            { id: 'pricing', label: 'Pricing & Credits', Icon: Coins },
-            { id: 'settings', label: 'Settings', Icon: Settings },
-          ].map(({ id, label, Icon }) => {
+    <div
+      className={`astryx-shell flex flex-col lg:flex-row gap-6 ${
+        activeTab !== 'storefront' ? 'noire-admin-scope' : ''
+      }`}
+    >
+      {/* Astryx Left SideNav (Desktop) */}
+      <aside
+        aria-label="Astryx workspace navigation"
+        className={`hidden lg:flex flex-col shrink-0 rounded-xl border astryx-sidebar p-3 transition-all ${
+          sidebarCollapsed ? 'w-[68px]' : 'w-60'
+        }`}
+      >
+        <div className="flex items-center justify-between px-2 py-1.5 mb-3 border-b border-[var(--astryx-border)]">
+          {!sidebarCollapsed && (
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--astryx-muted)]">
+              Workspace
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="p-1.5 rounded-lg text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+        </div>
+        <nav className="space-y-1 flex-1">
+          {navItems.map(({ id, label, Icon }) => {
+            const active =
+              activeTab === id ||
+              (id === 'studio-hub' && isStudioHubOpen) ||
+              (id === 'transparency' && activeTab === 'review-chat');
+            return (
+              <button
+                key={id}
+                type="button"
+                title={label}
+                onClick={() => onChangeTab(id as AdminTab)}
+                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
+                    : 'text-[var(--astryx-muted)] hover:bg-[var(--astryx-surface)] hover:text-[var(--astryx-text)]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!sidebarCollapsed && <span className="truncate">{label}</span>}
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Main Content Column */}
+      <div className="flex-1 min-w-0 space-y-6">
+        {/* Mobile / Tablet Compact Navigation */}
+        <div className="flex lg:hidden flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-[var(--astryx-border)]">
+          {navItems.map(({ id, label, Icon }) => {
             const active =
               activeTab === id ||
               (id === 'studio-hub' && isStudioHubOpen) ||
@@ -252,10 +318,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 key={id}
                 type="button"
                 onClick={() => onChangeTab(id as AdminTab)}
-                className={`inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-none px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] transition ${
+                className={`inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? 'border border-white bg-white text-[#0A0A0A]'
-                    : 'border border-transparent text-[#8E8E93] hover:border-[#333333] hover:text-white'
+                    ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)]'
+                    : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -265,24 +331,32 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           })}
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsExportOpen(true)}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-none border border-[#333333] bg-[#121212] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:border-white"
-          >
-            Export to Shopify
-          </button>
-          <button
-            type="button"
-            onClick={onCreateProduct}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-none border border-white bg-white px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0A0A0A] hover:bg-transparent hover:text-white"
-          >
-            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            New Product
-          </button>
+        {/* Astryx Global Workspace Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border astryx-surface px-5 py-3.5">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">
+              Catalog Genius · Astryx Workspace
+            </p>
+            <h2 className="text-lg font-bold tracking-tight">{activeNavMeta.label}</h2>
+          </div>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsExportOpen(true)}
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] px-3.5 py-2 text-xs font-semibold hover:opacity-90"
+            >
+              Export to Shopify
+            </button>
+            <button
+              type="button"
+              onClick={onCreateProduct}
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[var(--astryx-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--astryx-accent-fg)] hover:opacity-90"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              New Product
+            </button>
+          </div>
         </div>
-      </div>
 
       {/* DASHBOARD OVERVIEW */}
       {activeTab === 'overview' && (
@@ -949,6 +1023,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         initialSelectedIds={selectedIds}
         onToast={onToast}
       />
+      </div>
     </div>
   );
 };

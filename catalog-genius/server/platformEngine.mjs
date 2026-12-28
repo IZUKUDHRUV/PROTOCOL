@@ -422,3 +422,63 @@ export async function runBulkCreateJob({
 
   return job;
 }
+
+export function evaluateImageQuality({ dataUrl = '', width = 0, height = 0, hasReference = false }) {
+  const issues = [];
+  const raw = String(dataUrl || '');
+  const isValidHeader =
+    raw.startsWith('data:image/png;base64,') ||
+    raw.startsWith('data:image/jpeg;base64,') ||
+    raw.startsWith('data:image/webp;base64,') ||
+    /^https?:\/\//i.test(raw);
+
+  if (!isValidHeader) {
+    issues.push('Unsupported or missing image format.');
+  }
+  if (width > 0 && height > 0 && (width < 500 || height < 500)) {
+    issues.push(`Low resolution (${width}x${height}px); recommend at least 800x800px for marketplace zoom.`);
+  }
+  if (width > 0 && height > 0) {
+    const ratio = width / height;
+    if (ratio < 0.5 || ratio > 2.0) {
+      issues.push(`Extreme aspect ratio (${ratio.toFixed(2)}); may crop awkwardly on storefront cards.`);
+    }
+  }
+
+  return {
+    passed: issues.length === 0,
+    issues,
+    referenceGuided: Boolean(hasReference),
+    note: 'Image quality checks validate technical readiness only; they do not verify image origin or physical product authenticity.',
+  };
+}
+
+export function assessPhysicalProductAuthenticity({
+  serialNumber = '',
+  barcode = '',
+  hasInvoice = false,
+  hasBrandRegistry = false,
+}) {
+  const evidence = [];
+  if (serialNumber) evidence.push('Serial number recorded');
+  if (barcode) evidence.push('Barcode/GTIN recorded (note: identifiers alone can be copied)');
+  if (hasInvoice) evidence.push('Seller invoice attached');
+
+  if (!hasBrandRegistry) {
+    return {
+      status: 'UNVERIFIED_NO_BRAND_REGISTRY',
+      independentlyVerified: false,
+      evidence,
+      explanation:
+        'Physical product authenticity cannot be independently verified because no authorized brand or manufacturer database is connected. Barcode/QR/serial data alone is not proof of authenticity.',
+    };
+  }
+
+  return {
+    status: 'PENDING_BRAND_CHECK',
+    independentlyVerified: false,
+    evidence,
+    explanation: 'Evidence collected and queued for authorized brand registry verification.',
+  };
+}
+

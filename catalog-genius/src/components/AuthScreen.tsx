@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
-  Camera,
+  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
-  MessageSquareText,
   Package,
   ShieldCheck,
   ShoppingBag,
@@ -35,12 +34,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showRecoveryInfo, setShowRecoveryInfo] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const switchPortal = (nextPortal: LoginPortal) => {
     setPortal(nextPortal);
     setError(null);
+    setSuccessMsg(null);
     setPassword('');
     setConfirmPassword('');
     if (nextPortal === 'admin') {
@@ -54,16 +56,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccessMsg(null);
 
     const cleanUsername = username.trim();
     if (!cleanUsername || !password) {
-      setError('Please enter both username and password.');
+      setError('Please enter both username/email and password.');
       return;
     }
 
     if (portal === 'user' && userMode === 'register') {
-      if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(cleanUsername)) {
-        setError('Username must be 3–30 characters using letters, numbers, _, ., or -.');
+      if (!/^[a-zA-Z0-9_.@-]{3,40}$/.test(cleanUsername)) {
+        setError('Username must be 3–40 characters using letters, numbers, _, ., @, or -.');
         return;
       }
       if (password.length < 6) {
@@ -84,6 +87,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           password,
           displayName.trim() || cleanUsername
         );
+        setSuccessMsg('Account created. Redirecting to Catalog Genius...');
         onAuthenticated(res.user);
         return;
       }
@@ -99,11 +103,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       if (portal === 'user' && res.user.role === 'admin') {
         await api.logout();
         setError(
-          'This is an Admin account. Please switch to the Admin Login dashboard above.'
+          'This is an Admin account. Please switch to the Admin Workspace tab above.'
         );
         return;
       }
 
+      setSuccessMsg('Signed in successfully.');
       onAuthenticated(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -113,329 +118,339 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="relative min-h-[100dvh] noire-hero-texture text-white flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="mx-auto mb-4 flex w-full max-w-5xl justify-end">
-        <ThemeToggle />
-      </div>
-      <div className="mx-auto w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Laptop / Desktop Overview Column */}
-        <div className="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-6 pr-6">
-          <div className="inline-flex w-fit items-center gap-2 rounded-none border border-[#333333] bg-[#121212] px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A1A1AA]">
-            <Sparkles className="h-3.5 w-3.5 text-white" aria-hidden="true" />
-            NOIRÉ EDITORIAL · AI BUYER TRANSPARENCY
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-none border border-[#444444] bg-[#121212] text-white">
-                <Package className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <h1 className="font-display text-4xl font-bold uppercase tracking-[0.1em] text-white">
-                CATALOG GENIUS
-              </h1>
+    <div className="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 astryx-shell">
+      {/* LEFT PANEL — Modern Account Creation / Login Form */}
+      <div className="flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)]">
+              <Package className="h-4 w-4" aria-hidden="true" />
             </div>
-            <p className="text-xs leading-relaxed text-[#8E8E93] max-w-md">
-              Built for phones, tablets, and laptops. Shoppers inspect individual image origin
-              badges, leave verified reviews, and chat with our assistant, while admins curate
-              listings and run AI Product Studio.
+            <div>
+              <span className="text-sm font-bold tracking-tight block leading-none">
+                Catalog Genius
+              </span>
+              <span className="text-[11px] text-[var(--astryx-muted)]">
+                AI Catalog Automation
+              </span>
+            </div>
+          </div>
+          <ThemeToggle />
+        </div>
+
+        <div className="mx-auto w-full max-w-md py-8 space-y-6">
+          <div className="space-y-1.5">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              {portal === 'admin'
+                ? 'Welcome back, Admin'
+                : userMode === 'register'
+                ? 'Create your account'
+                : 'Sign in to your account'}
+            </h1>
+            <p className="text-sm text-[var(--astryx-muted)]">
+              {portal === 'admin'
+                ? 'Access AI Product Studio, Bulk Catalog Automation, MCP tools, and Shopify sync.'
+                : userMode === 'register'
+                ? 'Create a shopper account to browse verified listings, inspect AI labels, and order.'
+                : 'Sign in across desktop or mobile to continue.'}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 max-w-md">
-            <div className="flex items-start gap-3 rounded-none border border-[#262626] bg-[#121212] p-3.5">
-              <ShieldCheck className="h-5 w-5 shrink-0 text-white mt-0.5" aria-hidden="true" />
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">Per-Image AI Transparency</p>
-                <p className="text-[11px] text-[#8E8E93]">
-                  Every photo carries a clear origin label (AI-generated, AI-modified, Seller-declared, or Unverified).
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3 rounded-none border border-[#262626] bg-[#121212] p-3.5">
-              <Camera className="h-5 w-5 shrink-0 text-white mt-0.5" aria-hidden="true" />
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">Unified AI Product Studio</p>
-                <p className="text-[11px] text-[#8E8E93]">
-                  Create and refine consistent product views while preserving item identity.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3 rounded-none border border-[#262626] bg-[#121212] p-3.5">
-              <MessageSquareText className="h-5 w-5 shrink-0 text-white mt-0.5" aria-hidden="true" />
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">Live Storefront &amp; Review AI</p>
-                <p className="text-[11px] text-[#8E8E93]">
-                  Real customer ratings, verified-buyer badges, and AI support on any screen size.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Auth Card Column */}
-        <div className="w-full max-w-md mx-auto lg:col-span-6 space-y-4">
-          <div className="flex lg:hidden items-center justify-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-none border border-[#444444] bg-[#121212] text-white">
-              <Package className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="font-display text-2xl font-bold uppercase tracking-[0.12em] text-white leading-tight">
-                CATALOG GENIUS
-              </h1>
-              <p className="text-[10px] uppercase tracking-[0.16em] text-[#8E8E93]">Storefront &amp; Admin</p>
-            </div>
-          </div>
-
+          {/* Portal Switcher */}
           <div
             role="tablist"
-            aria-label="Select login dashboard"
-            className="grid grid-cols-2 gap-1 rounded-none border border-[#262626] bg-[#121212] p-1"
+            aria-label="Select login portal"
+            className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={portal === 'user'}
               onClick={() => switchPortal('user')}
-              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-none px-3 text-xs font-semibold uppercase tracking-[0.12em] transition ${
+              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-md px-3 text-xs font-semibold transition ${
                 portal === 'user'
-                  ? 'bg-white text-[#0A0A0A]'
-                  : 'text-[#8E8E93] hover:text-white'
+                  ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
+                  : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
               }`}
             >
-              <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
-              User Login
+              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+              Shopper Portal
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={portal === 'admin'}
               onClick={() => switchPortal('admin')}
-              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-none px-3 text-xs font-semibold uppercase tracking-[0.12em] transition ${
+              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-md px-3 text-xs font-semibold transition ${
                 portal === 'admin'
-                  ? 'bg-white text-[#0A0A0A]'
-                  : 'text-[#8E8E93] hover:text-white'
+                  ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
+                  : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
               }`}
             >
-              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Admin Login
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Admin Workspace
             </button>
           </div>
 
-          <div className="rounded-none border border-[#262626] bg-[#121212] p-5 sm:p-7">
-            {portal === 'user' ? (
-              <>
-                <div className="mb-5 grid grid-cols-2 border-b border-[#262626]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUserMode('login');
-                      setError(null);
-                    }}
-                    className={`min-h-[44px] pb-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition border-b-2 -mb-px ${
-                      userMode === 'login'
-                        ? 'border-white text-white'
-                        : 'border-transparent text-[#8E8E93] hover:text-white'
-                    }`}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUserMode('register');
-                      setError(null);
-                    }}
-                    className={`min-h-[44px] pb-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition border-b-2 -mb-px ${
-                      userMode === 'register'
-                        ? 'border-white text-white'
-                        : 'border-transparent text-[#8E8E93] hover:text-white'
-                    }`}
-                  >
-                    Create Account
-                  </button>
-                </div>
-
-                <div className="mb-4">
-                  <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-white">
-                    {userMode === 'login' ? 'Shopper Login' : 'Create Shopper Account'}
-                  </h2>
-                  <p className="mt-1 text-xs text-[#8E8E93]">
-                    {userMode === 'login'
-                      ? 'Sign in on any phone or laptop to browse, review, and purchase items.'
-                      : 'Register once and use your username across phones and computers.'}
-                  </p>
-                </div>
-              </>
-            ) : (
-              <div className="mb-5 border-b border-[#262626] pb-4">
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-none border border-[#333333] bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-white">
-                  <ShieldCheck className="h-3.5 w-3.5 text-white" aria-hidden="true" />
-                  Restricted Admin Dashboard
-                </div>
-                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-white">Admin Panel Login</h2>
-                <p className="mt-1 text-xs text-[#8E8E93]">
-                  Sign in with administrator credentials to manage listings, AI transparency,
-                  customer reviews, users, and orders.
-                </p>
-              </div>
-            )}
-
-            {error && (
-              <div
-                role="alert"
-                className="mb-4 flex items-start gap-2 rounded-none border border-[#522626] bg-[#1F1212] px-3 py-2.5 text-xs font-medium text-[#FCA5A5]"
+          {portal === 'user' && (
+            <div className="flex border-b border-[var(--astryx-border)] text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMode('login');
+                  setError(null);
+                }}
+                className={`pb-2.5 pr-5 border-b-2 -mb-px transition ${
+                  userMode === 'login'
+                    ? 'border-[var(--astryx-accent)] text-[var(--astryx-text)]'
+                    : 'border-transparent text-[var(--astryx-muted)]'
+                }`}
               >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMode('register');
+                  setError(null);
+                }}
+                className={`pb-2.5 px-5 border-b-2 -mb-px transition ${
+                  userMode === 'register'
+                    ? 'border-[var(--astryx-accent)] text-[var(--astryx-text)]'
+                    : 'border-transparent text-[var(--astryx-muted)]'
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-400"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-400"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {portal === 'user' && userMode === 'register' && (
+              <div>
+                <label
+                  htmlFor="auth-display-name"
+                  className="mb-1.5 block text-xs font-medium"
+                >
+                  Full Name
+                </label>
+                <input
+                  id="auth-display-name"
+                  type="text"
+                  autoComplete="name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Jordan Taylor"
+                  className="w-full min-h-[42px] rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--astryx-accent)]"
+                />
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {portal === 'user' && userMode === 'register' && (
-                <div>
-                  <label
-                    htmlFor="auth-display-name"
-                    className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
-                  >
-                    Full Name
-                  </label>
-                  <input
-                    id="auth-display-name"
-                    type="text"
-                    autoComplete="name"
-                    enterKeyHint="next"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Jordan Taylor"
-                    className="w-full min-h-[44px] rounded-none border border-[#333333] bg-[#0A0A0A] px-3.5 py-2 text-base sm:text-sm text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="auth-username"
-                  className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
-                >
-                  Username
-                </label>
-                <div className="relative">
-                  <User
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="auth-username"
-                    type="text"
-                    required
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    enterKeyHint="next"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder={portal === 'admin' ? 'Admin username' : 'e.g. alex_shopper'}
-                    className="w-full min-h-[44px] rounded-none border border-[#333333] bg-[#0A0A0A] py-2 pl-10 pr-3.5 text-base sm:text-sm text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
-                  />
-                </div>
+            <div>
+              <label
+                htmlFor="auth-username"
+                className="mb-1.5 block text-xs font-medium"
+              >
+                Username or Email
+              </label>
+              <div className="relative">
+                <User
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--astryx-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="auth-username"
+                  type="text"
+                  required
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={portal === 'admin' ? 'Admin username' : 'you@example.com or username'}
+                  className="w-full min-h-[42px] rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--astryx-accent)]"
+                />
               </div>
+            </div>
 
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label htmlFor="auth-password" className="text-xs font-medium">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowRecoveryInfo((v) => !v)}
+                  className="text-xs font-medium text-[var(--astryx-muted)] hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
+              <div className="relative">
+                <Lock
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--astryx-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete={
+                    portal === 'user' && userMode === 'register'
+                      ? 'new-password'
+                      : 'current-password'
+                  }
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    portal === 'user' && userMode === 'register'
+                      ? 'At least 6 characters'
+                      : 'Enter your password'
+                  }
+                  className="w-full min-h-[42px] rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-11 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--astryx-accent)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-md text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {showRecoveryInfo && (
+                <p className="mt-2 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-2.5 text-[11px] text-[var(--astryx-muted)]">
+                  Password recovery emails require an SMTP/OAuth reset provider. Contact your workspace administrator to reset local credentials.
+                </p>
+              )}
+            </div>
+
+            {portal === 'user' && userMode === 'register' && (
               <div>
                 <label
-                  htmlFor="auth-password"
-                  className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
+                  htmlFor="auth-confirm-password"
+                  className="mb-1.5 block text-xs font-medium"
                 >
-                  Password
+                  Confirm Password
                 </label>
                 <div className="relative">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--astryx-muted)]"
                     aria-hidden="true"
                   />
                   <input
-                    id="auth-password"
+                    id="auth-confirm-password"
                     type={showPassword ? 'text' : 'password'}
                     required
-                    autoComplete={
-                      portal === 'user' && userMode === 'register'
-                        ? 'new-password'
-                        : 'current-password'
-                    }
-                    enterKeyHint={
-                      portal === 'user' && userMode === 'register' ? 'next' : 'go'
-                    }
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={
-                      portal === 'user' && userMode === 'register'
-                        ? 'At least 6 characters'
-                        : 'Password'
-                    }
-                    className="w-full min-h-[44px] rounded-none border border-[#333333] bg-[#0A0A0A] py-2 pl-10 pr-12 text-base sm:text-sm text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
+                    className="w-full min-h-[42px] rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--astryx-accent)]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide secret' : 'Show secret'}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-none text-[#8E8E93] hover:text-white"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
                 </div>
               </div>
+            )}
 
-              {portal === 'user' && userMode === 'register' && (
-                <div>
-                  <label
-                    htmlFor="auth-confirm-password"
-                    className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
-                  >
-                    Confirm Password
-                  </label>
-                  <div className="relative">
-                    <Lock
-                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="auth-confirm-password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      autoComplete="new-password"
-                      enterKeyHint="go"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Re-enter password"
-                      className="w-full min-h-[44px] rounded-none border border-[#333333] bg-[#0A0A0A] py-2 pl-10 pr-3.5 text-base sm:text-sm text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
-                    />
-                  </div>
-                </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--astryx-accent)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--astryx-accent-fg)] transition hover:opacity-90 disabled:opacity-60"
+            >
+              {portal === 'admin' ? (
+                <>
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  {isSubmitting ? 'Signing In…' : 'Sign In to Admin Workspace'}
+                </>
+              ) : userMode === 'register' ? (
+                <>
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  {isSubmitting ? 'Creating Account…' : 'Create Account'}
+                </>
+              ) : (
+                <>
+                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                  {isSubmitting ? 'Signing In…' : 'Sign In'}
+                </>
               )}
+            </button>
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="mt-2 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-none border border-white bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#0A0A0A] transition hover:bg-transparent hover:text-white disabled:opacity-60"
-              >
-                {portal === 'admin' ? (
-                  <>
-                    <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {isSubmitting ? 'Signing In…' : 'Sign In to Admin Panel'}
-                  </>
-                ) : userMode === 'register' ? (
-                  <>
-                    <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {isSubmitting ? 'Creating Account…' : 'Create Account'}
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {isSubmitting ? 'Signing In…' : 'Sign In to Storefront'}
-                  </>
-                )}
-              </button>
-            </form>
+            <div className="relative py-1">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-[var(--astryx-border)]" />
+              </div>
+              <div className="relative flex justify-center text-[10px] uppercase">
+                <span className="bg-[var(--astryx-bg)] px-2 text-[var(--astryx-muted)]">
+                  External Sign-In
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled
+              title="Google Sign-In requires GOOGLE_CLIENT_ID / OAuth configuration on the backend."
+              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-4 py-2 text-xs font-medium text-[var(--astryx-muted)] opacity-70 cursor-not-allowed"
+            >
+              Continue with Google (OAuth not configured)
+            </button>
+          </form>
+        </div>
+
+        <p className="text-[11px] text-[var(--astryx-muted)]">
+          Catalog Genius · Per-image AI disclosure &amp; Shopify-ready catalog automation
+        </p>
+      </div>
+
+      {/* RIGHT PANEL — Curated Visual Panel with Editorial Overlay Card */}
+      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden border-l border-[var(--astryx-border)] bg-[#15110C] p-12 text-white">
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-55"
+          style={{
+            backgroundImage:
+              "url('https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1400&q=80')",
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/30" />
+
+        <div className="relative z-10 inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-black/50 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-widest backdrop-blur-sm">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          Astryx Studio · Verified Commerce
+        </div>
+
+        <div className="relative z-10 max-w-lg space-y-5">
+          <h2 className="text-3xl font-bold leading-tight tracking-tight">
+            Turn raw product data into studio-grade, authentic, Shopify-ready catalogs.
+          </h2>
+          <div className="rounded-xl border border-white/15 bg-black/65 p-5 backdrop-blur-md space-y-2">
+            <p className="text-sm font-medium text-white/95">
+              “Reference-guided product photography, automated authenticity disclosure, and single-prompt bulk catalog generation in one unified workspace.”
+            </p>
+            <div className="flex items-center justify-between pt-2 text-xs text-white/70 border-t border-white/10">
+              <span>AI Product Studio + MCP Orchestrator</span>
+              <span className="font-semibold text-emerald-400">Shopify &amp; CSV Ready</span>
+            </div>
           </div>
         </div>
       </div>

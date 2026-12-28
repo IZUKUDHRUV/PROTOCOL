@@ -2,10 +2,13 @@ import crypto from 'node:crypto';
 import {
   appendActivityHistory,
   appendIntegrationLog,
+  assessPhysicalProductAuthenticity,
   ensurePlatformState,
+  evaluateImageQuality,
   matchCatalogProducts,
   runBulkCreateJob,
 } from './platformEngine.mjs';
+import { discoverProductReferences, planOrchestrationSteps } from './orchestrator.mjs';
 
 export async function handlePlatformAdminRoute({
   method,
@@ -30,6 +33,10 @@ export async function handlePlatformAdminRoute({
     pathName === '/api/admin/billing' ||
     pathName === '/api/admin/plans' ||
     pathName === '/api/admin/credits/allocate' ||
+    pathName === '/api/admin/references/discover' ||
+    pathName === '/api/admin/orchestrate' ||
+    pathName === '/api/admin/quality-check' ||
+    pathName === '/api/admin/product-authenticity/assess' ||
     pathName.startsWith('/api/admin/activity');
 
   if (!isPlatformPath) return false;
@@ -252,6 +259,85 @@ export async function handlePlatformAdminRoute({
     });
     await saveState(state);
     sendJson(res, 200, { restored, activity: platform.activityHistory });
+    return true;
+  }
+
+  // 7. Automatic Product Reference Discovery
+  if (method === 'POST' && pathName === '/api/admin/references/discover') {
+    const body = await readBody(req);
+    const productName = String(body?.productName || '').trim();
+    if (!productName && !body?.sourceUrl) {
+      sendJson(res, 400, { error: 'Product name or reference source URL is required.' });
+      return true;
+    }
+    const result = await discoverProductReferences({
+      productName,
+      brand: String(body?.brand || ''),
+      model: String(body?.model || ''),
+      category: String(body?.category || ''),
+      specs: String(body?.specs || ''),
+      sourceUrl: String(body?.sourceUrl || ''),
+    });
+    appendIntegrationLog(platform, {
+      integrationId: 'reference_discovery',
+      action: result.provider,
+      status: result.awaitingCredentials ? 'awaiting_credentials' : 'ok',
+      detail: `Discovered ${result.references.length} reference(s) for "${productName || body?.sourceUrl}"`,
+    });
+    await saveState(state);
+    sendJson(res, 200, result);
+    return true;
+  }
+
+  // 8. AI Orchestrator Plan & Single-Prompt Batch Execution
+  if (method === 'POST' && pathName === '/api/admin/orchestrate') {
+    const body = await readBody(req, 10 * 1024 * 1024);
+    const instruction = String(body?.instruction || '').trim();
+    const items = Array.isArray(body?.items) ? body.items : [];
+    const steps = planOrchestrationSteps(instruction);
+    if (items.length === 0) {
+      sendJson(res, 200, { instruction, steps, executed: false });
+      return true;
+    }
+    try {
+      const existingProducts = await listAllProducts();
+      const job = await runBulkCreateJob({
+        items,
+        styleTemplate: String(body?.styleTemplate || 'white-background'),
+        platform,
+        existingProducts,
+        createProductFn: createOrUpdateProduct,
+      });
+      appendActivityHistory(platform, {
+        action: 'ai_orchestrator_batch',
+        summary: `Orchestrated "${instruction.slice(0, 60)}" across ${job.totalCount} items`,
+      });
+      await saveState(state);
+      sendJson(res, 201, {
+        instruction,
+        steps,
+        executed: true,
+        job,
+        remainingCredits: platform.billing.remainingCredits,
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 400, {
+        error: err instanceof Error ? err.message : 'Orchestration failed.',
+      });
+    }
+    return true;
+  }
+
+  // 9. Image Quality & Physical Product Authenticity Separation
+  if (method === 'POST' && pathName === '/api/admin/quality-check') {
+    const body = await readBody(req);
+    sendJson(res, 200, evaluateImageQuality(body || {}));
+    return true;
+  }
+
+  if (method === 'POST' && pathName === '/api/admin/product-authenticity/assess') {
+    const body = await readBody(req);
+    sendJson(res, 200, assessPhysicalProductAuthenticity(body || {}));
     return true;
   }
 

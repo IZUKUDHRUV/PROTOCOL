@@ -1052,6 +1052,80 @@ export const api = {
       method: 'POST',
     });
   },
+
+  async discoverReferences(payload: {
+    productName: string;
+    brand?: string;
+    model?: string;
+    category?: string;
+    specs?: string;
+    sourceUrl?: string;
+  }): Promise<{
+    query: string;
+    provider: string;
+    awaitingCredentials: boolean;
+    message?: string;
+    requiredEnvVars?: string[];
+    references: Array<{
+      id: string;
+      imageUrl: string;
+      sourceUrl: string;
+      sourceName: string;
+      sourceTier: string;
+      productAssociation: string;
+      variantAssociation: string;
+      retrievedAt: string;
+      licenseNote: string;
+      verified: boolean;
+    }>;
+  }> {
+    return request('/api/admin/references/discover', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async orchestrateBulkCatalog(payload: {
+    instruction: string;
+    styleTemplate: string;
+    items: Array<{
+      name: string;
+      description?: string;
+      category?: string;
+      vendor?: string;
+      price?: string;
+      sku?: string;
+      imageUrl?: string;
+    }>;
+  }): Promise<{
+    instruction: string;
+    steps: Array<{ id: string; toolGroup: string; action: string }>;
+    executed: boolean;
+    job?: {
+      id: string;
+      createdAt: string;
+      styleTemplate: string;
+      totalCount: number;
+      succeededCount: number;
+      failedCount: number;
+      creditsConsumed: number;
+      items: Array<{
+        index: number;
+        productId?: string;
+        name: string;
+        status: 'completed' | 'failed';
+        error?: string;
+        seoTitle?: string;
+        tags?: string[];
+      }>;
+    };
+    remainingCredits?: number;
+  }> {
+    return request('/api/admin/orchestrate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };
 
 export function formatCents(cents: number): string {

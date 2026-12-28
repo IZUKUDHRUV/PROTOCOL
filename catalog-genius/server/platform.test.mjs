@@ -132,5 +132,50 @@ describe('Catalog Genius Platform Upgrade (Smart Match, MCP Connectors, Brand As
     });
     assert.equal(topupRes.status, 200);
     assert.equal(topupRes.data.billing.remainingCredits, 1048);
+
+    const refRes = await api('/api/index?route=admin/references/discover', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ productName: "Nike Air Force 1 Low '07 Triple White" }),
+    });
+    assert.equal(refRes.status, 200);
+    assert.equal(refRes.data.awaitingCredentials, true);
+    assert.ok(Array.isArray(refRes.data.references));
+
+    const orchRes = await api('/api/index?route=admin/orchestrate', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        instruction:
+          'Find suitable product references, generate three images, create SEO descriptions, and prepare for Shopify.',
+        styleTemplate: 'white-background',
+        items: [{ name: 'Studio Canvas Sneaker', price: '₹2499', category: 'Footwear' }],
+      }),
+    });
+    assert.equal(orchRes.status, 201);
+    assert.equal(orchRes.data.executed, true);
+    assert.ok(orchRes.data.steps.some((s) => s.toolGroup === 'Product Research'));
+    assert.ok(orchRes.data.steps.some((s) => s.toolGroup === 'E-commerce Integration'));
+
+    const qualRes = await api('/api/index?route=admin/quality-check', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+        width: 300,
+        height: 300,
+      }),
+    });
+    assert.equal(qualRes.status, 200);
+    assert.equal(qualRes.data.passed, false);
+
+    const physRes = await api('/api/index?route=admin/product-authenticity/assess', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ barcode: '8901234567890', serialNumber: 'SN-001' }),
+    });
+    assert.equal(physRes.status, 200);
+    assert.equal(physRes.data.status, 'UNVERIFIED_NO_BRAND_REGISTRY');
+    assert.equal(physRes.data.independentlyVerified, false);
   });
 });

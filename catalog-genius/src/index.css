@@ -2,9 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --astryx-bg: #111112;
+  --astryx-surface: #1f1f22;
+  --astryx-surface-alt: #17171a;
+  --astryx-border: #2c2c32;
+  --astryx-text: #dfe2e5;
+  --astryx-muted: #94a3b8;
+  --astryx-accent: #ffffff;
+  --astryx-accent-fg: #111112;
+}
+
+html.light {
+  --astryx-bg: #f8f4ed;
+  --astryx-surface: #ffffff;
+  --astryx-surface-alt: #f1ece2;
+  --astryx-border: #e5dfd5;
+  --astryx-text: #15110c;
+  --astryx-muted: #4e606f;
+  --astryx-accent: #15110c;
+  --astryx-accent-fg: #ffffff;
+}
+
 @layer base {
   html {
-    font-family: 'Inter', 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    font-family: 'Figtree', 'Inter', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;
@@ -12,8 +34,8 @@
   }
 
   body {
-    background-color: #0a0a0a;
-    color: #ffffff;
+    background-color: var(--astryx-bg);
+    color: var(--astryx-text);
     overflow-x: clip;
     min-height: 100dvh;
   }
@@ -51,21 +73,37 @@
     );
 }
 
-/* Harmonize nested admin studios inside NOIRÉ dark canvas without breaking logic */
+.astryx-shell {
+  background-color: var(--astryx-bg);
+  color: var(--astryx-text);
+}
+
+.astryx-surface {
+  background-color: var(--astryx-surface);
+  border-color: var(--astryx-border);
+  color: var(--astryx-text);
+}
+
+.astryx-sidebar {
+  background-color: var(--astryx-surface-alt);
+  border-color: var(--astryx-border);
+}
+
+/* Harmonize nested admin studios inside Astryx Neutral theme without breaking logic */
 .noire-admin-scope input:not([type='checkbox']):not([type='radio']):not([type='range']),
 .noire-admin-scope select,
 .noire-admin-scope textarea {
-  background-color: #121212;
-  color: #ffffff;
-  border-color: #333333;
-  border-radius: 0px;
+  background-color: var(--astryx-surface-alt);
+  color: var(--astryx-text);
+  border-color: var(--astryx-border);
+  border-radius: 8px;
 }
 
 .noire-admin-scope .bg-white,
 .noire-admin-scope .bg-\[\#FAF9F6\],
 .noire-admin-scope .bg-\[\#F7F6F2\] {
-  background-color: #121212 !important;
-  color: #ffffff;
+  background-color: var(--astryx-surface) !important;
+  color: var(--astryx-text);
 }
 
 .noire-admin-scope .bg-\[\#EFF6F2\] {
