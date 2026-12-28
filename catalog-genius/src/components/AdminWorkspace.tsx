@@ -38,7 +38,6 @@ import {
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
-import { AdminDashboardIntelligence } from './AdminDashboardIntelligence';
 import { AdminBrandAssetsPanel } from './AdminBrandAssetsPanel';
 import { AdminBulkCreateStudio } from './AdminBulkCreateStudio';
 import { AdminIntegrationsPanel, AdminSettingsPanel } from './AdminIntegrationsAndSettings';
@@ -410,15 +409,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Shopify &amp; WooCommerce ready</p>
             </div>
           </div>
-
-          <AdminDashboardIntelligence
-            products={products}
-            onOpenProduct={(productId, tab) => {
-              onSelectProduct(productId);
-              onChangeTab(tab);
-            }}
-            onOpenBulkCreate={() => onChangeTab('bulk-create')}
-          />
 
           {/* Primary Pipeline Quick Actions */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
