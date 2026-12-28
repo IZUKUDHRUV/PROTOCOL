@@ -6,9 +6,9 @@
   --astryx-bg: #1b1b1b;
   --astryx-surface: #262626;
   --astryx-surface-alt: #1f1f1f;
-  --astryx-border: rgba(255, 255, 255, 0.1);
+  --astryx-border: rgba(255, 255, 255, 0.12);
   --astryx-text: #ffffff;
-  --astryx-muted: #a1a1aa;
+  --astryx-muted: #b4b4bc;
   --astryx-accent: #f1f1f1;
   --astryx-accent-fg: #111111;
   --astryx-blue: #0074e2;
@@ -18,7 +18,7 @@ html.light {
   --astryx-bg: #f1f1f1;
   --astryx-surface: #ffffff;
   --astryx-surface-alt: #f7f7f7;
-  --astryx-border: rgba(0, 0, 0, 0.08);
+  --astryx-border: rgba(0, 0, 0, 0.1);
   --astryx-text: #000000;
   --astryx-muted: #474747;
   --astryx-accent: #1b1b1b;
@@ -173,13 +173,13 @@ html.light [tabindex]:not([tabindex='-1']):focus-visible {
 }
 
 html.light .noire-hero-texture {
-  background-color: #f3f0e8;
+  background-color: #f1f1f1;
   background-image:
-    radial-gradient(circle at 75% 40%, rgba(25, 25, 25, 0.05) 0%, transparent 55%),
+    radial-gradient(circle at 75% 40%, rgba(0, 0, 0, 0.03) 0%, transparent 55%),
     repeating-linear-gradient(
       135deg,
-      rgba(25, 25, 25, 0.025) 0px,
-      rgba(25, 25, 25, 0.025) 1px,
+      rgba(0, 0, 0, 0.015) 0px,
+      rgba(0, 0, 0, 0.015) 1px,
       transparent 1px,
       transparent 14px
     );
@@ -267,8 +267,23 @@ html.light .text-\[\#D4D4D4\] {
 }
 
 html.light .text-\[\#A1A1AA\],
-html.light .text-\[\#8E8E93\] {
-  color: #57534e !important;
+html.light .text-\[\#8E8E93\],
+html.light .text-\[\#78716C\],
+html.light .text-\[\#57534E\],
+html.light .text-\[\#44403C\] {
+  color: #474747 !important;
+}
+
+html.dark .astryx-shell .text-\[\#78716C\],
+html.dark .astryx-shell .text-\[\#57534E\],
+html.dark .astryx-shell .text-\[\#44403C\] {
+  color: #b4b4bc !important;
+}
+
+html.dark .astryx-shell .text-\[\#1C1917\],
+html.dark .astryx-shell .text-\[\#191919\],
+html.dark .astryx-shell .text-\[\#111827\] {
+  color: #ffffff !important;
 }
 
 html.light .bg-white:not(.keep-badge-bg) {

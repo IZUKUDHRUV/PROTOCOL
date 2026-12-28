@@ -872,28 +872,28 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   <motion.h1
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                    className="font-display text-6xl sm:text-7xl lg:text-[96px] font-bold uppercase leading-[0.92] tracking-tight text-white"
+                    transition={{ duration: 0.45, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+                    className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08] text-[var(--astryx-text)]"
                   >
-                    OWN THE
+                    Curated Products,
                     <br />
-                    DARKNESS
+                    Verified by AI.
                   </motion.h1>
 
                   <motion.p
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ duration: 0.5, delay: 0.24 }}
-                    className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-[#8E8E93]"
+                    transition={{ duration: 0.45, delay: 0.2 }}
+                    className="text-sm text-[var(--astryx-muted)] max-w-md leading-relaxed"
                   >
-                    PREMIUM EDITORIAL CATALOG · AI VERIFIED PROVENANCE
+                    Studio-grade product photography with transparent per-image AI disclosure and verified catalog provenance.
                   </motion.p>
 
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.45, delay: 0.32 }}
-                    className="pt-2 flex flex-wrap items-center gap-4"
+                    transition={{ duration: 0.4, delay: 0.28 }}
+                    className="pt-2 flex flex-wrap items-center gap-3"
                   >
                     <button
                       type="button"
@@ -901,9 +901,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         clearAllFilters();
                         setPage('shop');
                       }}
-                      className="inline-flex items-center gap-3 rounded-none border border-[#444444] bg-transparent px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white transition hover:border-white hover:bg-white hover:text-[#0A0A0A]"
+                      className="inline-flex items-center gap-2.5 rounded-[10px] bg-[var(--astryx-accent)] px-6 py-3 text-xs font-semibold text-[var(--astryx-accent-fg)] transition hover:opacity-90"
                     >
-                      SHOP NOW
+                      Shop Collection
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
 
@@ -912,15 +912,15 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       onClick={() =>
                         collectionRef.current?.scrollIntoView({ behavior: 'smooth' })
                       }
-                      className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#8E8E93] hover:text-white transition"
+                      className="rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-5 py-3 text-xs font-semibold text-[var(--astryx-text)] transition hover:opacity-85"
                     >
-                      EXPLORE COLLECTION →
+                      Explore Featured →
                     </button>
                   </motion.div>
                 </motion.div>
 
-                {/* Right Column: Levitating Studio Spotlight Showcase */}
-                <div className="lg:col-span-6 relative h-[360px] sm:h-[460px] bg-[#121212] border border-[#222222] overflow-hidden group">
+                {/* Right Column: Astryx Studio Spotlight Showcase */}
+                <div className="lg:col-span-6 relative h-[360px] sm:h-[460px] rounded-xl bg-[var(--astryx-surface)] border border-[var(--astryx-border)] overflow-hidden group">
                   {/* Subtle Animated Radial Glow Backdrop */}
                   <motion.div
                     aria-hidden="true"
