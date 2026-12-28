@@ -17,7 +17,7 @@
     <script>
       (function () {
         try {
-          var pref = localStorage.getItem('cg_theme_pref') || localStorage.getItem('cg_theme_mode') || 'dark';
+          var pref = localStorage.getItem('cg_theme_pref') || localStorage.getItem('cg_theme_mode') || 'system';
           var effective =
             pref === 'system'
               ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
@@ -28,11 +28,13 @@
           root.classList.toggle('light', effective === 'light');
           root.classList.toggle('dark', effective === 'dark');
           root.style.colorScheme = effective;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', effective === 'light' ? '#F7F8FA' : '#0A0A0A');
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-[#0A0A0A] text-[#FFFFFF] antialiased selection:bg-[#FFFFFF] selection:text-[#0A0A0A]">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

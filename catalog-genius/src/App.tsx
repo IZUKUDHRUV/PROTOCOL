@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MotionConfig, motion } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck } from 'lucide-react';
 import { api, setStoredToken } from './api/client';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
@@ -175,12 +175,7 @@ export function App() {
   if (user.role !== 'admin') {
     return (
       <MotionConfig reducedMotion="user">
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          className="min-h-[100dvh] astryx-ambient-bg text-[var(--astryx-text)]"
-        >
+        <div className="min-h-[100dvh] bg-[var(--cg-bg)] text-[var(--cg-text)]">
           {loadError ? (
             <div className="mx-auto max-w-3xl px-4 py-16">
               <div
@@ -243,7 +238,7 @@ export function App() {
               <span>{toast}</span>
             </div>
           )}
-        </motion.div>
+        </div>
       </MotionConfig>
     );
   }
@@ -572,12 +567,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className="min-h-[100dvh] astryx-ambient-bg text-[var(--astryx-text)] pb-6"
-      >
+      <div className="min-h-[100dvh] bg-[var(--cg-bg)] text-[var(--cg-text)] pb-6">
         <header className="sticky top-0 z-30 border-b border-[var(--astryx-border)] bg-[var(--astryx-surface)]">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-2.5">
             <div className="flex items-center gap-3 min-w-0">
@@ -641,13 +631,17 @@ export function App() {
           <div className="space-y-5" aria-busy="true" aria-label="Loading admin workspace">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-24 animate-pulse rounded-none border border-[#262626] bg-[#121212] p-4 space-y-2">
-                  <div className="h-3 w-1/2 bg-[#1A1A1A]" />
-                  <div className="h-6 w-1/3 bg-[#1A1A1A]" />
+                <div key={i} className="h-24 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 space-y-2">
+                  <div className="h-3 w-1/2 rounded cg-shimmer" />
+                  <div className="h-6 w-1/3 rounded cg-shimmer" />
                 </div>
               ))}
             </div>
-            <div className="h-72 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
+            <div className="h-72 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 space-y-3">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-10 w-full rounded-lg cg-shimmer" />
+              ))}
+            </div>
           </div>
         ) : (
           <AdminWorkspace
@@ -698,7 +692,7 @@ export function App() {
           <span>{toast}</span>
         </div>
       )}
-      </motion.div>
+      </div>
     </MotionConfig>
   );
 }

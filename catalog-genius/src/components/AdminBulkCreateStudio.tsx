@@ -556,6 +556,18 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
         )}
       </div>
 
+      {/* Soft Accent Shimmer Placeholder Rows While AI Is Generating */}
+      {running && (
+        <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-2.5" aria-busy="true" aria-label="Generating catalog content">
+          <p className="text-xs font-semibold text-[var(--cg-text-muted)]">
+            AI is generating catalog listings…
+          </p>
+          {[1, 2, 3].map((row) => (
+            <div key={row} className="h-11 w-full rounded-lg cg-shimmer" />
+          ))}
+        </div>
+      )}
+
       {/* Latest Job Results */}
       {latestJob && (
         <div className="rounded-xl border astryx-surface p-5 space-y-3">
@@ -595,9 +607,9 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               </button>
             </div>
           </div>
-          <div className="divide-y divide-[var(--astryx-border)] rounded-lg border border-[var(--astryx-border)] text-xs">
+          <div className="divide-y divide-[var(--cg-border)] rounded-lg border border-[var(--cg-border)] text-sm">
             {latestJob.items.map((item) => (
-              <div key={`${latestJob.id}-${item.index}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div key={`${latestJob.id}-${item.index}`} className="cg-row-arrive flex items-center justify-between gap-3 px-3.5 py-2.5">
                 <div>
                   <p className="font-semibold">{item.name}</p>
                   {item.error ? (

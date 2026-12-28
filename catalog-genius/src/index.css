@@ -3,27 +3,170 @@
 @tailwind utilities;
 
 :root {
-  --astryx-bg: #1b1b1b;
-  --astryx-surface: #262626;
-  --astryx-surface-alt: #1f1f1f;
-  --astryx-border: rgba(255, 255, 255, 0.12);
-  --astryx-text: #ffffff;
-  --astryx-muted: #b4b4bc;
-  --astryx-accent: #f1f1f1;
-  --astryx-accent-fg: #111111;
-  --astryx-blue: #0074e2;
+  /* Semantic /admin dark palette */
+  --cg-bg: #0a0a0a;
+  --cg-surface: #17181c;
+  --cg-surface-subtle: #1f2127;
+  --cg-text: #f2f3f5;
+  --cg-text-muted: #a8afbd;
+  --cg-accent: #a5a8ff;
+  --cg-text-on-accent: #0a0a0a;
+  --cg-border: #2e3138;
+  --cg-border-strong: #6e7585;
+  --cg-success: #6ee7b7;
+  --cg-success-bg: #06281e;
+  --cg-success-border: #10b981;
+  --cg-warning: #fcd34d;
+  --cg-warning-bg: #2b1f06;
+  --cg-warning-border: #d97706;
+  --cg-error: #fca5a5;
+  --cg-error-bg: #2e1010;
+  --cg-error-border: #ef4444;
+
+  /* Aliases for shared Astryx components */
+  --astryx-bg: var(--cg-bg);
+  --astryx-surface: var(--cg-surface);
+  --astryx-surface-alt: var(--cg-surface-subtle);
+  --astryx-border: var(--cg-border);
+  --astryx-text: var(--cg-text);
+  --astryx-muted: var(--cg-text-muted);
+  --astryx-accent: var(--cg-accent);
+  --astryx-accent-fg: var(--cg-text-on-accent);
+  --astryx-blue: var(--cg-accent);
 }
 
 html.light {
-  --astryx-bg: #f1f1f1;
-  --astryx-surface: #ffffff;
-  --astryx-surface-alt: #f7f7f7;
-  --astryx-border: rgba(0, 0, 0, 0.1);
-  --astryx-text: #000000;
-  --astryx-muted: #474747;
-  --astryx-accent: #1b1b1b;
-  --astryx-accent-fg: #ffffff;
-  --astryx-blue: #0074e2;
+  /* Semantic /admin light palette */
+  --cg-bg: #f7f8fa;
+  --cg-surface: #ffffff;
+  --cg-surface-subtle: #f0f2f6;
+  --cg-text: #111827;
+  --cg-text-muted: #4b5563;
+  --cg-accent: #3538cd;
+  --cg-text-on-accent: #ffffff;
+  --cg-border: #d8dce3;
+  --cg-border-strong: #6b7280;
+  --cg-success: #065f46;
+  --cg-success-bg: #ecfdf5;
+  --cg-success-border: #10b981;
+  --cg-warning: #92400e;
+  --cg-warning-bg: #fffbeb;
+  --cg-warning-border: #d97706;
+  --cg-error: #991b1b;
+  --cg-error-bg: #fef2f2;
+  --cg-error-border: #dc2626;
+
+  --astryx-bg: var(--cg-bg);
+  --astryx-surface: var(--cg-surface);
+  --astryx-surface-alt: var(--cg-surface-subtle);
+  --astryx-border: var(--cg-border);
+  --astryx-text: var(--cg-text);
+  --astryx-muted: var(--cg-text-muted);
+  --astryx-accent: var(--cg-accent);
+  --astryx-accent-fg: var(--cg-text-on-accent);
+  --astryx-blue: var(--cg-accent);
+}
+
+/* View Transitions API circular theme switch */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Focused motion utilities for /admin (respects prefers-reduced-motion) */
+@keyframes cg-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes cg-row-arrive {
+  0% {
+    opacity: 0;
+    background-color: color-mix(in srgb, var(--cg-accent) 18%, transparent);
+  }
+  60% {
+    opacity: 1;
+    background-color: color-mix(in srgb, var(--cg-accent) 12%, transparent);
+  }
+  100% {
+    opacity: 1;
+    background-color: transparent;
+  }
+}
+
+.cg-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--cg-surface-subtle) 25%,
+    color-mix(in srgb, var(--cg-accent) 22%, var(--cg-surface-subtle)) 50%,
+    var(--cg-surface-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: cg-shimmer 1.6s ease-in-out infinite;
+}
+
+.cg-row-arrive {
+  animation: cg-row-arrive 600ms ease-out forwards;
+}
+
+.cg-btn {
+  transition:
+    background-color 130ms ease,
+    border-color 130ms ease,
+    color 130ms ease,
+    transform 120ms ease;
+}
+
+.cg-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.noire-admin-scope input::placeholder,
+.noire-admin-scope textarea::placeholder {
+  color: var(--cg-text-muted) !important;
+  opacity: 1;
+}
+
+.noire-admin-scope input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.noire-admin-scope select,
+.noire-admin-scope textarea {
+  font-size: 16px !important;
+  border-color: var(--cg-border-strong) !important;
+}
+
+.noire-admin-scope input:focus-visible,
+.noire-admin-scope select:focus-visible,
+.noire-admin-scope textarea:focus-visible,
+.noire-admin-scope button:focus-visible {
+  outline: 2px solid var(--cg-accent) !important;
+  outline-offset: 2px;
+}
+
+.noire-admin-scope table th,
+.noire-admin-scope table td {
+  font-size: 14px;
+}
+
+.noire-admin-scope table tbody tr {
+  transition: background-color 130ms ease;
+}
+
+.noire-admin-scope table tbody tr:hover {
+  background-color: var(--cg-surface-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-shimmer,
+  .cg-row-arrive,
+  .cg-btn {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 @layer base {
