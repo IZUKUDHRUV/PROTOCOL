@@ -159,7 +159,7 @@ export function App() {
   if (user.role !== 'admin') {
     return (
       <MotionConfig reducedMotion="user">
-        <div className="min-h-[100dvh] bg-[#0A0A0A] text-[#FFFFFF]">
+        <div className="min-h-[100dvh] astryx-shell">
           {loadError ? (
             <div className="mx-auto max-w-3xl px-4 py-16">
               <div
@@ -551,19 +551,19 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] bg-[#0A0A0A] text-[#FFFFFF] pb-6">
-        <header className="sticky top-0 z-30 border-b border-[#1F1F1F] bg-[#0A0A0A]/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3">
+      <div className="min-h-[100dvh] astryx-shell pb-6">
+        <header className="sticky top-0 z-30 border-b border-[var(--astryx-border)] bg-[var(--astryx-surface)]">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-2.5">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-[#444444] bg-[#121212] text-white">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)]">
                 <Package className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="flex items-center gap-2 min-w-0">
-                <span className="truncate font-display text-xl tracking-[0.12em] uppercase text-white">
-                  CATALOG GENIUS
+                <span className="truncate text-base font-bold tracking-tight">
+                  Catalog Genius
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-none border border-[#333333] bg-[#121212] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#A1A1AA]">
-                  <ShieldCheck className="h-3 w-3 text-white" aria-hidden="true" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                   Admin
                 </span>
               </div>
@@ -571,13 +571,13 @@ export function App() {
 
             <div className="flex items-center gap-2.5 shrink-0">
               <ThemeToggle />
-              <span className="hidden sm:inline text-[11px] uppercase tracking-wider text-[#8E8E93]">
+              <span className="hidden sm:inline text-xs font-medium text-[var(--astryx-muted)]">
                 {user.displayName}
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-[#333333] bg-[#121212] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:border-white"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] px-3 py-1.5 text-xs font-semibold hover:opacity-85"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden xs:inline sm:inline">Sign Out</span>

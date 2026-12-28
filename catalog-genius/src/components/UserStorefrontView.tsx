@@ -530,17 +530,17 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     .slice(0, 4);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#0A0A0A] text-[#FFFFFF]">
-      {/* Top Navigation Bar (Transparent Dark Overlay blended into Hero) */}
-      <header className="sticky top-0 z-40 border-b border-[#1F1F1F] bg-[#0A0A0A]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
+    <div className="min-h-[100dvh] flex flex-col astryx-shell">
+      {/* Astryx Top Navigation Bar */}
+      <header className="sticky top-0 z-40 border-b border-[var(--astryx-border)] bg-[var(--astryx-surface)]">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
           {/* Left Navigation Links + Mobile Menu */}
           <div className="flex items-center gap-6">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex md:hidden h-9 w-9 items-center justify-center border border-[#333333] text-white hover:border-white"
+              className="inline-flex md:hidden h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--astryx-border)] hover:opacity-80"
             >
               <Menu className="h-4 w-4" strokeWidth={1.5} />
             </button>
@@ -551,9 +551,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                 setPage('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="font-display text-2xl tracking-[0.14em] text-white uppercase focus-visible:outline-none"
+              className="text-base font-bold tracking-tight focus-visible:outline-none"
             >
-              CATALOG GENIUS
+              Catalog Genius
             </button>
 
             <nav className="hidden md:flex items-center gap-7 ml-4 text-[11px] font-medium uppercase tracking-[0.18em]">
@@ -961,7 +961,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                                 />
                               )}
                               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-transparent" />
-                              <div className="absolute inset-x-4 bottom-4 border border-[#262626] bg-[#0E0E0E]/95 p-4 flex items-center justify-between gap-3 backdrop-blur-sm">
+                              <div className="keep-dark-pill absolute inset-x-4 bottom-4 border border-[#333333] bg-[#0E0E0E] p-4 flex items-center justify-between gap-3 text-white">
                                 <div className="min-w-0">
                                   <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8E8E93]">
                                     FEATURED DROP · {formatCents(getPriceCents(slide))}

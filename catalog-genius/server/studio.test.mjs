@@ -6,7 +6,12 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { createRequestHandler } from './app.mjs';
 import { createDatabase, hashPassword } from './db.mjs';
-import { createStudioGeminiService } from './studioGemini.mjs';
+import {
+  buildBudgetedQwenPrompt,
+  createStudioGeminiService,
+  getGeminiImageSize,
+  getImageModelCapabilities,
+} from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
 import { resetStudioRateLimitsForTest } from './studioSecurity.mjs';
 
@@ -648,5 +653,189 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
     const prodAfter = await reqJson(baseUrl, '/api/products', adminToken);
     const reloaded = prodAfter.data.products.find((p) => p.id === 'cleanup-prod-01');
     assert.equal(reloaded.images.length, 0);
+  });
+
+  it('returns manual review fallback when GEMINI_API_KEY is missing during fidelity review', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const svc = createStudioGeminiService();
+      const review = await svc.reviewProductFidelity({
+        referenceBuffers: [{ buffer: VALID_PNG_BYTES, mimeType: 'image/png', isPrimary: true }],
+        generatedBuffer: VALID_PNG_BYTES,
+        generatedMimeType: 'image/png',
+        productInfo: { name: 'Leather Wallet' },
+      });
+      assert.equal(review.requiresManualReview, true);
+      assert.equal(review.shapeConsistency, 0);
+      assert.match(review.explanation, /Manual visual inspection/i);
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
+
+  it('preserves full admin instruction in Qwen prompt budget, labels image roles, and toggles prompt_extend', async () => {
+    const longDesc = 'D'.repeat(2500);
+    const longHist = 'H'.repeat(1500);
+    const adminInst = 'KEEP_THIS_FULL_ADMIN_INSTRUCTION_INTACT_12345';
+    const budgeted = buildBudgetedQwenPrompt(
+      {
+        adminInstruction: `Instruction: ${adminInst}`,
+        identityRules: 'FIDELITY RULES: Preserve exact silhouette.',
+        viewDirective: 'REQUESTED VIEW: Side view.',
+        keySpecs: 'Product: Wallet | Brand: Noir',
+        longDescription: `Description: ${longDesc}`,
+        history: `Session context: ${longHist}`,
+      },
+      3800
+    );
+    assert.ok(budgeted.length <= 3800);
+    assert.ok(budgeted.includes(adminInst));
+
+    const prevEnv = {
+      IMAGE_PROVIDER: process.env.IMAGE_PROVIDER,
+      DASHSCOPE_API_KEY: process.env.DASHSCOPE_API_KEY,
+      QWEN_IMAGE_MODEL: process.env.QWEN_IMAGE_MODEL,
+    };
+    process.env.IMAGE_PROVIDER = 'qwen';
+    process.env.DASHSCOPE_API_KEY = 'sk-mock-qwen';
+    process.env.QWEN_IMAGE_MODEL = 'qwen-image-3.0';
+
+    const capturedBodies = [];
+    const qwenSvc = createStudioGeminiService({
+      fetchImpl: async (_url, init) => {
+        if (init?.method === 'POST') {
+          capturedBodies.push(JSON.parse(init.body));
+        }
+        return new Response(
+          JSON.stringify({
+            output: {
+              choices: [
+                { message: { content: [{ image: toDataUrl(VALID_PNG_BYTES, 'image/png') }] } },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      },
+    });
+
+    try {
+      // No reference -> prompt_extend: true
+      await qwenSvc.generateStudioImage({ prompt: 'Studio shot', referenceBuffers: [] });
+      assert.equal(capturedBodies[0].parameters.prompt_extend, true);
+
+      // With reference + previous output -> prompt_extend: false & explicit image roles
+      await qwenSvc.generateStudioImage({
+        prompt: 'Fix logo position',
+        referenceBuffers: [{ buffer: VALID_PNG_BYTES, mimeType: 'image/png', isPrimary: true }],
+        previousGenerated: { buffer: VALID_PNG_BYTES, mimeType: 'image/png' },
+      });
+      assert.equal(capturedBodies[1].parameters.prompt_extend, false);
+      const textPart = capturedBodies[1].input.messages[0].content.find((c) => typeof c.text === 'string').text;
+      assert.match(textPart, /Image 1 is the PRIMARY original product\./);
+      assert.match(textPart, /Image 2 is the previous output to edit\./);
+      assert.match(textPart, /FIDELITY RULES:/);
+    } finally {
+      Object.entries(prevEnv).forEach(([k, v]) => {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      });
+    }
+  });
+
+  it('sends correct imageSize and reference limits per Gemini model and supports Fix Differences edits', async () => {
+    assert.equal(getImageModelCapabilities('gemini-3.1-flash-image').maxReferenceImages, 10);
+    assert.equal(getImageModelCapabilities('gemini-3-pro-image').maxReferenceImages, 6);
+    assert.equal(getGeminiImageSize('gemini-3.1-flash-image'), '2K');
+    assert.equal(getGeminiImageSize('gemini-3.1-flash-lite-image'), '1K');
+    assert.equal(getGeminiImageSize('gemini-2.5-flash-image'), undefined);
+
+    const prevModel = process.env.GEMINI_IMAGE_MODEL;
+    process.env.GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-image';
+    const seenConfigs = [];
+    const geminiSvc = createStudioGeminiService({
+      clientFactory: () => ({
+        models: {
+          async generateContent(req) {
+            seenConfigs.push(req.config);
+            return {
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        inlineData: {
+                          mimeType: 'image/png',
+                          data: VALID_PNG_BYTES.toString('base64'),
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            };
+          },
+        },
+      }),
+    });
+
+    try {
+      await geminiSvc.generateStudioImage({ prompt: 'High res packshot', aspectRatio: '1:1' });
+      assert.equal(seenConfigs[0].imageConfig.imageSize, '2K');
+
+      process.env.GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
+      await geminiSvc.generateStudioImage({ prompt: 'Lite packshot', aspectRatio: '1:1' });
+      assert.equal(seenConfigs[1].imageConfig.imageSize, '1K');
+    } finally {
+      if (prevModel === undefined) delete process.env.GEMINI_IMAGE_MODEL;
+      else process.env.GEMINI_IMAGE_MODEL = prevModel;
+    }
+
+    // Fix Differences flow keeps original + edited image with approvalStatus pending
+    const sessRes = await reqJson(baseUrl, '/api/studio/sessions', adminToken, {
+      method: 'POST',
+      body: JSON.stringify({ productInfo: { name: 'Fix Diff Bag' } }),
+    });
+    const sid = sessRes.data.session.id;
+    const refRes = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: 'front.png',
+        mimeType: 'image/png',
+        dataUrl: toDataUrl(VALID_PNG_BYTES, 'image/png'),
+        isPrimary: true,
+      }),
+    });
+    assert.equal(refRes.status, 201);
+
+    const firstGen = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: 'Studio front view',
+        viewTypes: ['front'],
+        outputCount: 1,
+        aspectRatio: '3:4',
+      }),
+    });
+    assert.equal(firstGen.status, 200);
+    const firstImg = firstGen.data.generatedImages[0];
+
+    const fixGen = await reqJson(baseUrl, `/api/studio/sessions/${sid}/generate`, adminToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: `Correct only these visual differences: ${firstImg.fidelityReview.detectedDifferences.join('; ')}`,
+        viewTypes: [firstImg.viewType],
+        outputCount: 1,
+        aspectRatio: firstImg.aspectRatio,
+        targetImageId: firstImg.id,
+      }),
+    });
+    assert.equal(fixGen.status, 200);
+    assert.equal(fixGen.data.generatedImages.length, 1);
+    assert.equal(fixGen.data.generatedImages[0].approvalStatus, 'pending');
+    const sessAfterFix = await reqJson(baseUrl, `/api/studio/sessions/${sid}`, adminToken);
+    assert.equal(sessAfterFix.status, 200);
+    assert.equal(sessAfterFix.data.images.length, 2);
   });
 });

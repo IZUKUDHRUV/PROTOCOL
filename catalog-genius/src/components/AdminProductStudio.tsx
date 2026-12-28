@@ -1028,6 +1028,21 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   );
                 })}
               </div>
+              {(() => {
+                const missingSideOrRear = selectedViews.filter(
+                  (v) =>
+                    (v === 'side' || v === 'rear') &&
+                    !(activeData?.references || []).some((r) =>
+                      new RegExp(v, 'i').test(r.originalFilename || '')
+                    )
+                );
+                if (missingSideOrRear.length === 0) return null;
+                return (
+                  <p className="mt-2 rounded-lg border border-[#F3D3A3] bg-[#FEF7EC] px-2.5 py-1.5 text-[11px] font-medium text-[#92400E]">
+                    Warning: {missingSideOrRear.join(' / ')} view has no matching reference photo and will be estimated with unseen areas kept plain.
+                  </p>
+                );
+              })()}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1396,16 +1411,54 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                       </div>
                     </div>
 
-                    {activeData && activeData.references.length > 0 && (
-                      <button
-                        type="button"
-                        disabled={isReviewingId === selectedImage.id}
-                        onClick={() => handleRerunFidelity(selectedImage.id)}
-                        className="rounded border border-[#D6D3CD] bg-white px-2 py-1 text-[11px] font-semibold text-[#44403C] hover:border-[#1B4332]"
-                      >
-                        {isReviewingId === selectedImage.id ? 'Checking…' : 'Re-check Fidelity'}
-                      </button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {selectedImage.fidelityReview &&
+                        !selectedImage.fidelityReview.explanation.startsWith(
+                          'Automated fidelity comparison could not complete'
+                        ) &&
+                        !selectedImage.fidelityReview.detectedDifferences.some((d) =>
+                          d.startsWith('Automated fidelity comparison failed:')
+                        ) &&
+                        (selectedImage.fidelityReview.detectedDifferences.length > 0 ||
+                          Math.min(
+                            selectedImage.fidelityReview.shapeConsistency,
+                            selectedImage.fidelityReview.colorConsistency,
+                            selectedImage.fidelityReview.brandingConsistency,
+                            selectedImage.fidelityReview.textConsistency,
+                            selectedImage.fidelityReview.materialConsistency
+                          ) < 85) && (
+                          <button
+                            type="button"
+                            disabled={isGenerating}
+                            onClick={() => {
+                              const diffs = selectedImage.fidelityReview?.detectedDifferences || [];
+                              const fixPrompt =
+                                diffs.length > 0
+                                  ? `Correct only these visual differences against the original reference photos while keeping everything else unchanged: ${diffs.join('; ')}`
+                                  : 'Improve fidelity to match the original reference product shape, colour, branding, text, and material while keeping everything else unchanged.';
+                              runGeneration({
+                                instruction: fixPrompt,
+                                views: [selectedImage.viewType as StudioViewType],
+                                count: 1,
+                                targetId: selectedImage.id,
+                              });
+                            }}
+                            className="rounded border border-[#1B4332] bg-[#1B4332] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                          >
+                            Fix Differences
+                          </button>
+                        )}
+                      {activeData && activeData.references.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={isReviewingId === selectedImage.id}
+                          onClick={() => handleRerunFidelity(selectedImage.id)}
+                          className="rounded border border-[#D6D3CD] bg-white px-2 py-1 text-[11px] font-semibold text-[#44403C] hover:border-[#1B4332]"
+                        >
+                          {isReviewingId === selectedImage.id ? 'Checking…' : 'Re-check Fidelity'}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {!selectedImage.fidelityReview ? (

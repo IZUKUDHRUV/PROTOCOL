@@ -43,8 +43,9 @@ const MODEL_CAPABILITIES = {
   'gemini-3.1-flash-image': {
     id: 'gemini-3.1-flash-image',
     label: 'Gemini 3.1 Flash Image',
-    maxReferenceImages: 14,
+    maxReferenceImages: 10,
     supportsImageSize: true,
+    supportedImageSizes: ['1K', '2K', '4K'],
     supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
   },
   'gemini-3.1-flash-lite-image': {
@@ -52,27 +53,31 @@ const MODEL_CAPABILITIES = {
     label: 'Gemini 3.1 Flash-Lite Image',
     maxReferenceImages: 8,
     supportsImageSize: true,
+    supportedImageSizes: ['1K'],
     supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
   },
   'gemini-3.1-flash-image-preview': {
     id: 'gemini-3.1-flash-image-preview',
     label: 'Gemini 3.1 Flash Image Preview',
-    maxReferenceImages: 14,
+    maxReferenceImages: 10,
     supportsImageSize: true,
+    supportedImageSizes: ['1K', '2K', '4K'],
     supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
   },
   'gemini-3-pro-image': {
     id: 'gemini-3-pro-image',
     label: 'Gemini 3 Pro Image',
-    maxReferenceImages: 14,
+    maxReferenceImages: 6,
     supportsImageSize: true,
+    supportedImageSizes: ['1K', '2K', '4K'],
     supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
   },
   'gemini-3-pro-image-preview': {
     id: 'gemini-3-pro-image-preview',
     label: 'Gemini 3 Pro Image Preview',
-    maxReferenceImages: 14,
+    maxReferenceImages: 6,
     supportsImageSize: true,
+    supportedImageSizes: ['1K', '2K', '4K'],
     supportedAspectRatios: ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'],
   },
   'qwen-image-3.0': {
@@ -135,7 +140,16 @@ export function getActiveImageProvider() {
 }
 
 export function getGeminiImageModel() {
-  return String(process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image').trim();
+  return String(process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image').trim();
+}
+
+export function getGeminiImageSize(modelId = getGeminiImageModel()) {
+  const caps = getImageModelCapabilities(modelId);
+  if (!caps.supportsImageSize) return undefined;
+  const requested = String(process.env.GEMINI_IMAGE_SIZE || '2K').trim().toUpperCase();
+  const allowed = Array.isArray(caps.supportedImageSizes) ? caps.supportedImageSizes : ['1K', '2K'];
+  if (allowed.includes(requested)) return requested;
+  return allowed[0] || '1K';
 }
 
 export function getGeminiTextModel() {
@@ -247,13 +261,63 @@ function buildProductSpecText(productInfo = {}) {
   });
 }
 
-function buildViewDirective(viewType, index = 0, totalCount = 1) {
+function buildViewDirective(viewType, index = 0, totalCount = 1, hasMatchingAngleRef = true) {
   const viewDesc = VIEW_TYPE_INSTRUCTIONS[viewType] || VIEW_TYPE_INSTRUCTIONS.custom;
+  const unseenWarning =
+    (viewType === 'side' || viewType === 'rear') && !hasMatchingAngleRef
+      ? ` No dedicated ${viewType} reference photo was provided: keep unseen areas plain and consistent with the primary material and colour, and do NOT invent logos, printed text, labels, or extra parts.`
+      : '';
   const variationNote =
     totalCount > 1
       ? ` Output variation ${index + 1} of ${totalCount}: keep exact product geometry and materials constant while using a natural compositional angle/lighting variation appropriate for this view.`
       : '';
-  return `REQUESTED VIEW (${VIEW_TYPE_LABELS[viewType] || 'Custom scene'}): ${viewDesc}${variationNote}`;
+  return `REQUESTED VIEW (${VIEW_TYPE_LABELS[viewType] || 'Custom scene'}): ${viewDesc}${unseenWarning}${variationNote}`;
+}
+
+function buildExactDetailPreservationList(productInfo = {}) {
+  const details = [];
+  if (productInfo.name) details.push(`product "${sanitizeUntrustedText(productInfo.name, 100)}"`);
+  if (productInfo.brand) details.push(`brand/logo "${sanitizeUntrustedText(productInfo.brand, 80)}"`);
+  if (productInfo.colour) details.push(`colour "${sanitizeUntrustedText(productInfo.colour, 80)}"`);
+  if (productInfo.material) details.push(`material "${sanitizeUntrustedText(productInfo.material, 80)}"`);
+  if (productInfo.dimensions) details.push(`proportions/dimensions "${sanitizeUntrustedText(productInfo.dimensions, 80)}"`);
+  if (productInfo.specifications) {
+    details.push(`key specs "${sanitizeUntrustedText(productInfo.specifications, 180)}"`);
+  }
+  if (details.length === 0) return '';
+  return `Preserve exact details: ${details.join(', ')}.`;
+}
+
+export function buildBudgetedQwenPrompt(sections, maxChars = 12000) {
+  // Priority order (highest first): adminInstruction -> identityRules -> viewDirective -> keySpecs -> longDescription -> history
+  // Trim lowest-priority sections first so adminInstruction is never cut before other sections.
+  const ordered = [
+    { key: 'identityRules', text: sections.identityRules || '' },
+    { key: 'viewDirective', text: sections.viewDirective || '' },
+    { key: 'keySpecs', text: sections.keySpecs || '' },
+    { key: 'longDescription', text: sections.longDescription || '' },
+    { key: 'history', text: sections.history || '' },
+    { key: 'adminInstruction', text: sections.adminInstruction || '' },
+  ];
+
+  const dropOrder = ['history', 'longDescription', 'keySpecs', 'viewDirective', 'identityRules'];
+  const joinNonEmpty = () => ordered.map((s) => s.text).filter(Boolean).join('\n\n');
+
+  let current = joinNonEmpty();
+  for (const dropKey of dropOrder) {
+    if (current.length <= maxChars) break;
+    const item = ordered.find((s) => s.key === dropKey);
+    if (!item || !item.text) continue;
+    const excess = current.length - maxChars;
+    if (item.text.length <= excess + 2) {
+      item.text = '';
+    } else {
+      item.text = item.text.slice(0, item.text.length - excess - 2).trim();
+    }
+    current = joinNonEmpty();
+  }
+
+  return current.length > maxChars ? current.slice(0, maxChars) : current;
 }
 
 function defaultClientFactory() {
@@ -347,24 +411,70 @@ export function createStudioGeminiService(options = {}) {
       .map((m) => `${m.role === 'user' ? 'Admin' : 'Studio'}: ${sanitizeUntrustedText(m.text, 300)}`)
       .filter(Boolean);
 
-    const promptChunks = [
-      buildProductSpecText(productInfo),
-      buildViewDirective(viewType, outputIndex, totalOutputs),
-      historyLines.length > 0 ? `Session context: ${historyLines.join(' | ')}` : '',
-      usableRefs.length > 0
-        ? `Preserve exact product silhouette, proportions, colors (${
-            sanitizeUntrustedText(productInfo.colour, 80) || 'as shown in reference'
-          }), materials (${
-            sanitizeUntrustedText(productInfo.material, 80) || 'as shown in reference'
-          }), logos, stitching, and printed text from the reference image(s).`
-        : '',
-      previousGenerated?.buffer
-        ? 'Modify the previously generated image strictly according to the requested scene, lighting, or angle change while keeping the core product unchanged.'
-        : '',
-      `Instruction: ${cleanPrompt}`,
-    ].filter(Boolean);
+    const imageRoles = usableRefs.map((ref, idx) =>
+      idx === 0 || ref.isPrimary
+        ? `Image ${idx + 1} is the PRIMARY original product.`
+        : `Image ${idx + 1} is an additional original product reference.`
+    );
+    if (previousGenerated && previousGenerated.buffer) {
+      imageRoles.push(`Image ${usableRefs.length + 1} is the previous output to edit.`);
+    }
 
-    content.push({ text: promptChunks.join('\n\n').slice(0, 3800) });
+    const hasMatchingAngleRef = usableRefs.some((r) =>
+      new RegExp(viewType, 'i').test(`${r.safeFileName || ''} ${r.role || ''}`)
+    );
+
+    const condensedSystemRules =
+      'FIDELITY RULES: Preserve exact silhouette, proportions, colour, material, stitching, logos, and printed text. Never invent branding or parts.';
+    const detailMandate = buildExactDetailPreservationList(productInfo);
+    const editMandate = previousGenerated?.buffer
+      ? 'EDIT RULE: Change ONLY what was asked in the admin instruction; keep every other part of the product completely unchanged.'
+      : '';
+
+    const identityRules = [
+      condensedSystemRules,
+      imageRoles.join(' '),
+      detailMandate,
+      editMandate,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const keySpecs = [
+      productInfo.name ? `Product: ${sanitizeUntrustedText(productInfo.name, 120)}` : '',
+      productInfo.brand ? `Brand: ${sanitizeUntrustedText(productInfo.brand, 100)}` : '',
+      productInfo.colour ? `Colour: ${sanitizeUntrustedText(productInfo.colour, 80)}` : '',
+      productInfo.material ? `Material: ${sanitizeUntrustedText(productInfo.material, 80)}` : '',
+      productInfo.dimensions ? `Dimensions: ${sanitizeUntrustedText(productInfo.dimensions, 80)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    const longDescription = [
+      productInfo.description
+        ? `Description: ${sanitizeUntrustedText(productInfo.description, 1200)}`
+        : '',
+      productInfo.specifications
+        ? `Specs: ${sanitizeUntrustedText(productInfo.specifications, 600)}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const qwenCharBudget = modelId.startsWith('qwen-image-3') ? 12000 : 3800;
+    const finalPromptText = buildBudgetedQwenPrompt(
+      {
+        adminInstruction: `Instruction: ${cleanPrompt}`,
+        identityRules,
+        viewDirective: buildViewDirective(viewType, outputIndex, totalOutputs, hasMatchingAngleRef),
+        keySpecs,
+        longDescription,
+        history: historyLines.length > 0 ? `Session context: ${historyLines.join(' | ')}` : '',
+      },
+      qwenCharBudget
+    );
+
+    content.push({ text: finalPromptText });
 
     const qwenSize = QWEN_ASPECT_SIZES[aspectRatio] || '1024*1024';
     const { signal, cleanup } = registerRequestAbort(requestId);
@@ -395,7 +505,7 @@ export function createStudioGeminiService(options = {}) {
             n: 1,
             size: qwenSize,
             watermark: false,
-            prompt_extend: true,
+            prompt_extend: usableRefs.length === 0,
           },
         }),
       });
@@ -580,9 +690,13 @@ export function createStudioGeminiService(options = {}) {
       });
     }
 
+    const hasMatchingAngleRef = usableRefs.some((r) =>
+      new RegExp(viewType, 'i').test(`${r.safeFileName || ''} ${r.role || ''}`)
+    );
+
     const instructionChunks = [
       buildProductSpecText(productInfo),
-      buildViewDirective(viewType, outputIndex, totalOutputs),
+      buildViewDirective(viewType, outputIndex, totalOutputs, hasMatchingAngleRef),
     ];
 
     if (historyLines.length > 0) {
@@ -599,24 +713,35 @@ export function createStudioGeminiService(options = {}) {
       })
     );
 
+    if (previousGenerated?.buffer) {
+      instructionChunks.push(
+        'EDIT INSTRUCTION: Change ONLY what was asked in ADMIN_GENERATION_INSTRUCTIONS and keep every other part of the product, branding, colours, materials, and proportions completely unchanged.'
+      );
+    }
+
     if (usableRefs.length > 0) {
+      const exactDetails = buildExactDetailPreservationList(productInfo);
       instructionChunks.push(
         `Strict Identity Mandate: Preserve exact product silhouette, proportions, colour (${
           sanitizeUntrustedText(productInfo.colour, 80) || 'as shown in reference'
         }), material (${
           sanitizeUntrustedText(productInfo.material, 80) || 'as shown in reference'
-        }), logos, printed text, stitching, and openings from the ${usableRefs.length} reference image(s).`
+        }), logos, printed text, stitching, and openings from the ${usableRefs.length} reference image(s).${
+          exactDetails ? ` ${exactDetails}` : ''
+        }`
       );
     }
 
     parts.push({ text: instructionChunks.join('\n\n') });
 
     const safeAspect = caps.supportedAspectRatios.includes(aspectRatio) ? aspectRatio : '1:1';
+    const imageSize = getGeminiImageSize(modelId);
     const config = {
       systemInstruction: IMAGE_STUDIO_SYSTEM_INSTRUCTION,
       responseModalities: ['TEXT', 'IMAGE'],
       imageConfig: {
         aspectRatio: safeAspect,
+        ...(imageSize ? { imageSize } : {}),
       },
     };
 
@@ -710,7 +835,6 @@ export function createStudioGeminiService(options = {}) {
     }
 
     const reviewModel = getGeminiReviewModel();
-    const ai = clientFactory();
 
     const parts = [];
     referenceBuffers.slice(0, 3).forEach((ref, idx) => {
@@ -747,6 +871,7 @@ Provide a concise, factual explanation suitable for a human admin reviewer.`,
     });
 
     try {
+      const ai = clientFactory();
       const response = await ai.models.generateContent({
         model: reviewModel,
         contents: [{ role: 'user', parts }],

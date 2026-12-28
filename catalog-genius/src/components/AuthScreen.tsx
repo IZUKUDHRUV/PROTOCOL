@@ -424,7 +424,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </div>
 
       {/* RIGHT PANEL — Curated Visual Panel with Editorial Overlay Card */}
-      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden border-l border-[var(--astryx-border)] bg-[#15110C] p-12 text-white">
+      <div className="keep-dark-pill relative hidden lg:flex flex-col justify-between overflow-hidden border-l border-[var(--astryx-border)] bg-[#15110C] p-12 text-white">
         <div
           className="absolute inset-0 bg-cover bg-center opacity-55"
           style={{

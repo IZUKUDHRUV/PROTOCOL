@@ -175,12 +175,12 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
       initial={{ opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.12 }}
-      whileHover={{ y: -4 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="group flex flex-col overflow-hidden rounded-none border border-[#222222] bg-[#0E0E0E] transition-colors duration-300 hover:border-white/60 hover:shadow-elevated"
+      whileHover={{ y: -3 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+      className="group flex flex-col overflow-hidden rounded-xl border border-[var(--astryx-border)] astryx-surface transition-all duration-200 hover:border-[#0074e2]/50"
     >
-      {/* Image Container: Tall 3:4 Dark Studio Backdrop (#2A2A2A) */}
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#2A2A2A] border-b border-[#222222]">
+      {/* Image Container: Clean 1:1 Astryx Product Backdrop */}
+      <div className="relative aspect-square w-full overflow-hidden bg-[var(--astryx-surface-alt)] border-b border-[var(--astryx-border)]">
         <button
           type="button"
           onClick={() => onOpenDetail(product)}
@@ -230,9 +230,17 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
           />
         </button>
 
-        {/* Top-Right Sharp Rectangular NEW / Sale Badge */}
+        {/* Top-Right Astryx Semantic Pill Badge */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-1">
-          <span className="rounded-none bg-[#111111] border border-[#333333] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-white">
+          <span
+            className={`keep-badge-bg rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+              stock <= 0
+                ? 'bg-[#fae19e] text-[#4b3900]'
+                : discountPct
+                ? 'bg-[#bce0bb] text-[#00490b]'
+                : 'bg-[#b9d7ff] text-[#003978]'
+            }`}
+          >
             {stock <= 0 ? 'SOLD OUT' : badgeText || (discountPct ? `-${discountPct}%` : 'NEW')}
           </span>
         </div>
