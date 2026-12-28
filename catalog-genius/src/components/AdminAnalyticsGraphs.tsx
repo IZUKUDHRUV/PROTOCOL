@@ -233,37 +233,32 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
     <div className="space-y-5">
       {/* Analytics Row 1: Monthly Revenue + Product Views & Value */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Monthly Revenue Graph (Orbyte capsule bars + glowing active pill) */}
-        <section className="lg:col-span-6 orbyte-glass p-5 space-y-4">
+        {/* Monthly Revenue Graph */}
+        <section className="lg:col-span-6 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="orbyte-icon-badge">
-                <IndianRupee className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <h3 className="text-sm font-bold text-[var(--cg-text)]">
-                  Monthly Revenue
-                </h3>
-                <p className="text-[11px] text-[var(--cg-text-muted)]">
-                  All-time revenue: {formatCents(totalRevenueCents)} • 6-mo: {formatCents(sixMonthRevenueCents)}
-                </p>
-              </div>
+            <div>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1C1917]">
+                <IndianRupee className="h-4 w-4 text-[#1B4332]" />
+                Monthly Revenue
+              </h3>
+              <p className="text-xs text-[#78716C]">
+                All-time revenue: {formatCents(totalRevenueCents)} • 6-mo: {formatCents(sixMonthRevenueCents)}
+              </p>
             </div>
-            <span className="orbyte-subpill font-mono">
+            <span className="border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#1C1917]">
               {monthlySeries[activeMonthIdx]?.label}:{' '}
               {formatCents(monthlySeries[activeMonthIdx]?.revenueCents || 0)} (
               {monthlySeries[activeMonthIdx]?.orderCount || 0})
             </span>
           </div>
 
-          <div className="flex h-48 items-end gap-3 pt-4">
+          <div className="flex h-44 items-end gap-3 pt-4">
             {monthlySeries.map((m, idx) => {
               const pct =
                 m.revenueCents > 0
-                  ? Math.max(26, Math.round((m.revenueCents / maxMonthlyRevenue) * 100))
-                  : 18;
+                  ? Math.max(12, Math.round((m.revenueCents / maxMonthlyRevenue) * 100))
+                  : 4;
               const selected = idx === activeMonthIdx;
-              const isHighlighted = m.revenueCents > 0 && selected;
               return (
                 <button
                   key={m.key}
@@ -272,26 +267,27 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                   onClick={() => setActiveMonthIdx(idx)}
                   className="flex flex-1 flex-col items-center justify-end gap-2 h-full group focus-visible:outline-none"
                 >
-                  <div className="relative flex w-full items-end justify-center h-36">
+                  <span className="font-mono text-[10px] text-[#78716C] opacity-0 group-hover:opacity-100 transition">
+                    {m.orderCount}
+                  </span>
+                  <div className="flex w-full items-end justify-center h-28">
                     <div
-                      style={{ height: `${pct}%` }}
-                      className={`relative w-full max-w-[36px] rounded-full transition-all duration-300 ${
-                        isHighlighted
-                          ? 'orbyte-bar-glow'
-                          : m.revenueCents > 0
-                            ? 'bg-gradient-to-t from-[#6E7BFF]/70 to-[#FFA24C]/80 border border-white/25'
-                            : 'orbyte-hatch'
-                      }`}
+                      style={{
+                        height: `${pct}%`,
+                        backgroundColor:
+                          m.revenueCents > 0
+                            ? selected
+                              ? '#10B981'
+                              : '#A85D35'
+                            : '#333333',
+                      }}
+                      className="w-full max-w-[34px] transition-all duration-300"
                       title={`${m.label}: ${formatCents(m.revenueCents)} (${m.orderCount} orders)`}
-                    >
-                      {isHighlighted && (
-                        <span className="absolute -top-2 left-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#0b0b10] shadow-md" />
-                      )}
-                    </div>
+                    />
                   </div>
                   <span
                     className={`text-[11px] font-medium ${
-                      selected ? 'font-bold text-[var(--cg-text)]' : 'text-[var(--cg-text-muted)]'
+                      selected ? 'font-bold text-[#1C1917]' : 'text-[#78716C]'
                     }`}
                   >
                     {m.label}
@@ -302,7 +298,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
           </div>
 
           {/* Stock Value vs All-Time Order Revenue Comparison Bar */}
-          <div className="border-t border-white/10 pt-3 space-y-1.5">
+          <div className="border-t border-[var(--cg-border)] pt-3 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className="font-semibold text-[var(--cg-text)]">
                 Catalog Stock vs. All-Time Revenue
@@ -315,7 +311,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
               </span>
             </div>
             <div
-              className="h-2.5 w-full overflow-hidden rounded-full orbyte-hatch"
+              className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--cg-border)]"
               role="progressbar"
               aria-valuenow={Math.round(realizedPct)}
               aria-valuemin={0}
@@ -323,9 +319,10 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
               aria-label="All-time order revenue compared to total catalog stock value"
             >
               <div
-                className="h-full rounded-full orbyte-bar-glow-h transition-all duration-500"
+                className="h-full rounded-full transition-all duration-500"
                 style={{
-                  width: `${totalRevenueCents > 0 ? Math.max(4, realizedPct) : 0}%`,
+                  width: `${totalRevenueCents > 0 ? Math.max(3, realizedPct) : 0}%`,
+                  backgroundColor: 'var(--cg-success)',
                 }}
               />
             </div>
@@ -341,55 +338,46 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
           </div>
         </section>
 
-        {/* Product Views & Value Dual-Spline Graph (Orbyte glowing dual-wave) */}
-        <section className="lg:col-span-6 orbyte-glass p-5 space-y-4">
+        {/* Product Views & Value Dual-Spline Graph */}
+        <section className="lg:col-span-6 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="orbyte-icon-badge">
-                <TrendingUp className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <h3 className="text-sm font-bold text-[var(--cg-text)]">
-                  Product Views &amp; Value
-                </h3>
-                <p className="text-[11px] text-[var(--cg-text-muted)]">
-                  Total stock value ({formatCents(totalCatalogValueCents)}) vs. unit pricing
-                </p>
-              </div>
+            <div>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1C1917]">
+                <TrendingUp className="h-4 w-4 text-[#1B4332]" />
+                Product Views &amp; Value
+              </h3>
+              <p className="text-xs text-[#78716C]">
+                Total stock value ({formatCents(totalCatalogValueCents)}) vs. unit pricing
+              </p>
             </div>
-            <div className="flex items-center gap-3 text-[10px] text-[var(--cg-text-muted)]">
+            <div className="flex items-center gap-3 text-[10px] text-[#78716C]">
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#6E7BFF]" />
+                <span className="h-2 w-2 rounded-full bg-[#10B981]" />
                 Stock Value
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#FFA24C]" />
+                <span className="h-2 w-2 rounded-full bg-[#A85D35]" />
                 Unit Price
               </span>
             </div>
           </div>
 
           {productValueChart.pts.length === 0 ? (
-            <div className="flex h-44 items-center justify-center text-xs text-[var(--cg-text-muted)]">
+            <div className="flex h-44 items-center justify-center text-xs text-[#78716C]">
               Add products to plot inventory valuation.
             </div>
           ) : (
             <div className="w-full overflow-hidden">
               <svg
                 viewBox={`0 0 ${productValueChart.width} ${productValueChart.height}`}
-                className="h-48 w-full overflow-visible"
+                className="h-44 w-full overflow-visible"
                 role="img"
                 aria-label="Product value spline chart"
               >
                 <defs>
-                  <linearGradient id="orbyteLineGrad" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#6E7BFF" />
-                    <stop offset="50%" stopColor="#C48ED4" />
-                    <stop offset="100%" stopColor="#FFA24C" />
-                  </linearGradient>
-                  <linearGradient id="orbyteAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#9B8FE0" stopOpacity="0.34" />
-                    <stop offset="100%" stopColor="#9B8FE0" stopOpacity="0.0" />
+                  <linearGradient id="noireValGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
+                    <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
                   </linearGradient>
                 </defs>
 
@@ -400,7 +388,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                       y1={14}
                       x2={pt.x}
                       y2={productValueChart.height - productValueChart.padBottom}
-                      stroke="rgba(168,175,189,0.22)"
+                      stroke="#2E2E2E"
                       strokeDasharray="3 3"
                       strokeWidth="1"
                     />
@@ -408,7 +396,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                       x={pt.x}
                       y={productValueChart.height - 6}
                       textAnchor="middle"
-                      fill="#A8AFBD"
+                      fill="#8E8E93"
                       fontSize="9"
                     >
                       {pt.label}
@@ -419,17 +407,16 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                 <path
                   d={unitCurve}
                   fill="none"
-                  stroke="#FFA24C"
-                  strokeOpacity="0.75"
-                  strokeWidth="1.75"
+                  stroke="#A85D35"
+                  strokeWidth="2"
                   strokeLinecap="round"
                 />
-                <path d={areaPath} fill="url(#orbyteAreaGrad)" />
+                <path d={areaPath} fill="url(#noireValGrad)" />
                 <path
                   d={valueCurve}
                   fill="none"
-                  stroke="url(#orbyteLineGrad)"
-                  strokeWidth="2.75"
+                  stroke="#10B981"
+                  strokeWidth="2.5"
                   strokeLinecap="round"
                 />
 
@@ -444,9 +431,9 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r={idx === safeValueIdx ? 5 : 3}
-                      fill={idx === safeValueIdx ? '#FFFFFF' : '#17181C'}
-                      stroke={idx === safeValueIdx ? '#FFA24C' : '#9B8FE0'}
+                      r={idx === safeValueIdx ? 4.5 : 3}
+                      fill={idx === safeValueIdx ? '#10B981' : '#121212'}
+                      stroke="#10B981"
                       strokeWidth="2"
                     />
                   </g>
@@ -464,9 +451,8 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                       y="0"
                       width="106"
                       height="22"
-                      rx="11"
-                      fill="rgba(17,17,24,0.92)"
-                      stroke="rgba(255,162,76,0.7)"
+                      fill="#111111"
+                      stroke="#10B981"
                       strokeWidth="1"
                     />
                     <text
@@ -490,30 +476,26 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
       {/* Analytics Row 2: Weekly View Graph + Category Distribution */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Weekly View Bar Graph (Sun–Sat) */}
-        <section className="lg:col-span-7 orbyte-glass p-5 space-y-4">
+        <section className="lg:col-span-7 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="orbyte-icon-badge">
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <h3 className="text-sm font-bold text-[var(--cg-text)]">
-                  Weekly View &amp; Order Pulse
-                </h3>
-                <p className="text-[11px] text-[var(--cg-text-muted)]">
-                  {hoveredDayIdx !== null
-                    ? `${weeklySeries[hoveredDayIdx].day}: ${weeklySeries[hoveredDayIdx].thisWeek} order(s) this week · ${formatCents(weeklySeries[hoveredDayIdx].revenueCents)}`
-                    : 'Last 7 days vs. prior weeks by weekday (Sun–Sat)'}
-                </p>
-              </div>
+            <div>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1C1917]">
+                <Calendar className="h-4 w-4 text-[#1B4332]" />
+                Weekly View &amp; Order Pulse
+              </h3>
+              <p className="text-xs text-[#78716C]">
+                {hoveredDayIdx !== null
+                  ? `${weeklySeries[hoveredDayIdx].day}: ${weeklySeries[hoveredDayIdx].thisWeek} order(s) this week · ${formatCents(weeklySeries[hoveredDayIdx].revenueCents)}`
+                  : 'Last 7 days vs. prior weeks by weekday (Sun–Sat)'}
+              </p>
             </div>
-            <div className="flex items-center gap-3 text-[10px] text-[var(--cg-text-muted)]">
+            <div className="flex items-center gap-3 text-[10px] text-[#78716C]">
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#6E7BFF]" />
+                <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
                 This Week
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#FFA24C]" />
+                <span className="h-2 w-2 rounded-full bg-[#52525B]" />
                 Prior
               </span>
             </div>
@@ -522,9 +504,9 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
           <div className="flex h-36 items-end justify-between gap-2 pt-2">
             {weeklySeries.map((b, idx) => {
               const thisPct =
-                b.thisWeek > 0 ? Math.max(24, Math.round((b.thisWeek / maxWeeklyCount) * 100)) : 14;
+                b.thisWeek > 0 ? Math.max(18, Math.round((b.thisWeek / maxWeeklyCount) * 100)) : 5;
               const priorPct =
-                b.prior > 0 ? Math.max(20, Math.round((b.prior / maxWeeklyCount) * 100)) : 14;
+                b.prior > 0 ? Math.max(14, Math.round((b.prior / maxWeeklyCount) * 100)) : 5;
               return (
                 <div
                   key={b.day}
@@ -534,21 +516,23 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                 >
                   <div className="flex items-end gap-1.5 h-24 w-full justify-center">
                     <div
-                      style={{ height: `${priorPct}%` }}
-                      className={`w-2.5 rounded-full transition-all duration-300 ${
-                        b.prior > 0 ? 'bg-[#FFA24C]/70' : 'orbyte-hatch'
-                      }`}
+                      style={{
+                        height: `${priorPct}%`,
+                        backgroundColor: b.prior > 0 ? '#52525B' : '#262626',
+                      }}
+                      className="w-2 transition-all duration-300"
                       title={`${b.day} prior: ${b.prior} order(s)`}
                     />
                     <div
-                      style={{ height: `${thisPct}%` }}
-                      className={`w-3.5 rounded-full transition-all duration-300 ${
-                        b.thisWeek > 0 ? 'orbyte-bar-glow' : 'orbyte-hatch'
-                      }`}
+                      style={{
+                        height: `${thisPct}%`,
+                        backgroundColor: b.thisWeek > 0 ? '#38BDF8' : '#333333',
+                      }}
+                      className="w-3 transition-all duration-300"
                       title={`${b.day} this week: ${b.thisWeek} order(s)`}
                     />
                   </div>
-                  <span className="text-[11px] font-medium text-[var(--cg-text-muted)]">{b.day}</span>
+                  <span className="text-[11px] font-medium text-[#78716C]">{b.day}</span>
                 </div>
               );
             })}
@@ -556,44 +540,41 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
         </section>
 
         {/* Category Stock Breakdown */}
-        <section className="lg:col-span-5 orbyte-glass p-5 space-y-4">
+        <section className="lg:col-span-5 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="orbyte-icon-badge">
-                <Layers className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <h3 className="text-sm font-bold text-[var(--cg-text)]">
-                  Category Stock Distribution
-                </h3>
-                <p className="text-[11px] text-[var(--cg-text-muted)]">Live unit inventory share</p>
-              </div>
+            <div>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1C1917]">
+                <Layers className="h-4 w-4 text-[#1B4332]" />
+                Category Stock Distribution
+              </h3>
+              <p className="text-xs text-[#78716C]">Live unit inventory share</p>
             </div>
-            <span className="orbyte-subpill font-mono">
+            <span className="inline-flex items-center gap-1 border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
               <BarChart3 className="h-3 w-3" />
               {products.length}
             </span>
           </div>
 
           {categories.length === 0 ? (
-            <p className="py-8 text-center text-xs text-[var(--cg-text-muted)]">
+            <p className="py-8 text-center text-xs text-[#78716C]">
               Add products to view category breakdown.
             </p>
           ) : (
             <div className="space-y-3">
               {categories.map((cat) => (
-                <div key={cat.name} className="space-y-1.5">
+                <div key={cat.name} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="truncate font-medium text-[var(--cg-text)]">{cat.name}</span>
-                    <span className="font-mono text-[11px] font-semibold text-[var(--cg-text-muted)]">
+                    <span className="truncate font-medium text-[#1C1917]">{cat.name}</span>
+                    <span className="font-mono text-[11px] font-semibold text-[#78716C]">
                       {cat.pct}% ({cat.units})
                     </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full orbyte-hatch">
+                  <div className="h-2 w-full overflow-hidden bg-[#1F1F1F]">
                     <div
-                      className="h-full rounded-full orbyte-bar-glow-h transition-all duration-500"
+                      className="h-full transition-all duration-500"
                       style={{
-                        width: `${Math.max(6, cat.pct)}%`,
+                        width: `${Math.max(4, cat.pct)}%`,
+                        backgroundColor: cat.color,
                       }}
                     />
                   </div>
