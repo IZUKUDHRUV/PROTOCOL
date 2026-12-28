@@ -210,6 +210,21 @@ html.light .keep-dark-pill {
   color: #ffffff !important;
 }
 
+html.light .keep-dark-pill .text-\[\#FCA5A5\],
+html.light .keep-dark-pill.text-\[\#FCA5A5\] {
+  color: #fecaca !important;
+}
+
+html.light .keep-dark-pill .text-\[\#FDE68A\],
+html.light .keep-dark-pill.text-\[\#FDE68A\] {
+  color: #fde68a !important;
+}
+
+html.light .keep-dark-pill .text-\[\#FDBA74\],
+html.light .keep-dark-pill.text-\[\#FDBA74\] {
+  color: #fed7aa !important;
+}
+
 html.light .keep-dark-pill .text-white,
 html.light .keep-dark-pill .text-\[\#FFFFFF\] {
   color: #ffffff !important;
@@ -372,15 +387,15 @@ html.light .bg-\[\#1A0D0D\] {
   border-color: #dc2626 !important;
 }
 
-html.light .text-\[\#FBBF24\] {
+html.light .text-\[\#FBBF24\]:not(.keep-dark-pill):not(.keep-dark-pill *) {
   color: #92400e !important;
 }
 
-html.light .text-\[\#FCA5A5\] {
+html.light .text-\[\#FCA5A5\]:not(.keep-dark-pill):not(.keep-dark-pill *) {
   color: #991b1b !important;
 }
 
-html.light .text-\[\#34D399\] {
+html.light .text-\[\#34D399\]:not(.keep-dark-pill):not(.keep-dark-pill *) {
   color: #166534 !important;
 }
 
