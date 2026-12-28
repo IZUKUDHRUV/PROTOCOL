@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { AlertCircle, Check, CheckCircle2, Clock3, MessageSquareText, Sparkles, Trash2 } from 'lucide-react';
 import type { Conversation } from '../types';
 
-const priorityText = { urgent: 'Urgent', important: 'Important', fyi: 'FYI' } as const;
+const priorityText = {
+  critical: 'Critical',
+  urgent: 'Urgent',
+  high: 'High',
+  important: 'Important',
+  medium: 'Medium',
+  low: 'Low',
+  fyi: 'FYI',
+} as const;
 
 export function ConversationDetail({
   conversation,

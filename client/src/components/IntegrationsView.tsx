@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react';
-import { ArrowUpRight, Check, Mail, MessageCircle, MessageSquare, Send, ShieldCheck, Upload, X } from 'lucide-react';
+import { ArrowUpRight, Check, Mail, MessageCircle, MessageSquare, Send, ShieldCheck, Smartphone, Upload, X } from 'lucide-react';
 import type { Provider } from '../types';
 
 const icons = {
   whatsapp: MessageCircle,
   telegram: Send,
   slack: MessageSquare,
+  discord: MessageCircle,
   email: Mail,
+  android: Smartphone,
+  generic: MessageSquare,
 };
 
 const statusLabels = {

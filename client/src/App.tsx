@@ -30,10 +30,21 @@ const providerNames: Record<ProviderId, string> = {
   whatsapp: 'WhatsApp',
   telegram: 'Telegram',
   slack: 'Slack',
+  discord: 'Discord',
   email: 'Email',
+  android: 'Android',
+  generic: 'Other source',
 };
 
-const severityRank: Record<Priority, number> = { urgent: 0, important: 1, fyi: 2 };
+const severityRank: Record<Priority, number> = {
+  critical: 0,
+  urgent: 1,
+  high: 2,
+  important: 3,
+  medium: 4,
+  low: 5,
+  fyi: 6,
+};
 
 type SourceFilter = 'all' | ProviderId | 'android' | 'generic';
 

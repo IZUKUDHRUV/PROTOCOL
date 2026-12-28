@@ -1,6 +1,6 @@
 # Catalog Genius
 
-AI-powered e-commerce catalog creation, content-based image authenticity forensics, storefront preview, and Shopify-first export platform.
+AI-powered e-commerce catalog creation, image authenticity analysis, storefront preview, and Shopify/WooCommerce export.
 
 ## Core Workflows
 

@@ -64,3 +64,13 @@ The dashboard API listens on port 3001. The separate WhatsApp listener listens o
 npm test
 npm run build
 ```
+
+## Catalog Genius
+
+This repository also contains [Catalog Genius](catalog-genius/), an AI-assisted e-commerce catalog application for product imagery and listing generation, image authenticity analysis, storefront previews, and Shopify/WooCommerce export.
+
+See [catalog-genius/README.md](catalog-genius/README.md) for its setup instructions, supported integrations, environment configuration, and project-specific checks.
+
+## License
+
+See [LICENSE](LICENSE).
