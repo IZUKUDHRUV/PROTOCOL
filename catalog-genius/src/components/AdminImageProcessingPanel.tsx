@@ -334,24 +334,24 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 sm:p-5 shadow-card flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-line bg-surface p-4 sm:p-5 shadow-soft flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B4332] text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sandstone text-espresso">
             <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-[#1C1917]">
+            <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
               Gemini Image Processing Workbench
             </h2>
-            <p className="text-xs text-[#57534E]">
+            <p className="text-xs text-muted">
               Analyze product photography with your server{' '}
-              <code className="font-mono font-semibold text-[#1B4332]">GEMINI_API_KEY</code>,
+              <code className="font-mono font-medium text-terracotta-deep">GEMINI_API_KEY</code>,
               auto-tune lighting &amp; 1:1 packshot framing, and export or save back to any product.
             </p>
           </div>
         </div>
 
-        <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-lg border border-[#1B4332] bg-[#EFF6F2] px-3.5 py-2 text-xs font-semibold text-[#1B4332] hover:bg-[#DFEFE7]">
+        <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full border border-terracotta bg-success-tint px-3.5 py-2 text-xs font-medium text-success hover:bg-success-tint">
           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
           Upload Photo
           <input
@@ -366,7 +366,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[#F3C5C5] bg-[#FDF2F2] px-4 py-3 text-xs text-[#991B1B]"
+          className="flex items-center justify-between gap-2 rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-xs text-danger"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -375,7 +375,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="text-[11px] font-semibold underline"
+            className="text-[11px] font-medium underline"
           >
             Dismiss
           </button>
@@ -387,17 +387,17 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
         {/* LEFT: CATALOG PHOTO PICKER + GEMINI VISION DIAGNOSTICS */}
         <section className="lg:col-span-5 space-y-5">
           {/* Catalog Photo Picker */}
-          <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card space-y-3">
+          <div className="rounded-xl border border-line bg-surface p-4 shadow-soft space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+              <h3 className="font-serif text-lg text-muted font-medium tracking-tight">
                 Catalog Source Photos ({catalogPhotos.length})
               </h3>
-              <span className="text-[11px] text-[#78716C] truncate max-w-[160px]">
+              <span className="text-[11px] text-muted truncate max-w-[160px]">
                 Active: {sourceName}
               </span>
             </div>
             {catalogPhotos.length === 0 ? (
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-muted">
                 No catalog images yet. Upload a JPEG/PNG/WEBP photo above to start.
               </p>
             ) : (
@@ -410,10 +410,10 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                       handleSelectCatalogPhoto(item.productId, item.url, item.name)
                     }
                     title={`${item.productTitle} — ${item.angleLabel}`}
-                    className={`overflow-hidden rounded-lg border bg-[#FAF9F6] p-1 transition ${
+                    className={`overflow-hidden rounded-xl border bg-canvas p-1 transition ${
                       sourceUrl === item.url
-                        ? 'border-[#1B4332] ring-2 ring-[#1B4332]/30'
-                        : 'border-[#E5E2DC] hover:border-[#A8A29E]'
+                        ? 'border-terracotta ring-2 ring-terracotta/30'
+                        : 'border-line hover:border-line-strong'
                     }`}
                   >
                     <img
@@ -428,8 +428,8 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
           </div>
 
           {/* Gemini Analysis Form & Results */}
-          <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card space-y-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+          <div className="rounded-xl border border-line bg-surface p-4 shadow-soft space-y-3.5">
+            <h3 className="font-serif text-lg text-muted font-medium tracking-tight">
               Gemini AI Vision Analysis
             </h3>
 
@@ -438,7 +438,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
               placeholder="Describe how this photo will be used (e.g. Shopify 1:1 packshot)..."
-              className="w-full rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1C1917] focus:border-[#1B4332] focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-xs text-espresso focus:border-terracotta focus:outline-none"
             />
 
             <div className="flex flex-wrap gap-1.5">
@@ -447,7 +447,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                   key={chip}
                   type="button"
                   onClick={() => setGoal(chip)}
-                  className="rounded-full border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-[10px] font-medium text-[#57534E] hover:border-[#1B4332] hover:text-[#1B4332]"
+                  className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[10px] font-medium text-muted hover:border-terracotta hover:text-terracotta-deep"
                 >
                   {chip}
                 </button>
@@ -458,7 +458,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
               type="button"
               disabled={!sourceUrl || isAnalyzing}
               onClick={handleAnalyzeWithGemini}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143628] disabled:opacity-50"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white hover:bg-terracotta-hover disabled:opacity-50"
             >
               {isAnalyzing ? (
                 <>
@@ -474,33 +474,33 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
             </button>
 
             {analysis && (
-              <div className="space-y-3 border-t border-[#F0EDE8] pt-3 text-xs">
+              <div className="space-y-3 border-t border-line pt-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-semibold text-[#78716C]">
+                    <span className="text-[11px] font-medium text-muted">
                       Gemini Quality Score
                     </span>
-                    <p className="font-mono text-lg font-bold text-[#1B4332]">
+                    <p className="font-mono text-lg font-medium text-terracotta-deep">
                       {analysis.qualityScore}/100
                     </p>
                   </div>
                   <div className="text-right">
                     <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium uppercase ${
                         analysis.readinessStatus === 'ready'
-                          ? 'bg-[#ECFDF5] text-[#065F46]'
+                          ? 'bg-success-tint text-success'
                           : analysis.readinessStatus === 'needs_cleanup'
-                          ? 'bg-[#FEF3C7] text-[#92400E]'
-                          : 'bg-[#FEE2E2] text-[#991B1B]'
+                          ? 'bg-gold-tint text-warning'
+                          : 'bg-danger-tint text-danger'
                       }`}
                     >
                       {analysis.readinessStatus.replace('_', ' ')}
                     </span>
-                    <p className="mt-1 font-mono text-[10px] text-[#78716C]">{analysis.model}</p>
+                    <p className="mt-1 font-mono text-[10px] text-muted">{analysis.model}</p>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-2.5 space-y-1 text-[11px]">
+                <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1 text-[11px]">
                   <p>
                     <strong>Lighting:</strong> {analysis.lightingAssessment}
                   </p>
@@ -515,11 +515,11 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
 
                 {analysis.processingSteps.length > 0 && (
                   <div className="space-y-1">
-                    <p className="text-[11px] font-bold text-[#1C1917]">Recommended Steps</p>
-                    <ul className="space-y-1 text-[11px] text-[#44403C]">
+                    <p className="text-[11px] font-medium text-espresso">Recommended Steps</p>
+                    <ul className="space-y-1 text-[11px] text-muted">
                       {analysis.processingSteps.map((step, idx) => (
                         <li key={idx} className="flex items-start gap-1.5">
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#1B4332] mt-0.5" />
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-terracotta-deep mt-0.5" />
                           <span>{step}</span>
                         </li>
                       ))}
@@ -528,28 +528,28 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                 )}
 
                 {analysis.warnings.length > 0 && (
-                  <div className="rounded-lg border border-[#F3D3A3] bg-[#FEF7EC] p-2.5 text-[11px] text-[#92400E] space-y-1">
+                  <div className="rounded-lg border border-gold bg-gold-tint p-2.5 text-[11px] text-warning space-y-1">
                     {analysis.warnings.map((w, idx) => (
                       <p key={idx}>• {w}</p>
                     ))}
                   </div>
                 )}
 
-                <div className="rounded-lg border border-[#E5E2DC] bg-white p-2.5 text-[11px]">
+                <div className="rounded-lg border border-line bg-surface p-2.5 text-[11px]">
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="font-bold text-[#57534E]">SEO Alt Text</span>
+                    <span className="font-medium text-muted">SEO Alt Text</span>
                     <button
                       type="button"
                       onClick={() => {
                         navigator.clipboard?.writeText(analysis.suggestedAltText);
                         onToast('Copied Gemini alt-text to clipboard.');
                       }}
-                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1B4332]"
+                      className="inline-flex items-center gap-1 text-[10px] font-medium text-terracotta-deep"
                     >
                       <Copy className="h-3 w-3" /> Copy
                     </button>
                   </div>
-                  <p className="text-[#44403C]">{analysis.suggestedAltText}</p>
+                  <p className="text-muted">{analysis.suggestedAltText}</p>
                 </div>
               </div>
             )}
@@ -559,16 +559,16 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
         {/* RIGHT: LIVE CANVAS PROCESSOR & EXPORT */}
         <section className="lg:col-span-7 space-y-4">
           {/* Side-by-Side Comparison */}
-          <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card space-y-4">
+          <div className="rounded-xl border border-line bg-surface p-4 shadow-soft space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+              <h3 className="font-serif text-lg text-muted font-medium tracking-tight">
                 Before / After Processing Preview
               </h3>
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setControls(DEFAULT_CONTROLS)}
-                  className="rounded-md border border-[#E5E2DC] px-2.5 py-1 text-[11px] font-semibold text-[#57534E] hover:bg-[#FAF9F6]"
+                  className="rounded-full border border-line px-2.5 py-1 text-[11px] font-medium text-muted hover:bg-sandstone/60"
                 >
                   Reset
                 </button>
@@ -584,7 +584,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                       targetWidth: 1024,
                     })
                   }
-                  className="rounded-md border border-[#1B4332] bg-[#EFF6F2] px-2.5 py-1 text-[11px] font-semibold text-[#1B4332]"
+                  className="rounded-full border border-terracotta bg-success-tint px-2.5 py-1 text-[11px] font-medium text-success"
                 >
                   White 1:1 Packshot
                 </button>
@@ -598,7 +598,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                       saturation: 106,
                     }))
                   }
-                  className="rounded-md border border-[#E5E2DC] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] hover:bg-[#FAF9F6]"
+                  className="rounded-full border border-line px-2.5 py-1 text-[11px] font-medium text-espresso hover:bg-sandstone/60"
                 >
                   Crisp Daylight
                 </button>
@@ -606,26 +606,26 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
             </div>
 
             {!sourceUrl ? (
-              <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-[#D6D3CD] bg-[#FAF9F6] text-xs text-[#78716C]">
+              <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-line bg-canvas text-xs text-muted">
                 <div className="text-center space-y-1.5">
-                  <ImageIcon className="mx-auto h-7 w-7 text-[#A8A29E]" />
+                  <ImageIcon className="mx-auto h-7 w-7 text-muted" />
                   <p>Select a catalog photo or upload an image to begin processing.</p>
                 </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-2.5">
-                  <p className="mb-1.5 text-[10px] font-bold uppercase text-[#78716C]">
+                <div className="rounded-lg border border-line bg-canvas p-2.5">
+                  <p className="mb-1.5 text-[11px] font-medium uppercase text-muted">
                     Original Input
                   </p>
                   <img
                     src={sourceUrl}
                     alt="Original input"
-                    className="h-52 w-full rounded object-contain bg-white"
+                    className="h-52 w-full rounded-lg object-contain bg-paper"
                   />
                 </div>
-                <div className="rounded-lg border border-[#C2DDD0] bg-[#EFF6F2]/40 p-2.5">
-                  <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase text-[#1B4332]">
+                <div className="rounded-lg border border-success-line bg-success-tint/40 p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium uppercase text-terracotta-deep">
                     <span>Processed Output</span>
                     {processedPreview && (
                       <span className="font-mono">
@@ -634,14 +634,14 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                     )}
                   </div>
                   {isRendering && !processedPreview ? (
-                    <div className="flex h-52 items-center justify-center text-xs text-[#78716C]">
+                    <div className="flex h-52 items-center justify-center text-xs text-muted">
                       Rendering...
                     </div>
                   ) : processedPreview ? (
                     <img
                       src={processedPreview.dataUrl}
                       alt="Processed output"
-                      className="h-52 w-full rounded object-contain bg-white"
+                      className="h-52 w-full rounded-lg object-contain bg-paper"
                     />
                   ) : null}
                 </div>
@@ -649,8 +649,8 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
             )}
 
             {/* Sliders & Format Controls */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-[#F0EDE8] pt-4">
-              <label className="text-[11px] font-semibold text-[#44403C]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-line pt-4">
+              <label className="text-[11px] font-medium text-muted">
                 Brightness ({controls.brightness}%)
                 <input
                   type="range"
@@ -660,10 +660,10 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                   onChange={(e) =>
                     setControls((p) => ({ ...p, brightness: Number(e.target.value) }))
                   }
-                  className="mt-1.5 w-full accent-[#1B4332]"
+                  className="mt-1.5 w-full accent-espresso"
                 />
               </label>
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Contrast ({controls.contrast}%)
                 <input
                   type="range"
@@ -673,10 +673,10 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                   onChange={(e) =>
                     setControls((p) => ({ ...p, contrast: Number(e.target.value) }))
                   }
-                  className="mt-1.5 w-full accent-[#1B4332]"
+                  className="mt-1.5 w-full accent-espresso"
                 />
               </label>
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Saturation ({controls.saturation}%)
                 <input
                   type="range"
@@ -686,32 +686,32 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                   onChange={(e) =>
                     setControls((p) => ({ ...p, saturation: Number(e.target.value) }))
                   }
-                  className="mt-1.5 w-full accent-[#1B4332]"
+                  className="mt-1.5 w-full accent-espresso"
                 />
               </label>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-espresso cursor-pointer">
                 <input
                   type="checkbox"
                   checked={controls.padToSquareWhite}
                   onChange={(e) =>
                     setControls((p) => ({ ...p, padToSquareWhite: e.target.checked }))
                   }
-                  className="rounded accent-[#1B4332]"
+                  className="rounded-lg accent-espresso"
                 />
                 1:1 White Square Pad
               </label>
 
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-espresso cursor-pointer">
                 <input
                   type="checkbox"
                   checked={controls.addAiWatermark}
                   onChange={(e) =>
                     setControls((p) => ({ ...p, addAiWatermark: e.target.checked }))
                   }
-                  className="rounded accent-[#1B4332]"
+                  className="rounded-lg accent-espresso"
                 />
                 Stamp AI Warning Watermark
               </label>
@@ -724,7 +724,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                     rotationDeg: ((p.rotationDeg + 90) % 360) as 0 | 90 | 180 | 270,
                   }))
                 }
-                className="inline-flex items-center gap-1 rounded-md border border-[#E5E2DC] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#FAF9F6]"
+                className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted hover:bg-sandstone/60"
               >
                 <RotateCw className="h-3.5 w-3.5" /> Rotate 90°
               </button>
@@ -735,7 +735,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                 onChange={(e) =>
                   setControls((p) => ({ ...p, targetWidth: Number(e.target.value) }))
                 }
-                className="rounded-md border border-[#D6D3CD] bg-white px-2.5 py-1 text-xs"
+                className="rounded-lg border border-line bg-paper px-2.5 py-1 text-xs"
               >
                 <option value={0}>Original Width</option>
                 <option value={800}>800px Web</option>
@@ -752,7 +752,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                     outputFormat: e.target.value as 'image/png' | 'image/jpeg' | 'image/webp',
                   }))
                 }
-                className="rounded-md border border-[#D6D3CD] bg-white px-2.5 py-1 text-xs"
+                className="rounded-lg border border-line bg-paper px-2.5 py-1 text-xs"
               >
                 <option value="image/png">PNG</option>
                 <option value="image/jpeg">JPEG</option>
@@ -761,14 +761,14 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
             </div>
 
             {/* Save & Download Actions */}
-            <div className="border-t border-[#E5E2DC] pt-4 flex flex-col sm:flex-row sm:items-end gap-3">
+            <div className="border-t border-line pt-4 flex flex-col sm:flex-row sm:items-end gap-3">
               <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <label className="text-[11px] font-semibold text-[#57534E]">
+                <label className="text-[11px] font-medium text-muted">
                   Target Product
                   <select
                     value={targetProductId}
                     onChange={(e) => setTargetProductId(e.target.value)}
-                    className="mt-1 w-full min-h-[38px] rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 text-xs text-[#1C1917]"
+                    className="mt-1 w-full min-h-[38px] rounded-lg border border-line bg-paper px-2.5 py-1 text-xs text-espresso"
                   >
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -778,14 +778,14 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                   </select>
                 </label>
 
-                <label className="text-[11px] font-semibold text-[#57534E]">
+                <label className="text-[11px] font-medium text-muted">
                   Mandatory AI Disclosure
                   <select
                     value={saveDeclaration}
                     onChange={(e) =>
                       setSaveDeclaration(e.target.value as SellerDeclarationOption)
                     }
-                    className="mt-1 w-full min-h-[38px] rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 text-xs text-[#1C1917]"
+                    className="mt-1 w-full min-h-[38px] rounded-lg border border-line bg-paper px-2.5 py-1 text-xs text-espresso"
                   >
                     <option value="original">Original photograph (minor crop/adjust)</option>
                     <option value="ai_modified">Modified using AI / studio enhancement</option>
@@ -799,7 +799,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                   type="button"
                   disabled={!processedPreview}
                   onClick={handleDownload}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#FAF9F6] disabled:opacity-40"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2 text-xs font-medium text-espresso hover:bg-sandstone/60 disabled:opacity-40"
                 >
                   <Download className="h-3.5 w-3.5" /> Download
                 </button>
@@ -807,7 +807,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                   type="button"
                   disabled={!processedPreview || !targetProductId || isSavingToProduct}
                   onClick={handleSaveToProduct}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1C1917] px-4 py-2 text-xs font-semibold text-white hover:bg-[#292524] disabled:opacity-40"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white hover:bg-terracotta-hover disabled:opacity-40"
                 >
                   {isSavingToProduct ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

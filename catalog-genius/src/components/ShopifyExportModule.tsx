@@ -262,16 +262,16 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
   return (
     <div className="space-y-4">
       {/* Mode Switcher Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-[#262626] bg-[#121212] px-4 py-3">
+      <div className="rounded-xl flex flex-wrap items-center justify-between gap-3 border border-line bg-surface px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center border border-[#444444] bg-[#0A0A0A] text-white">
+          <div className="rounded-xl flex h-8 w-8 items-center justify-center border border-line bg-canvas text-espresso">
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-white">
+            <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
               Shopify Catalog Exporter
             </h2>
-            <p className="text-[11px] text-[#8E8E93]">
+            <p className="text-[11px] text-muted">
               Generates Shopify-valid CSVs with hosted HTTPS Image Src links or pushes via Admin API
             </p>
           </div>
@@ -281,10 +281,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           <button
             type="button"
             onClick={() => setMode('csv')}
-            className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition ${
+            className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition ${
               mode === 'csv'
-                ? 'border-white bg-white text-[#0A0A0A]'
-                : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA] hover:text-white'
+                ? 'border-line-strong bg-sandstone text-espresso'
+                : 'border-line bg-canvas text-muted hover:text-espresso'
             }`}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
@@ -293,10 +293,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           <button
             type="button"
             onClick={() => setMode('api')}
-            className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition ${
+            className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition ${
               mode === 'api'
-                ? 'border-white bg-white text-[#0A0A0A]'
-                : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA] hover:text-white'
+                ? 'border-line-strong bg-sandstone text-espresso'
+                : 'border-line bg-canvas text-muted hover:text-espresso'
             }`}
           >
             <Globe className="h-3.5 w-3.5" aria-hidden="true" />
@@ -306,9 +306,9 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       </div>
 
       {/* Product Selector */}
-      <div className="border border-[#262626] bg-[#121212] p-4 space-y-2.5">
+      <div className="rounded-xl border border-line bg-surface p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
+          <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
             Products to Export ({selectedProducts.length}/{products.length})
           </span>
           <div className="flex items-center gap-3">
@@ -321,14 +321,14 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                     .map((p) => p.id)
                 )
               }
-              className="text-[11px] font-semibold uppercase tracking-wider text-[#34D399] hover:underline"
+              className="text-xs font-medium text-success hover:underline"
             >
               Export Approved Only
             </button>
             <button
               type="button"
               onClick={toggleAll}
-              className="text-[11px] font-semibold uppercase tracking-wider text-white hover:underline"
+              className="text-xs font-medium text-espresso hover:underline"
             >
               {allSelected ? 'Deselect All' : 'Select All'}
             </button>
@@ -336,7 +336,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
         </div>
 
         {products.length === 0 ? (
-          <p className="text-xs text-[#8E8E93]">No products available in catalog.</p>
+          <p className="text-xs text-muted">No products available in catalog.</p>
         ) : (
           <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
             {products.map((product) => {
@@ -349,10 +349,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
               return (
                 <label
                   key={product.id}
-                  className={`flex cursor-pointer items-center justify-between border px-3 py-2 text-xs transition ${
+                  className={`rounded-xl flex cursor-pointer items-center justify-between border px-3 py-2 text-xs transition ${
                     checked
-                      ? 'border-white/50 bg-[#1A1A1A]'
-                      : 'border-[#262626] bg-[#0A0A0A] hover:border-[#444444]'
+                      ? 'border-white/50 bg-sandstone'
+                      : 'border-line bg-canvas hover:border-line-strong'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
@@ -360,20 +360,20 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleProduct(product.id)}
-                      className="h-3.5 w-3.5 accent-white"
+                      className="h-3.5 w-3.5 accent-espresso"
                     />
                     <div>
-                      <div className="font-semibold text-white">
+                      <div className="font-medium text-espresso">
                         {product.generatedTitle || product.productNameInput}
                       </div>
-                      <div className="font-mono text-[11px] text-[#8E8E93]">
+                      <div className="font-mono text-[11px] text-muted">
                         ₹{formatShopifyPrice(product.askingPrice, product.priceCents)} •{' '}
                         {product.images.length} photo(s)
                         {aiCount > 0 ? ` (${aiCount} AI-labeled)` : ''}
                       </div>
                     </div>
                   </div>
-                  <span className="border border-[#333333] bg-[#0A0A0A] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#A1A1AA]">
+                  <span className="rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium uppercase tracking-widest text-muted">
                     {product.isPublished ? 'active' : 'draft'}
                   </span>
                 </label>
@@ -384,13 +384,13 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       </div>
 
       {mode === 'csv' ? (
-        <div className="space-y-3 border border-[#262626] bg-[#121212] p-4">
+        <div className="rounded-xl space-y-3 border border-line bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">
+              <h3 className="text-[11px] font-medium uppercase tracking-widest text-espresso">
                 Shopify Product Import CSV Preview
               </h3>
-              <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+              <p className="mt-0.5 text-[11px] text-muted">
                 All product photos resolve to public HTTPS <code>Image Src</code> endpoints for direct Shopify import.
               </p>
             </div>
@@ -399,16 +399,16 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 type="button"
                 onClick={handleCopyCsv}
                 disabled={selectedProducts.length === 0}
-                className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-white hover:border-white disabled:opacity-40"
+                className="rounded-full inline-flex items-center gap-1.5 border border-line bg-canvas px-3 py-2 text-xs font-medium text-espresso hover:border-line-strong disabled:opacity-40"
               >
-                {copiedCsv ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedCsv ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedCsv ? 'Copied' : 'Copy CSV'}
               </button>
               <button
                 type="button"
                 onClick={handleDownloadWooCsv}
                 disabled={selectedProducts.length === 0 || isPreparingUrls}
-                className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-white hover:border-white disabled:opacity-50"
+                className="rounded-full inline-flex items-center gap-1.5 border border-line bg-canvas px-3 py-2 text-xs font-medium text-espresso hover:border-line-strong disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 WooCommerce CSV
@@ -417,7 +417,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 type="button"
                 onClick={handleDownloadZip}
                 disabled={selectedProducts.length === 0 || isPreparingUrls}
-                className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-white hover:border-white disabled:opacity-50"
+                className="rounded-full inline-flex items-center gap-1.5 border border-line bg-canvas px-3 py-2 text-xs font-medium text-espresso hover:border-line-strong disabled:opacity-50"
               >
                 <Archive className="h-3.5 w-3.5" aria-hidden="true" />
                 Catalogue ZIP
@@ -426,7 +426,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 type="button"
                 onClick={handleDownloadCsv}
                 disabled={selectedProducts.length === 0 || isPreparingUrls}
-                className="inline-flex items-center gap-1.5 border border-white bg-white px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] hover:bg-transparent hover:text-white disabled:opacity-50"
+                className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-3.5 py-2 text-xs font-medium text-white hover:bg-terracotta-hover hover:border-terracotta-hover disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Download Shopify CSV
@@ -434,46 +434,46 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border border-[#262626] bg-[#0A0A0A] p-3 text-center text-[11px]">
+          <div className="rounded-xl grid grid-cols-2 sm:grid-cols-5 gap-2 border border-line bg-canvas p-3 text-center text-[11px]">
             <div>
-              <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">Products</span>
-              <span className="font-mono text-sm font-bold text-white">
+              <span className="block uppercase tracking-widest text-muted text-[11px]">Products</span>
+              <span className="font-mono text-sm font-medium text-espresso">
                 {csvPreview.validation.productsIncluded}
               </span>
             </div>
             <div>
-              <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">Variants</span>
-              <span className="font-mono text-sm font-bold text-white">
+              <span className="block uppercase tracking-widest text-muted text-[11px]">Variants</span>
+              <span className="font-mono text-sm font-medium text-espresso">
                 {csvPreview.validation.variantsIncluded}
               </span>
             </div>
             <div>
-              <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">
+              <span className="block uppercase tracking-widest text-muted text-[11px]">
                 Image Src URLs
               </span>
-              <span className="font-mono text-sm font-bold text-[#34D399]">
+              <span className="font-mono text-sm font-medium text-success">
                 {isPreparingUrls ? '…' : csvPreview.validation.imagesIncluded}
               </span>
             </div>
             <div>
-              <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">
+              <span className="block uppercase tracking-widest text-muted text-[11px]">
                 Errors
               </span>
               <span
-                className={`font-mono text-sm font-bold ${
-                  csvPreview.validation.errors.length > 0 ? 'text-[#EF4444]' : 'text-[#34D399]'
+                className={`font-mono text-sm font-medium ${
+                  csvPreview.validation.errors.length > 0 ? 'text-danger' : 'text-success'
                 }`}
               >
                 {csvPreview.validation.errors.length}
               </span>
             </div>
             <div>
-              <span className="block uppercase tracking-wider text-[#8E8E93] text-[10px]">
+              <span className="block uppercase tracking-widest text-muted text-[11px]">
                 CSV Status
               </span>
               <span
-                className={`font-mono text-xs font-bold uppercase ${
-                  csvPreview.validation.valid ? 'text-[#34D399]' : 'text-[#EF4444]'
+                className={`font-mono text-xs font-medium uppercase ${
+                  csvPreview.validation.valid ? 'text-success' : 'text-danger'
                 }`}
               >
                 {csvPreview.validation.valid ? 'Ready' : 'Blocked'}
@@ -482,7 +482,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           </div>
 
           {csvPreview.validation.errors.length > 0 && (
-            <div className="border border-[#522626] bg-[#1A0D0D] px-3 py-2 text-[11px] text-[#FCA5A5] space-y-1">
+            <div className="rounded-xl border border-danger-line bg-danger-tint px-3 py-2 text-[11px] text-danger space-y-1">
               {csvPreview.validation.errors.map((errMsg, idx) => (
                 <p key={idx} className="inline-flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -493,22 +493,22 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           )}
 
           {resolvedImageEntries.length > 0 && (
-            <div className="border border-[#262626] bg-[#0A0A0A] p-3 space-y-1.5">
-              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
-                <Link2 className="h-3 w-3 text-[#34D399]" />
+            <div className="rounded-xl border border-line bg-canvas p-3 space-y-1.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-muted">
+                <Link2 className="h-3 w-3 text-success" />
                 Hosted Image Src URLs Included in CSV ({resolvedImageEntries.length})
               </p>
               <div className="max-h-24 overflow-y-auto space-y-1 text-[11px] font-mono">
                 {resolvedImageEntries.map((entry, idx) => (
                   <div key={idx} className="flex items-center justify-between gap-2 truncate">
-                    <span className="text-[#A1A1AA] truncate">
+                    <span className="text-muted truncate">
                       {entry.productTitle.slice(0, 22)} ({entry.label}):
                     </span>
                     <a
                       href={entry.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[#34D399] hover:underline truncate max-w-[60%]"
+                      className="text-success hover:underline truncate max-w-[60%]"
                     >
                       {entry.url}
                     </a>
@@ -519,19 +519,19 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           )}
 
           {csvPreview.warnings.length > 0 && (
-            <div className="border border-[#4D3B1A] bg-[#1A150E] px-3 py-2 text-[11px] text-[#FBBF24] space-y-1">
+            <div className="rounded-xl border border-gold bg-gold-tint px-3 py-2 text-[11px] text-warning space-y-1">
               {csvPreview.warnings.map((w, idx) => (
                 <p key={idx}>{w}</p>
               ))}
             </div>
           )}
 
-          <pre className="max-h-52 overflow-auto border border-[#262626] bg-[#0A0A0A] p-3 font-mono text-[11px] text-[#E4E4E7]">
+          <pre className="rounded-xl max-h-52 overflow-auto border border-line bg-canvas p-3 font-mono text-[11px] text-espresso">
             {csvPreview.csv}
           </pre>
 
-          <div className="border border-[#262626] bg-[#0A0A0A] p-3 text-[11px] text-[#A1A1AA] space-y-1">
-            <p className="font-semibold uppercase tracking-wider text-white text-[10px]">
+          <div className="rounded-xl border border-line bg-canvas p-3 text-[11px] text-muted space-y-1">
+            <p className="font-medium uppercase tracking-widest text-espresso text-[11px]">
               Shopify Import Instructions
             </p>
             <p>
@@ -545,16 +545,16 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       ) : (
         <form
           onSubmit={handleApiExport}
-          className="space-y-3.5 border border-[#262626] bg-[#121212] p-4"
+          className="rounded-xl space-y-3.5 border border-line bg-surface p-4"
         >
-          <div className="border border-[#262626] bg-[#0A0A0A] px-3 py-2 text-[11px] text-[#A1A1AA]">
+          <div className="rounded-xl border border-line bg-canvas px-3 py-2 text-[11px] text-muted">
             Pushes selected products via <code>POST /admin/api/2024-10/products.json</code> cleanly
             with base64 image attachments or public HTTPS URLs. Credentials are never stored.
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs">
-              <span className="mb-1 block font-semibold uppercase tracking-wider text-[10px] text-[#A1A1AA]">
+              <span className="mb-1 block font-medium uppercase tracking-widest text-[11px] text-muted">
                 Shopify Store Domain
               </span>
               <input
@@ -563,12 +563,12 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 value={storeDomain}
                 onChange={(e) => setStoreDomain(e.target.value)}
                 placeholder="your-store.myshopify.com"
-                className="w-full border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-xs text-white focus:border-white focus:outline-none"
+                className="rounded-lg w-full border border-line bg-paper px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none"
               />
             </label>
 
             <label className="block text-xs">
-              <span className="mb-1 block font-semibold uppercase tracking-wider text-[10px] text-[#A1A1AA]">
+              <span className="mb-1 block font-medium uppercase tracking-widest text-[11px] text-muted">
                 Admin API Access Token
               </span>
               <input
@@ -577,23 +577,23 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 value={accessToken}
                 onChange={(e) => setAccessToken(e.target.value)}
                 placeholder="shpat_..."
-                className="w-full border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-xs text-white focus:border-white focus:outline-none"
+                className="rounded-lg w-full border border-line bg-paper px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none"
               />
             </label>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
+              <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
                 Shopify Status:
               </span>
               <button
                 type="button"
                 onClick={() => setPublishStatus('draft')}
-                className={`border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
                   publishStatus === 'draft'
-                    ? 'border-white bg-white text-[#0A0A0A]'
-                    : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA]'
+                    ? 'border-line-strong bg-sandstone text-espresso'
+                    : 'border-line bg-canvas text-muted'
                 }`}
               >
                 Draft (Recommended)
@@ -601,10 +601,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setPublishStatus('active')}
-                className={`border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
                   publishStatus === 'active'
-                    ? 'border-white bg-white text-[#0A0A0A]'
-                    : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA]'
+                    ? 'border-line-strong bg-sandstone text-espresso'
+                    : 'border-line bg-canvas text-muted'
                 }`}
               >
                 Active
@@ -614,7 +614,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
             <button
               type="submit"
               disabled={isExporting || selectedProducts.length === 0}
-              className="inline-flex items-center gap-1.5 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] hover:bg-transparent hover:text-white disabled:opacity-50"
+              className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-4 py-2 text-xs font-medium text-white hover:bg-terracotta-hover hover:border-terracotta-hover disabled:opacity-50"
             >
               {isExporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -628,19 +628,19 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           </div>
 
           {apiError && (
-            <div className="border border-[#522626] bg-[#1A0D0D] px-3 py-2 text-xs text-[#FCA5A5]">
+            <div className="rounded-xl border border-danger-line bg-danger-tint px-3 py-2 text-xs text-danger">
               {apiError}
             </div>
           )}
 
           {apiResult && (
-            <div className="space-y-2 border border-[#262626] bg-[#0A0A0A] p-3 text-xs">
+            <div className="rounded-xl space-y-2 border border-line bg-canvas p-3 text-xs">
               {apiResult.exported.map((item) => (
                 <div
                   key={item.productId}
-                  className="flex items-center justify-between gap-2 text-[#34D399]"
+                  className="flex items-center justify-between gap-2 text-success"
                 >
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     {item.title} (#{item.shopifyProductId})
                   </span>
@@ -648,7 +648,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                     href={item.adminUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold underline"
+                    className="inline-flex items-center gap-1 font-medium underline"
                   >
                     Open in Shopify
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -656,7 +656,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 </div>
               ))}
               {apiResult.errors.map((err) => (
-                <div key={err.productId} className="text-[#EF4444]">
+                <div key={err.productId} className="text-danger">
                   Failed: {err.title} — {err.error}
                 </div>
               ))}

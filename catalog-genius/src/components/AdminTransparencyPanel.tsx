@@ -20,6 +20,7 @@ import {
 } from '../types/catalog';
 import { AdminForensicsLab } from './AdminForensicsLab';
 import { ImageDisclosureBadge } from './ImageDisclosureBadge';
+import { GoldPill } from './ui/editorial';
 
 interface AdminTransparencyPanelProps {
   products?: ProductListing[];
@@ -190,14 +191,14 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 shadow-soft">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B4332] text-white shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sandstone text-espresso shrink-0">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-[#1C1917]">AI Transparency &amp; Image Disclosures</h2>
-            <p className="text-xs text-[#78716C]">
+            <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">AI Transparency &amp; Image Disclosures</h2>
+            <p className="text-xs text-muted">
               Manage individual-image origin disclosures, provenance, detector evidence, and immutable override audit logs.
             </p>
           </div>
@@ -207,7 +208,7 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
           type="button"
           onClick={loadDisclosures}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-espresso hover:bg-sandstone/60"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -226,37 +227,37 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
 
       {/* Metrics Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#78716C]">Tracked Images</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#1C1917]">{summary.total}</p>
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-muted">Tracked Images</p>
+          <p className="mt-1 font-serif text-3xl text-espresso font-medium lining-nums">{summary.total}</p>
         </div>
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#92400E]">AI-generated</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#92400E]">
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-warning">AI-generated</p>
+          <p className="mt-1 font-serif text-3xl text-warning font-medium lining-nums">
             {summary.counts.AI_GENERATED}
           </p>
         </div>
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#7C2D12]">AI-modified</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#7C2D12]">
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-terracotta-deep">AI-modified</p>
+          <p className="mt-1 font-serif text-3xl text-terracotta-deep font-medium lining-nums">
             {summary.counts.AI_MODIFIED}
           </p>
         </div>
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#44403C]">Seller Original</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#1C1917]">
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-muted">Seller Original</p>
+          <p className="mt-1 font-serif text-3xl text-espresso font-medium lining-nums">
             {summary.counts.SELLER_DECLARED_ORIGINAL}
           </p>
         </div>
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#9A3412]">Possible AI</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#9A3412]">
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-terracotta-deep">Possible AI</p>
+          <p className="mt-1 font-serif text-3xl text-terracotta-deep font-medium lining-nums">
             {summary.counts.AI_SUSPECTED}
           </p>
         </div>
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#57534E]">Needs Review</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#B45309]">
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-muted">Needs Review</p>
+          <p className="mt-1 font-serif text-3xl text-warning font-medium lining-nums">
             {summary.pendingReviews}
           </p>
         </div>
@@ -265,7 +266,7 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-[#F3C5C5] bg-[#FDF2F2] px-4 py-3 text-xs text-[#991B1B]"
+          className="flex items-center gap-2 rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-xs text-danger"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
@@ -273,17 +274,17 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
       )}
 
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3.5 shadow-soft">
         <div className="flex flex-wrap gap-1.5">
           {STATUS_FILTER_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => setStatusFilter(opt.id)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                 statusFilter === opt.id
-                  ? 'bg-[#1C1917] text-white'
-                  : 'bg-[#FAF9F6] text-[#57534E] hover:text-[#1C1917]'
+                  ? 'bg-sandstone text-espresso'
+                  : 'bg-canvas text-muted hover:text-espresso'
               }`}
             >
               {opt.label}
@@ -292,36 +293,36 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A8A29E]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by product or image…"
-            className="w-full rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] py-1.5 pl-8 pr-3 text-xs focus:border-[#1B4332] focus:bg-white focus:outline-none"
+            className="w-full rounded-lg border border-line bg-paper py-1.5 pl-8 pr-3 text-xs focus:border-terracotta focus:outline-none"
           />
         </div>
       </div>
 
       {/* Records List */}
       {loading ? (
-        <div className="flex items-center justify-center rounded-xl border border-[#E5E2DC] bg-white py-16 text-xs text-[#57534E]">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#1B4332]" />
+        <div className="flex items-center justify-center rounded-xl border border-line bg-surface py-16 text-xs text-muted">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-terracotta-deep" />
           Loading individual-image disclosure records…
         </div>
       ) : filteredRecords.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-white py-14 text-center text-xs text-[#78716C]">
+        <div className="rounded-xl border border-dashed border-line bg-surface py-14 text-center text-xs text-muted">
           No image disclosure records match the current filter.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-soft">
           {filteredRecords.map((rec) => {
             const key = `${rec.productId}::${rec.imageId}`;
             const isBusy = busyKey === key;
             return (
               <div
                 key={key}
-                className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card space-y-3"
+                className="space-y-4 p-5"
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   {/* Image + Identity */}
@@ -329,16 +330,16 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                     <img
                       src={rec.imageUrl}
                       alt={rec.imageName}
-                      className="h-20 w-20 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] object-contain p-1 shrink-0"
+                      className="h-20 w-20 shrink-0 rounded-lg bg-sandstone object-contain p-1.5"
                     />
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-bold text-[#1C1917]">{rec.productTitle}</p>
-                        <span className="rounded bg-[#F7F6F2] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#57534E]">
+                        <p className="font-serif text-lg font-medium leading-snug tracking-tight text-espresso">{rec.productTitle}</p>
+                        <span className="rounded-full bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
                           v{rec.imageVersion}
                         </span>
                       </div>
-                      <p className="text-xs text-[#57534E]">
+                      <p className="text-xs text-muted">
                         {rec.angleLabel} • <span className="font-mono text-[11px]">{rec.imageName}</span>
                       </p>
                       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -356,11 +357,16 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                             reviewStatus: rec.reviewStatus,
                           }}
                         />
-                        <span className="rounded border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-0.5 text-[10px] font-semibold text-[#57534E]">
+                        <span className="rounded-full border border-line bg-canvas px-2 py-0.5 text-[10px] font-medium text-muted">
                           Review: {rec.reviewStatus}
                         </span>
+                        {rec.imageHash && (
+                          <GoldPill title={`SHA-256 ${rec.imageHash}`} className="font-mono">
+                            {rec.imageHash.slice(0, 12)}
+                          </GoldPill>
+                        )}
                         {rec.adminDecision && (
-                          <span className="rounded border border-[#C2DDD0] bg-[#EFF6F2] px-2 py-0.5 text-[10px] font-semibold text-[#1B4332]">
+                          <span className="rounded-full border border-success-line bg-success-tint px-2 py-0.5 text-[10px] font-medium text-success">
                             Admin decision on file
                           </span>
                         )}
@@ -369,44 +375,44 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                   </div>
 
                   {/* Forensics Summary Grid */}
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:w-[460px] text-[11px]">
-                    <div className="rounded-lg border border-[#F0EDE8] bg-[#FAF9F6] p-2.5">
-                      <span className="block font-bold text-[#57534E]">Detection Result</span>
-                      <span className="text-[#1C1917]">
+                  <div className="grid shrink-0 grid-cols-1 gap-x-6 gap-y-3 text-[11px] sm:grid-cols-2 lg:w-[420px]">
+                    <div className="min-w-0 break-words border-t border-line pt-2">
+                      <span className="block font-medium text-muted">Detection Result</span>
+                      <span className="text-espresso">
                         {rec.detectorResult}
                         {typeof rec.detectorScore === 'number'
                           ? ` (${Math.round(rec.detectorScore * 100)}% indicator)`
                           : ''}
                       </span>
                       {rec.detectorModel && (
-                        <span className="block font-mono text-[10px] text-[#78716C]">
+                        <span className="block font-mono text-[10px] text-muted">
                           {rec.detectorModel}
                         </span>
                       )}
                     </div>
-                    <div className="rounded-lg border border-[#F0EDE8] bg-[#FAF9F6] p-2.5">
-                      <span className="block font-bold text-[#57534E]">Provenance (C2PA)</span>
-                      <span className="text-[#1C1917]">{rec.provenanceStatus}</span>
-                      <span className="block text-[10px] text-[#78716C]">
+                    <div className="min-w-0 break-words border-t border-line pt-2">
+                      <span className="block font-medium text-muted">Provenance (C2PA)</span>
+                      <span className="text-espresso">{rec.provenanceStatus}</span>
+                      <span className="block text-[10px] text-muted">
                         EXIF present: {rec.provenance?.hasExif ? 'Yes (unverified)' : 'No'}
                       </span>
                     </div>
-                    <div className="rounded-lg border border-[#F0EDE8] bg-[#FAF9F6] p-2.5">
-                      <span className="block font-bold text-[#57534E]">Seller Declaration</span>
-                      <span className="text-[#1C1917]">
+                    <div className="min-w-0 break-words border-t border-line pt-2">
+                      <span className="block font-medium text-muted">Seller Declaration</span>
+                      <span className="text-espresso">
                         {rec.sellerDeclaration || 'None on file'}
                       </span>
                     </div>
-                    <div className="rounded-lg border border-[#F0EDE8] bg-[#FAF9F6] p-2.5">
-                      <span className="block font-bold text-[#57534E]">
+                    <div className="min-w-0 break-words border-t border-line pt-2">
+                      <span className="block font-medium text-muted">
                         Generation Source / Updated
                       </span>
-                      <span className="text-[#1C1917]">
+                      <span className="text-espresso">
                         {rec.generationRecordId
                           ? `${rec.generationModel || 'Studio'} (${rec.generationRecordId})`
                           : 'External upload / legacy'}
                       </span>
-                      <span className="block font-mono text-[10px] text-[#78716C]">
+                      <span className="block font-mono text-[10px] text-muted">
                         {new Date(rec.updatedAt).toLocaleString()}
                       </span>
                     </div>
@@ -414,12 +420,12 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                 </div>
 
                 {/* Admin Actions Row */}
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-[#F0EDE8] pt-3">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     disabled={isBusy}
                     onClick={() => submitAction(rec, 'confirm_ai_generated')}
-                    className="rounded-lg border border-[#E7C68E] bg-[#FEF7EC] px-2.5 py-1 text-[11px] font-semibold text-[#92400E] hover:bg-[#FDEFD9] disabled:opacity-50"
+                    className="rounded-full border border-gold bg-gold-tint px-2.5 py-1 text-[11px] font-medium text-warning hover:bg-gold-tint disabled:opacity-50"
                   >
                     Confirm AI-generated
                   </button>
@@ -427,7 +433,7 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => submitAction(rec, 'confirm_ai_modified')}
-                    className="rounded-lg border border-[#E6C9B0] bg-[#FDF4EC] px-2.5 py-1 text-[11px] font-semibold text-[#7C2D12] hover:bg-[#FAE7D6] disabled:opacity-50"
+                    className="rounded-full border border-terracotta bg-gold-tint px-2.5 py-1 text-[11px] font-medium text-terracotta-deep hover:bg-gold-tint disabled:opacity-50"
                   >
                     Confirm AI-modified
                   </button>
@@ -435,7 +441,7 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => submitAction(rec, 'mark_seller_original')}
-                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] hover:bg-[#F7F6F2] disabled:opacity-50"
+                    className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-espresso hover:bg-sandstone/60 disabled:opacity-50"
                   >
                     Mark seller-declared original
                   </button>
@@ -443,7 +449,7 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => submitAction(rec, 'mark_origin_unverified')}
-                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#57534E] hover:bg-[#F7F6F2] disabled:opacity-50"
+                    className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-muted hover:bg-sandstone/60 disabled:opacity-50"
                   >
                     Mark origin unverified
                   </button>
@@ -451,7 +457,7 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => submitAction(rec, 'request_review')}
-                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#B45309] hover:bg-[#FEF7EC] disabled:opacity-50"
+                    className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-warning hover:bg-gold-tint disabled:opacity-50"
                   >
                     Request additional review
                   </button>
@@ -459,14 +465,14 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => submitAction(rec, 'rerun_detection')}
-                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B4332] hover:bg-[#EFF6F2] disabled:opacity-50"
+                    className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-terracotta-deep hover:bg-success-tint disabled:opacity-50"
                   >
                     Re-run Detector
                   </button>
                   <button
                     type="button"
                     onClick={() => openEvidenceAndHistory(rec)}
-                    className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#1C1917] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#292524]"
+                    className="order-first inline-flex items-center gap-1 rounded-full border border-terracotta bg-terracotta px-3 py-1 text-[11px] font-medium text-white hover:bg-terracotta-hover"
                   >
                     <History className="h-3 w-3" />
                     Evidence &amp; History
@@ -481,22 +487,22 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
       {/* Mandatory Reason Modal for Manual Override */}
       {overrideTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-elevated space-y-4">
+          <div className="w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-lift space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#1C1917]">Override Reason Required</h3>
+              <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">Override Reason Required</h3>
               <button
                 type="button"
                 onClick={() => setOverrideTarget(null)}
-                className="rounded p-1 text-[#78716C] hover:bg-[#F7F6F2]"
+                className="rounded-full p-1 text-muted hover:bg-sandstone/60"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-xs text-[#57534E]">
+            <p className="text-xs text-muted">
               Overriding automated status{' '}
               <strong className="font-mono">
                 {overrideTarget.record.automatedDecision?.disclosureStatus}
@@ -510,13 +516,13 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
               value={overrideReason}
               onChange={(e) => setOverrideReason(e.target.value)}
               placeholder="Explain why this automated status is being overridden..."
-              className="w-full rounded-lg border border-[#D6D3CD] p-3 text-xs focus:border-[#1B4332] focus:outline-none"
+              className="w-full rounded-lg border border-line p-3 text-xs focus:border-terracotta focus:outline-none"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setOverrideTarget(null)}
-                className="rounded-lg border border-[#D6D3CD] px-3 py-1.5 text-xs font-semibold text-[#57534E]"
+                className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-muted"
               >
                 Cancel
               </button>
@@ -526,7 +532,7 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
                 onClick={() =>
                   submitAction(overrideTarget.record, overrideTarget.action, overrideReason)
                 }
-                className="rounded-lg bg-[#1B4332] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#143628] disabled:opacity-50"
+                className="rounded-full bg-terracotta px-4 py-1.5 text-xs font-medium text-white hover:bg-terracotta-hover disabled:opacity-50"
               >
                 Save Override
               </button>
@@ -538,22 +544,22 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
       {/* Evidence & Immutable History Drawer Modal */}
       {evidenceRecord && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#E5E2DC] bg-[#F7F6F2] shadow-elevated">
-            <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-white px-5 py-3.5">
+          <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-canvas shadow-lift">
+            <div className="flex items-center justify-between border-b border-line bg-surface px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <FileSearch className="h-4 w-4 text-[#1B4332]" />
-                <h3 className="text-sm font-bold text-[#1C1917]">
+                <FileSearch className="h-4 w-4 text-terracotta-deep" />
+                <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">
                   Evidence &amp; Disclosure History — {evidenceRecord.disclosure.imageName}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setEvidenceRecord(null)}
-                className="rounded p-1 text-[#78716C] hover:bg-[#F7F6F2]"
+                className="rounded-full p-1 text-muted hover:bg-sandstone/60"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -561,91 +567,91 @@ export const AdminTransparencyPanel: React.FC<AdminTransparencyPanelProps> = ({
 
             <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
+                <div className="rounded-xl border border-line bg-surface p-3.5 space-y-1">
+                  <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
                     Original Automated Result (Preserved)
                   </span>
-                  <p className="font-mono font-bold text-[#1C1917]">
+                  <p className="font-mono font-medium text-espresso">
                     {evidenceRecord.disclosure.automatedDecision?.disclosureStatus}
                   </p>
-                  <p className="text-[11px] text-[#57534E]">
+                  <p className="text-[11px] text-muted">
                     Source: {evidenceRecord.disclosure.automatedDecision?.evidenceSource}
                   </p>
-                  <p className="text-[11px] text-[#78716C]">
+                  <p className="text-[11px] text-muted">
                     {evidenceRecord.disclosure.automatedDecision?.explanationDetail}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
+                <div className="rounded-xl border border-line bg-surface p-3.5 space-y-1">
+                  <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
                     Final Admin Decision
                   </span>
                   {evidenceRecord.disclosure.adminDecision ? (
                     <>
-                      <p className="inline-flex items-center gap-1 font-mono font-bold text-[#1B4332]">
+                      <p className="inline-flex items-center gap-1 font-mono font-medium text-terracotta-deep">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {evidenceRecord.disclosure.adminDecision.disclosureStatus}
                       </p>
-                      <p className="text-[11px] text-[#1C1917]">
+                      <p className="text-[11px] text-espresso">
                         Reason: {evidenceRecord.disclosure.adminDecision.reason}
                       </p>
-                      <p className="text-[10px] text-[#78716C]">
+                      <p className="text-[10px] text-muted">
                         By @{evidenceRecord.disclosure.adminDecision.adminUsername}
                       </p>
                     </>
                   ) : (
-                    <p className="text-[11px] text-[#78716C]">
+                    <p className="text-[11px] text-muted">
                       No manual admin override applied yet.
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 space-y-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
+              <div className="rounded-xl border border-line bg-surface p-3.5 space-y-1.5">
+                <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
                   Provenance &amp; Integrity Hash
                 </span>
-                <p className="font-mono text-[11px] text-[#44403C] break-all">
+                <p className="font-mono text-[11px] text-muted break-all">
                   SHA-256: {evidenceRecord.disclosure.imageHash} (v
                   {evidenceRecord.disclosure.imageVersion})
                 </p>
-                <p className="text-[11px] text-[#57534E]">
+                <p className="text-[11px] text-muted">
                   {evidenceRecord.disclosure.provenance?.notes}
                 </p>
                 {evidenceRecord.disclosure.detectorExplanation && (
-                  <p className="text-[11px] text-[#57534E]">
+                  <p className="text-[11px] text-muted">
                     <strong>Detector:</strong> {evidenceRecord.disclosure.detectorExplanation} (
                     {evidenceRecord.disclosure.calibrationStatus})
                   </p>
                 )}
               </div>
 
-              <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 space-y-2.5">
-                <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
+              <div className="rounded-xl border border-line bg-surface p-3.5 space-y-2.5">
+                <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-muted">
                   <Clock className="h-3.5 w-3.5" />
                   Immutable Audit Timeline
                 </span>
                 {loadingHistory ? (
-                  <p className="text-xs text-[#78716C]">Loading audit entries…</p>
+                  <p className="text-xs text-muted">Loading audit entries…</p>
                 ) : evidenceRecord.history.length === 0 ? (
-                  <p className="text-xs text-[#78716C]">No history records recorded yet.</p>
+                  <p className="text-xs text-muted">No history records recorded yet.</p>
                 ) : (
-                  <ul className="divide-y divide-[#F0EDE8]">
+                  <ul className="divide-y divide-line">
                     {evidenceRecord.history.map((h) => (
                       <li key={h.id} className="py-2 space-y-0.5">
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-[#1C1917]">
+                          <span className="font-medium text-espresso">
                             {h.eventType} —{' '}
                             <span className="font-mono">{h.newStatus}</span>
                             {h.previousStatus && h.previousStatus !== h.newStatus
                               ? ` (from ${h.previousStatus})`
                               : ''}
                           </span>
-                          <span className="font-mono text-[10px] text-[#78716C]">
+                          <span className="font-mono text-[10px] text-muted">
                             v{h.imageVersion} • {new Date(h.createdAt).toLocaleString()}
                           </span>
                         </div>
-                        {h.reason && <p className="text-[11px] text-[#57534E]">{h.reason}</p>}
+                        {h.reason && <p className="text-[11px] text-muted">{h.reason}</p>}
                       </li>
                     ))}
                   </ul>

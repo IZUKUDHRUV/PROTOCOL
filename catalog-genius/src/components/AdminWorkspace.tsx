@@ -48,7 +48,7 @@ import { AdminTransparencyPanel } from './AdminTransparencyPanel';
 import { AdminUnifiedStudio, UnifiedStudioStep } from './AdminUnifiedStudio';
 import { ShopifyExportModal } from './ShopifyExportModal';
 import { ShopifyExportModule } from './ShopifyExportModule';
-import { UserStorefrontView } from './UserStorefrontView';
+import { StorefrontBuilder } from './builder/StorefrontBuilder';
 
 export type AdminTab =
   | 'overview'
@@ -224,7 +224,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     }
   };
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState<boolean | null>(null);
+  // The storefront builder needs the width, so the navigation starts as icons there.
+  const sidebarCollapsed = sidebarPinned ?? activeTab === 'storefront';
 
   const navItems = [
     { id: 'overview', label: 'Dashboard', Icon: LayoutGrid },
@@ -250,28 +252,26 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
   return (
     <div
-      className={`astryx-shell flex flex-col lg:flex-row gap-6 ${
-        activeTab !== 'storefront' ? 'noire-admin-scope' : ''
-      }`}
+      className={`flex flex-col lg:flex-row ${activeTab === 'storefront' ? 'gap-4' : 'gap-6'}`}
     >
-      {/* Astryx Left SideNav (Desktop) */}
+      {/* Desktop navigation */}
       <aside
-        aria-label="Astryx workspace navigation"
-        className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-20 lg:self-start rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 shadow-sm transition-all ${
+        aria-label="Workspace navigation"
+        className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-20 lg:self-start rounded-xl border border-line bg-surface p-3 shadow-soft transition-all ${
           sidebarCollapsed ? 'w-[68px]' : 'w-60'
         }`}
       >
-        <div className="flex items-center justify-between px-2 py-1.5 mb-3 border-b border-[var(--astryx-border)]">
+        <div className="flex items-center justify-between px-2 py-1.5 mb-3 border-b border-line">
           {!sidebarCollapsed && (
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--astryx-muted)]">
+            <span className="text-xs font-medium uppercase tracking-widest text-muted">
               Workspace
             </span>
           )}
           <button
             type="button"
-            onClick={() => setSidebarCollapsed((c) => !c)}
+            onClick={() => setSidebarPinned(!sidebarCollapsed)}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="p-1.5 rounded-lg text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]"
+            className="p-1.5 rounded-full text-muted hover:text-espresso"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -288,10 +288,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 type="button"
                 title={label}
                 onClick={() => onChangeTab(id as AdminTab)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-semibold transition ${
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                   active
-                    ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
-                    : 'text-[var(--astryx-muted)] hover:bg-[var(--astryx-surface)] hover:text-[var(--astryx-text)]'
+                    ? 'bg-sandstone text-espresso'
+                    : 'text-muted hover:bg-canvas hover:text-espresso'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -303,9 +303,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       </aside>
 
       {/* Main Content Column */}
-      <div className="flex-1 min-w-0 space-y-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-6">
         {/* Mobile / Tablet Compact Navigation */}
-        <div className="flex lg:hidden flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-[var(--astryx-border)]">
+        <div className="flex lg:hidden flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-line">
           {navItems.map(({ id, label, Icon }) => {
             const active =
               activeTab === id ||
@@ -316,10 +316,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 key={id}
                 type="button"
                 onClick={() => onChangeTab(id as AdminTab)}
-                className={`inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
                   active
-                    ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)]'
-                    : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
+                    ? 'bg-sandstone text-espresso'
+                    : 'text-muted hover:text-espresso'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -329,26 +329,26 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           })}
         </div>
 
-        {/* Astryx Global Workspace Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border astryx-surface px-5 py-3.5">
+        {/* Workspace header. The storefront builder has its own toolbar. */}
+        <div className={`${activeTab === 'storefront' ? 'hidden' : 'flex'} flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-3.5`}>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">
-              Catalog Genius · Astryx Workspace
+            <p className="text-[11px] font-medium uppercase tracking-widest text-muted">
+              Catalog Genius workspace
             </p>
-            <h2 className="text-lg font-bold tracking-tight">{activeNavMeta.label}</h2>
+            <h2 className="font-serif text-2xl font-medium tracking-tight">{activeNavMeta.label}</h2>
           </div>
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsExportOpen(true)}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] px-3.5 py-2 text-xs font-semibold hover:opacity-90"
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-line bg-sandstone px-3.5 py-2 text-xs font-medium hover:opacity-90"
             >
               Export to Shopify
             </button>
             <button
               type="button"
               onClick={onCreateProduct}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[var(--astryx-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--astryx-accent-fg)] hover:opacity-90"
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full bg-terracotta px-3.5 py-2 text-xs font-medium text-white hover:bg-terracotta-hover"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               New Product
@@ -361,50 +361,50 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {activeTab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
+            <div className="cg-btn rounded-xl border border-line bg-surface p-4 hover:border-terracotta">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
                 <span>Canonical Products</span>
-                <Package className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />
+                <Package className="h-4 w-4 text-terracotta-deep" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
+              <p className="mt-2 font-serif text-3xl text-espresso font-medium lining-nums">
                 {metrics.totalProducts}
               </p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+              <p className="mt-1 text-xs text-muted">
                 {metrics.published} published • {metrics.hidden} drafts
               </p>
             </div>
 
-            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
+            <div className="cg-btn rounded-xl border border-line bg-surface p-4 hover:border-terracotta">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
                 <span>Authenticity Alerts</span>
-                <AlertTriangle className="h-4 w-4 text-[var(--cg-warning)]" aria-hidden="true" />
+                <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">{metrics.flagged}</p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Needs review or flagged photos</p>
+              <p className="mt-2 font-serif text-3xl text-espresso font-medium lining-nums">{metrics.flagged}</p>
+              <p className="mt-1 text-xs text-muted">Needs review or flagged photos</p>
             </div>
 
-            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
+            <div className="cg-btn rounded-xl border border-line bg-surface p-4 hover:border-terracotta">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
                 <span>Images Tracked</span>
-                <ShieldCheck className="h-4 w-4 text-[var(--cg-success)]" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
+              <p className="mt-2 font-serif text-3xl text-espresso font-medium lining-nums">
                 {products.reduce((s, p) => s + p.images.length, 0)}
               </p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Individual image disclosures</p>
+              <p className="mt-1 text-xs text-muted">Individual image disclosures</p>
             </div>
 
-            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
+            <div className="cg-btn rounded-xl border border-line bg-surface p-4 hover:border-terracotta">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
                 <span>Catalog Value</span>
-                <IndianRupee className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />
+                <IndianRupee className="h-4 w-4 text-terracotta-deep" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[var(--cg-text)]">
+              <p className="mt-2 font-serif text-3xl text-espresso font-medium lining-nums">
                 {formatCents(
                   products.reduce((s, p) => s + getPriceNum(p) * Math.max(1, p.stockQty ?? 1), 0)
                 )}
               </p>
-              <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+              <p className="mt-1 text-xs text-muted">
                 {products.reduce((s, p) => s + Math.max(1, p.stockQty ?? 1), 0)} units in stock •{' '}
                 {formatCents(orders.reduce((s, o) => s + Number(o.totalCents || 0), 0))} revenue
               </p>
@@ -416,47 +416,47 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => onChangeTab('studio-hub')}
-              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
+              className="cg-btn flex items-center justify-between rounded-xl border border-line bg-surface p-4 text-left hover:border-terracotta"
             >
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
+                <p className="font-serif text-base font-medium tracking-tight text-espresso">
                   1. AI Studio — Product Creation
                 </p>
-                <p className="mt-0.5 text-xs text-[var(--cg-text-muted)]">
+                <p className="mt-0.5 text-xs text-muted">
                   Input → Generate Views → Fidelity → Listing Copy
                 </p>
               </div>
-              <ArrowUpRight className="h-4 w-4 text-[var(--cg-accent)] shrink-0" aria-hidden="true" />
+              <ArrowUpRight className="h-4 w-4 text-terracotta-deep shrink-0" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => onChangeTab('transparency')}
-              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
+              className="cg-btn flex items-center justify-between rounded-xl border border-line bg-surface p-4 text-left hover:border-terracotta"
             >
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
+                <p className="font-serif text-base font-medium tracking-tight text-espresso">
                   2. Authenticity &amp; Forensics Lab
                 </p>
-                <p className="mt-0.5 text-xs text-[var(--cg-text-muted)]">
+                <p className="mt-0.5 text-xs text-muted">
                   Heatmaps, C2PA, compression &amp; Review Copilot
                 </p>
               </div>
-              <ArrowUpRight className="h-4 w-4 text-[var(--cg-accent)] shrink-0" aria-hidden="true" />
+              <ArrowUpRight className="h-4 w-4 text-terracotta-deep shrink-0" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => onChangeTab('shopify-export')}
-              className="cg-btn flex items-center justify-between rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 text-left hover:border-[var(--cg-accent)]"
+              className="cg-btn flex items-center justify-between rounded-xl border border-line bg-surface p-4 text-left hover:border-terracotta"
             >
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[var(--cg-text)]">
+                <p className="font-serif text-base font-medium tracking-tight text-espresso">
                   3. Export to Shopify &amp; Woo
                 </p>
-                <p className="mt-0.5 text-xs text-[var(--cg-text-muted)]">
+                <p className="mt-0.5 text-xs text-muted">
                   Validated 32-column CSV, Admin API &amp; ZIP bundle
                 </p>
               </div>
-              <ArrowUpRight className="h-4 w-4 text-[var(--cg-accent)] shrink-0" aria-hidden="true" />
+              <ArrowUpRight className="h-4 w-4 text-terracotta-deep shrink-0" aria-hidden="true" />
             </button>
           </div>
 
@@ -470,11 +470,11 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         <div className="space-y-4">
 
           {/* Product Inventory Table */}
-          <section className="overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-card">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] px-5 py-4">
+          <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-soft">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div>
-                <h2 className="text-sm font-bold text-[#1C1917]">Products &amp; Inventory</h2>
-                <p className="text-xs text-[#78716C]">
+                <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">Products &amp; Inventory</h2>
+                <p className="text-xs text-muted">
                   Edit price, stock, storefront visibility, or screening status inline.
                 </p>
               </div>
@@ -482,10 +482,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setLowStockOnly((v) => !v)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                  className={`rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
                     lowStockOnly
-                      ? 'border-[#A85D35] bg-[#A85D35] text-white'
-                      : 'border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] hover:text-[#1C1917]'
+                      ? 'border-line-strong bg-sandstone text-espresso'
+                      : 'border-line bg-canvas text-muted hover:text-espresso'
                   }`}
                 >
                   Low Stock (≤ 3)
@@ -493,30 +493,30 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setNeedsReviewOnly((v) => !v)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                  className={`rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
                     needsReviewOnly
-                      ? 'border-[#A85D35] bg-[#A85D35] text-white'
-                      : 'border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] hover:text-[#1C1917]'
+                      ? 'border-line-strong bg-sandstone text-espresso'
+                      : 'border-line bg-canvas text-muted hover:text-espresso'
                   }`}
                 >
                   Needs Review
                 </button>
                 <div className="relative w-full sm:w-56">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A8A29E]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
                   <input
                     type="search"
                     value={productQuery}
                     onChange={(e) => setProductQuery(e.target.value)}
                     placeholder="Filter products…"
-                    className="w-full rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] py-1.5 pl-8 pr-3 text-xs focus:border-[#1B4332] focus:bg-white focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-paper py-1.5 pl-8 pr-3 text-xs focus:border-terracotta focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
             {selectedIds.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E2DC] bg-[#F8F7F3] px-5 py-2.5 text-xs">
-                <span className="font-semibold text-[#191919]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-5 py-2.5 text-xs">
+                <span className="font-medium text-espresso">
                   {selectedIds.length} product(s) selected
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -524,7 +524,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void runBulkVisibility(true)}
-                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 font-semibold text-[#191919] hover:bg-[#EEECE5] disabled:opacity-50"
+                    className="rounded-full border border-line bg-surface px-2.5 py-1 font-medium text-espresso hover:bg-sandstone disabled:opacity-50"
                   >
                     Publish Selected
                   </button>
@@ -532,7 +532,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void runBulkVisibility(false)}
-                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 font-semibold text-[#191919] hover:bg-[#EEECE5] disabled:opacity-50"
+                    className="rounded-full border border-line bg-surface px-2.5 py-1 font-medium text-espresso hover:bg-sandstone disabled:opacity-50"
                   >
                     Hide Selected
                   </button>
@@ -540,7 +540,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => setIsExportOpen(true)}
-                    className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 font-semibold text-[#191919] hover:bg-[#EEECE5] disabled:opacity-50"
+                    className="rounded-full border border-line bg-surface px-2.5 py-1 font-medium text-espresso hover:bg-sandstone disabled:opacity-50"
                   >
                     Export Shopify CSV
                   </button>
@@ -565,7 +565,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         },
                       })
                     }
-                    className="rounded-lg bg-[#B83C32] px-2.5 py-1 font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                    className="rounded-full bg-danger px-2.5 py-1 font-medium text-white hover:opacity-90 disabled:opacity-50"
                   >
                     Delete Selected
                   </button>
@@ -574,7 +574,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             )}
 
             {filteredProducts.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#78716C] space-y-2">
+              <div className="py-12 text-center text-xs text-muted space-y-2">
                 <p>
                   {products.length === 0
                     ? 'No products yet. Click "New Product" to add your first listing.'
@@ -588,7 +588,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                       setNeedsReviewOnly(false);
                       setProductQuery('');
                     }}
-                    className="text-xs font-semibold text-[#A85D35] hover:underline"
+                    className="text-xs font-medium text-terracotta-deep hover:underline"
                   >
                     Clear filters
                   </button>
@@ -597,9 +597,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#E5E2DC] bg-[#FAF9F6] text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
+                  <thead className="border-b border-line bg-canvas text-[11px] font-medium uppercase tracking-widest text-muted">
                     <tr>
-                      <th className="w-9 px-4 py-3">
+                      <th className="w-9 px-3 py-3">
                         <input
                           type="checkbox"
                           aria-label="Select all visible products"
@@ -618,53 +618,53 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                           }}
                         />
                       </th>
-                      <th className="px-4 py-3">
+                      <th className="px-3 py-3">
                         <button
                           type="button"
                           onClick={() => toggleSortCol('title')}
-                          className="inline-flex items-center gap-1 hover:text-[#1C1917]"
+                          className="inline-flex items-center gap-1 uppercase tracking-widest hover:text-espresso"
                         >
                           Product <ArrowDownUp className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-4 py-3">Visibility</th>
-                      <th className="px-4 py-3">
+                      <th className="px-3 py-3">Visibility</th>
+                      <th className="px-3 py-3">
                         <button
                           type="button"
                           onClick={() => toggleSortCol('price')}
-                          className="inline-flex items-center gap-1 hover:text-[#1C1917]"
+                          className="inline-flex items-center gap-1 uppercase tracking-widest hover:text-espresso"
                         >
                           Price <ArrowDownUp className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-4 py-3">
+                      <th className="px-3 py-3">
                         <button
                           type="button"
                           onClick={() => toggleSortCol('stock')}
-                          className="inline-flex items-center gap-1 hover:text-[#1C1917]"
+                          className="inline-flex items-center gap-1 uppercase tracking-widest hover:text-espresso"
                         >
                           Stock <ArrowDownUp className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-4 py-3">
+                      <th className="px-3 py-3">
                         <button
                           type="button"
                           onClick={() => toggleSortCol('status')}
-                          className="inline-flex items-center gap-1 hover:text-[#1C1917]"
+                          className="inline-flex items-center gap-1 uppercase tracking-widest hover:text-espresso"
                         >
                           Status <ArrowDownUp className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      <th className="px-3 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F0EDE8]">
+                  <tbody className="divide-y divide-line">
                     {filteredProducts.map((p) => {
                       const cover = p.images.find((i) => i.isPrimary) || p.images[0];
                       const checked = selectedIds.includes(p.id);
                       return (
-                        <tr key={p.id} className={checked ? 'bg-[#EEECE5]/60' : 'hover:bg-[#FAF9F6]'}>
-                          <td className="px-4 py-3">
+                        <tr key={p.id} className={checked ? 'bg-sandstone/60' : 'hover:bg-sandstone/60'}>
+                          <td className="px-3 py-3">
                             <input
                               type="checkbox"
                               aria-label={`Select ${p.generatedTitle}`}
@@ -676,31 +676,31 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               }
                             />
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-3 max-w-xs">
+                          <td className="px-3 py-3">
+                            <div className="flex items-center gap-3 max-w-[15rem]">
                               {cover ? (
                                 <img
                                   src={cover.url}
                                   alt=""
-                                  className="h-9 w-9 rounded border border-[#E5E2DC] object-contain bg-[#FAF9F6] shrink-0"
+                                  className="h-9 w-9 rounded-lg border border-line object-contain bg-canvas shrink-0"
                                 />
                               ) : (
-                                <div className="flex h-9 w-9 items-center justify-center rounded border border-[#E5E2DC] bg-[#F7F6F2] text-[10px] text-[#A8A29E] shrink-0">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-canvas text-[10px] text-muted shrink-0">
                                   Img
                                 </div>
                               )}
                               <div className="min-w-0">
-                                <p className="truncate font-semibold text-[#1C1917]">
+                                <p className="truncate font-medium text-espresso">
                                   {p.generatedTitle}
                                 </p>
-                                <p className="truncate text-[11px] text-[#78716C]">
+                                <p className="truncate text-[11px] text-muted">
                                   {p.generatedCategory}
                                 </p>
                               </div>
                             </div>
                           </td>
 
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3">
                             <button
                               type="button"
                               onClick={() =>
@@ -713,10 +713,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                   !p.isPublished ? 'Published to storefront.' : 'Hidden from storefront.'
                                 )
                               }
-                              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                                 p.isPublished
-                                  ? 'border-[#C2DDD0] bg-[#EFF6F2] text-[#1B4332]'
-                                  : 'border-[#E5E2DC] bg-[#F7F6F2] text-[#57534E]'
+                                  ? 'border-success-line bg-success-tint text-success'
+                                  : 'border-line bg-canvas text-muted'
                               }`}
                             >
                               {p.isPublished ? (
@@ -731,7 +731,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                             </button>
                           </td>
 
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3">
                             <input
                               type="text"
                               defaultValue={p.askingPrice}
@@ -745,11 +745,11 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                   );
                                 }
                               }}
-                              className="w-24 rounded border border-[#D6D3CD] px-2 py-1 font-mono text-xs font-medium"
+                              className="w-24 rounded-lg border border-line px-2 py-1 font-mono text-xs font-medium"
                             />
                           </td>
 
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3">
                             <input
                               type="number"
                               min={0}
@@ -764,11 +764,11 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                   );
                                 }
                               }}
-                              className="w-16 rounded border border-[#D6D3CD] px-2 py-1 font-mono text-xs font-medium"
+                              className="w-14 rounded-lg border border-line px-2 py-1 font-mono text-xs font-medium"
                             />
                           </td>
 
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3">
                             <select
                               value={p.authenticity.status}
                               onChange={(e) =>
@@ -783,7 +783,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                   `Updated status to ${e.target.value}.`
                                 )
                               }
-                              className="rounded border border-[#D6D3CD] bg-white px-2 py-1 text-[11px] font-medium"
+                              className="rounded-lg border border-line bg-paper px-2 py-1 text-[11px] font-medium"
                             >
                               {AUTH_STATUSES.map((s) => (
                                 <option key={s} value={s}>
@@ -793,7 +793,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                             </select>
                           </td>
 
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-3 py-3 text-right">
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
@@ -801,7 +801,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                   onSelectProduct(p.id);
                                   onChangeTab('builder');
                                 }}
-                                className="inline-flex items-center gap-1 rounded bg-[#1C1917] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#292524]"
+                                className="inline-flex items-center gap-1 rounded-full border border-line-strong px-2.5 py-1 text-[11px] font-medium text-espresso hover:bg-sandstone"
                               >
                                 Edit <ArrowUpRight className="h-3 w-3" />
                               </button>
@@ -815,7 +815,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                   })
                                 }
                                 aria-label={`Delete ${p.generatedTitle}`}
-                                className="rounded border border-[#D6D3CD] p-1 text-[#78716C] hover:text-[#991B1B]"
+                                className="rounded-full border border-line p-1 text-muted hover:text-danger"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -861,17 +861,17 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {/* AUTHENTICITY & TRUST (Forensics Lab + Disclosures + Customer Review AI) */}
       {(activeTab === 'transparency' || activeTab === 'review-chat') && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 border border-[#262626] bg-[#121212] p-2">
+          <div className="rounded-xl flex flex-wrap items-center gap-2 border border-line bg-surface p-2">
             <button
               type="button"
               onClick={() => {
                 setTrustSubView('disclosures');
                 onChangeTab('transparency');
               }}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+              className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium ${
                 activeTab !== 'review-chat' && trustSubView === 'disclosures'
-                  ? 'border-white bg-white text-[#0A0A0A]'
-                  : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA] hover:text-white'
+                  ? 'border-line-strong bg-sandstone text-espresso'
+                  : 'border-line bg-canvas text-muted hover:text-espresso'
               }`}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -883,10 +883,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 setTrustSubView('review-ai');
                 onChangeTab('review-chat');
               }}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+              className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium ${
                 activeTab === 'review-chat' || trustSubView === 'review-ai'
-                  ? 'border-white bg-white text-[#0A0A0A]'
-                  : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA] hover:text-white'
+                  ? 'border-line-strong bg-sandstone text-espresso'
+                  : 'border-line bg-canvas text-muted hover:text-espresso'
               }`}
             >
               <MessageSquareText className="h-3.5 w-3.5" />
@@ -966,11 +966,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
       {/* STOREFRONT PREVIEW TAB */}
       {activeTab === 'storefront' && (
-        <UserStorefrontView
-          user={currentUser}
+        <StorefrontBuilder
           products={products}
-          orders={orders}
           onOrderPlaced={onOrderPlaced}
+          onEditProduct={(p) => {
+            onSelectProduct(p.id);
+            onChangeTab('builder');
+          }}
+          onOpenLedgerAdmin={() => onChangeTab('transparency')}
           onToast={onToast}
         />
       )}
@@ -978,27 +981,27 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {/* Confirmation Modal for Destructive Actions */}
       {confirmAction && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-none border border-[#333333] bg-[#121212] p-5 shadow-elevated space-y-4">
+          <div className="w-full max-w-sm rounded-xl border border-line bg-surface p-5 shadow-lift space-y-4">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white">{confirmAction.title}</h3>
+              <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">{confirmAction.title}</h3>
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
                 aria-label="Close confirmation"
               >
-                <X className="h-4 w-4 text-[#8E8E93]" />
+                <X className="h-4 w-4 text-muted" />
               </button>
             </div>
-            <p className="text-xs text-[#A1A1AA]">{confirmAction.message}</p>
+            <p className="text-xs text-muted">{confirmAction.message}</p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
-                className="rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white"
+                className="rounded-full border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-espresso"
               >
                 Cancel
               </button>
@@ -1009,7 +1012,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   setConfirmAction(null);
                   await fn();
                 }}
-                className="rounded-none bg-[#EF4444] px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white"
+                className="rounded-full bg-danger px-3.5 py-1.5 text-xs font-medium text-white"
               >
                 Confirm Delete
               </button>

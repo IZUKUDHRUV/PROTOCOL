@@ -99,22 +99,22 @@ export const ImageDisclosureModal: React.FC<ImageDisclosureModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="image-disclosure-title"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-none border border-[#333333] bg-[#0A0A0A] text-white shadow-elevated"
+        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-line bg-canvas text-espresso shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#262626] bg-[#121212] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-line bg-surface px-5 py-3.5">
           <div className="flex items-center gap-2 min-w-0">
-            <Info className="h-4 w-4 text-white shrink-0" aria-hidden="true" />
+            <Info className="h-4 w-4 text-espresso shrink-0" aria-hidden="true" />
             <h2
               id="image-disclosure-title"
-              className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-white"
+              className="font-serif truncate text-2xl text-espresso font-medium tracking-tight"
             >
               Image Origin &amp; AI Transparency
             </h2>
@@ -123,7 +123,7 @@ export const ImageDisclosureModal: React.FC<ImageDisclosureModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close disclosure explanation"
-            className="rounded-none p-1 text-[#A1A1AA] hover:bg-[#1F1F1F] hover:text-white"
+            className="rounded-full p-1 text-muted hover:bg-sandstone hover:text-espresso"
           >
             <X className="h-4 w-4" />
           </button>
@@ -131,15 +131,15 @@ export const ImageDisclosureModal: React.FC<ImageDisclosureModalProps> = ({
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {/* Image & Status Summary */}
-          <div className="flex items-center gap-3.5 rounded-none border border-[#262626] bg-[#121212] p-3.5">
+          <div className="flex items-center gap-3.5 rounded-xl border border-line bg-surface p-3.5">
             <img
               src={image.url}
               alt={image.angleLabel || image.name}
-              className="h-16 w-16 rounded-none border border-[#262626] bg-[#2A2A2A] object-contain p-1 shrink-0"
+              className="h-16 w-16 rounded-lg border border-line bg-sandstone object-contain p-1 shrink-0"
             />
             <div className="min-w-0 space-y-1.5">
-              <p className="truncate text-xs font-semibold uppercase tracking-[0.06em] text-white">{productTitle}</p>
-              <p className="text-[11px] text-[#8E8E93]">
+              <p className="truncate text-xs font-medium uppercase tracking-widest text-espresso">{productTitle}</p>
+              <p className="text-[11px] text-muted">
                 Photo: {image.angleLabel || image.name}
                 {activeDetail.imageVersion ? ` • v${activeDetail.imageVersion}` : ''}
               </p>
@@ -148,48 +148,48 @@ export const ImageDisclosureModal: React.FC<ImageDisclosureModalProps> = ({
           </div>
 
           {loading && (
-            <div className="flex items-center gap-2 text-[11px] text-[#8E8E93]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+            <div className="flex items-center gap-2 text-[11px] text-muted">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-espresso" />
               Refreshing disclosure record…
             </div>
           )}
 
           {/* Meaning & Determination */}
-          <div className="space-y-2 rounded-none border border-[#262626] bg-[#121212] p-4 text-xs">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
+          <div className="space-y-2 rounded-xl border border-line bg-surface p-4 text-xs">
+            <h3 className="text-[11px] font-medium uppercase tracking-widest text-muted">
               What This Means
             </h3>
-            <p className="leading-relaxed text-white font-medium">
+            <p className="leading-relaxed text-espresso font-medium">
               {activeDetail.determinationSummary}
             </p>
             {activeDetail.description &&
               activeDetail.description !== activeDetail.determinationSummary && (
-                <p className="leading-relaxed text-[#A1A1AA]">{activeDetail.description}</p>
+                <p className="leading-relaxed text-muted">{activeDetail.description}</p>
               )}
           </div>
 
           {/* Evidence Checkpoints */}
-          <div className="space-y-2 rounded-none border border-[#262626] bg-[#121212] p-4 text-xs">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
+          <div className="space-y-2 rounded-xl border border-line bg-surface p-4 text-xs">
+            <h3 className="text-[11px] font-medium uppercase tracking-widest text-muted">
               How This Status Was Determined
             </h3>
-            <dl className="divide-y divide-[#1F1F1F]">
+            <dl className="divide-y divide-line">
               <div className="flex items-center justify-between py-1.5">
-                <dt className="text-[#8E8E93]">Disclosure Basis</dt>
-                <dd className="font-semibold text-white">{activeDetail.evidenceBasis}</dd>
+                <dt className="text-muted">Disclosure Basis</dt>
+                <dd className="font-medium text-espresso">{activeDetail.evidenceBasis}</dd>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <dt className="text-[#8E8E93]">Seller-Declared vs Independently Supported</dt>
-                <dd className="inline-flex items-center gap-1 font-semibold text-white">
+                <dt className="text-muted">Seller-Declared vs Independently Supported</dt>
+                <dd className="inline-flex items-center gap-1 font-medium text-espresso">
                   {activeDetail.isIndependentlySupported ? (
                     <>
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#34D399]" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-success" />
                       Independently supported
                     </>
                   ) : activeDetail.isSellerDeclared ||
                     status === 'SELLER_DECLARED_ORIGINAL' ? (
                     <>
-                      <AlertCircle className="h-3.5 w-3.5 text-[#FBBF24]" />
+                      <AlertCircle className="h-3.5 w-3.5 text-warning" />
                       Seller-declared only
                     </>
                   ) : (
@@ -198,11 +198,11 @@ export const ImageDisclosureModal: React.FC<ImageDisclosureModalProps> = ({
                 </dd>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <dt className="text-[#8E8E93]">Provenance Credentials (C2PA)</dt>
-                <dd className="inline-flex items-center gap-1 font-semibold text-white">
+                <dt className="text-muted">Provenance Credentials (C2PA)</dt>
+                <dd className="inline-flex items-center gap-1 font-medium text-espresso">
                   {activeDetail.provenanceVerified ? (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#34D399]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                       Verified claim present
                     </>
                   ) : (
@@ -211,20 +211,20 @@ export const ImageDisclosureModal: React.FC<ImageDisclosureModalProps> = ({
                 </dd>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <dt className="text-[#8E8E93]">AI Detection Performed</dt>
-                <dd className="font-semibold text-white">
+                <dt className="text-muted">AI Detection Performed</dt>
+                <dd className="font-medium text-espresso">
                   {activeDetail.detectorPerformed ? 'Yes (automated analysis)' : 'No'}
                 </dd>
               </div>
               {activeDetail.hasGenerationRecord && (
                 <div className="flex items-center justify-between py-1.5">
-                  <dt className="text-[#8E8E93]">Generation Record</dt>
-                  <dd className="font-semibold text-[#34D399]">Available on file</dd>
+                  <dt className="text-muted">Generation Record</dt>
+                  <dd className="font-medium text-success">Available on file</dd>
                 </div>
               )}
               <div className="flex items-center justify-between py-1.5">
-                <dt className="text-[#8E8E93]">Assigned</dt>
-                <dd className="font-mono text-[11px] text-[#A1A1AA]">
+                <dt className="text-muted">Assigned</dt>
+                <dd className="font-mono text-[11px] text-muted">
                   {new Date(activeDetail.assignedAt).toLocaleString()}
                 </dd>
               </div>
@@ -232,10 +232,10 @@ export const ImageDisclosureModal: React.FC<ImageDisclosureModalProps> = ({
           </div>
 
           {/* Limitations */}
-          <div className="flex items-start gap-2.5 rounded-none border border-[#262626] bg-[#161616] p-3.5 text-[11px] text-[#A1A1AA]">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#8E8E93]" aria-hidden="true" />
+          <div className="flex items-start gap-2.5 rounded-xl border border-line bg-canvas p-3.5 text-[11px] text-muted">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
             <div>
-              <p className="font-semibold uppercase tracking-wider text-white">Important Limitations</p>
+              <p className="font-medium uppercase tracking-widest text-espresso">Important Limitations</p>
               <p className="mt-0.5 leading-relaxed">{activeDetail.limitation}</p>
             </div>
           </div>

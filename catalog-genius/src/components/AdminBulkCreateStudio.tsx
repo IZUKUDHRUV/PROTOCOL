@@ -305,36 +305,36 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
     <div className="space-y-6">
       {/* KPI Summary */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-xl border astryx-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Queued Products</p>
-          <p className="mt-1 text-2xl font-bold">{draftItems.length}</p>
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Queued Products</p>
+          <p className="mt-1 font-serif text-3xl font-medium tracking-tight">{draftItems.length}</p>
         </div>
-        <div className="rounded-xl border astryx-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Last Job Succeeded</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-400">{latestJob?.succeededCount ?? 0}</p>
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Last Job Succeeded</p>
+          <p className="mt-1 font-serif text-3xl font-medium tracking-tight text-success">{latestJob?.succeededCount ?? 0}</p>
         </div>
-        <div className="rounded-xl border astryx-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Last Job Failed</p>
-          <p className="mt-1 text-2xl font-bold text-red-400">{latestJob?.failedCount ?? 0}</p>
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Last Job Failed</p>
+          <p className="mt-1 font-serif text-3xl font-medium tracking-tight text-danger">{latestJob?.failedCount ?? 0}</p>
         </div>
-        <div className="rounded-xl border astryx-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Est. Credit Cost</p>
-          <p className="mt-1 text-2xl font-bold">{estimatedCost}</p>
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Est. Credit Cost</p>
+          <p className="mt-1 font-serif text-3xl font-medium tracking-tight">{estimatedCost}</p>
         </div>
-        <div className="rounded-xl border astryx-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">Remaining Credits</p>
-          <p className="mt-1 text-2xl font-bold">{remainingCredits}</p>
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Remaining Credits</p>
+          <p className="mt-1 font-serif text-3xl font-medium tracking-tight">{remainingCredits}</p>
         </div>
       </div>
 
       {/* Single-Prompt AI Orchestrator + Spreadsheet Import */}
-      <div className="rounded-xl border astryx-surface p-5 space-y-4">
+      <div className="rounded-xl border border-line bg-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold flex items-center gap-2">
+            <h3 className="font-serif text-lg flex items-center gap-2 font-medium tracking-tight">
               <Layers className="h-4 w-4" /> Bulk AI Catalog Studio (Excel .xlsx &amp; CSV)
             </h3>
-            <p className="text-xs text-[var(--astryx-muted)] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Upload an .xlsx or .csv spreadsheet (or drag &amp; drop photos), map columns, and run one natural-language instruction across your catalog.
             </p>
           </div>
@@ -342,11 +342,11 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
             <button
               type="button"
               onClick={handleLoadExistingProducts}
-              className="rounded-lg border border-[var(--astryx-border)] px-3 py-2 text-xs font-semibold hover:opacity-80"
+              className="rounded-full border border-line px-3 py-2 text-xs font-medium hover:opacity-80"
             >
               Load Existing Catalog
             </button>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--astryx-border)] px-3 py-2 text-xs font-semibold hover:opacity-80">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-2 text-xs font-medium hover:opacity-80">
               <FileSpreadsheet className="h-3.5 w-3.5" /> Import .XLSX / .CSV
               <input
                 type="file"
@@ -360,15 +360,15 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
 
         {/* Flexible Column Mapping Drawer */}
         {parsedSheet && (
-          <div className="rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-4 space-y-3">
+          <div className="rounded-lg border border-line bg-sandstone p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-bold">
+              <p className="text-xs font-medium">
                 Map Columns from {parsedSheet.fileName} ({parsedSheet.rows.length} rows)
               </p>
               <button
                 type="button"
                 onClick={applyMappedSpreadsheet}
-                className="rounded-lg bg-[var(--astryx-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--astryx-accent-fg)]"
+                className="rounded-full bg-terracotta px-3 py-1.5 text-xs font-medium text-white"
               >
                 Apply Mapping &amp; Queue Rows
               </button>
@@ -376,7 +376,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
               {parsedSheet.headers.map((header, idx) => (
                 <label key={`${header}-${idx}`} className="block space-y-1">
-                  <span className="text-[11px] font-medium text-[var(--astryx-muted)] truncate block">
+                  <span className="text-[11px] font-medium text-muted truncate block">
                     {header}
                   </span>
                   <select
@@ -403,7 +403,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
 
         {/* Single Natural-Language Instruction */}
         <label className="block space-y-1.5">
-          <span className="text-xs font-semibold flex items-center gap-1.5">
+          <span className="text-xs font-medium flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5" /> Single-Prompt AI Orchestrator Instruction
           </span>
           <textarea
@@ -421,11 +421,11 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
             e.preventDefault();
             handleImageDrop(e.dataTransfer.files);
           }}
-          className="rounded-lg border border-dashed border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-5 text-center space-y-2"
+          className="rounded-lg border border-dashed border-line bg-sandstone p-5 text-center space-y-2"
         >
-          <Upload className="h-5 w-5 mx-auto text-[var(--astryx-muted)]" />
-          <p className="text-xs font-semibold">Drag &amp; drop multiple product images here</p>
-          <label className="inline-block cursor-pointer rounded-lg border border-[var(--astryx-border)] px-3 py-1.5 text-[11px] font-semibold">
+          <Upload className="h-5 w-5 mx-auto text-muted" />
+          <p className="text-xs font-medium">Drag &amp; drop multiple product images here</p>
+          <label className="inline-block cursor-pointer rounded-lg border border-line px-3 py-1.5 text-[11px] font-medium">
             Browse Images
             <input
               type="file"
@@ -439,7 +439,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold text-[var(--astryx-muted)]">Style Template:</span>
+            <span className="font-medium text-muted">Style Template:</span>
             <select
               value={styleTemplate}
               onChange={(e) => setStyleTemplate(e.target.value)}
@@ -455,7 +455,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               <button
                 type="button"
                 onClick={() => setDraftItems([])}
-                className="rounded-lg border border-[var(--astryx-border)] px-3 py-2 text-xs font-semibold text-[var(--astryx-muted)]"
+                className="rounded-full border border-line px-3 py-2 text-xs font-medium text-muted"
               >
                 Clear Queue
               </button>
@@ -464,7 +464,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               type="button"
               disabled={running || draftItems.length === 0}
               onClick={() => handleRunBulk(draftItems)}
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--astryx-accent)] px-4 py-2 text-xs font-semibold text-[var(--astryx-accent-fg)] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
               {running ? (
                 <>
@@ -480,9 +480,9 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
         {plannedSteps.length > 0 && (
           <div className="grid gap-2 sm:grid-cols-3 pt-2">
             {plannedSteps.map((st, idx) => (
-              <div key={st.id} className="rounded-lg border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] p-2.5 text-[11px]">
-                <span className="font-bold">{idx + 1}. {st.toolGroup}</span>
-                <p className="text-[var(--astryx-muted)]">{st.action}</p>
+              <div key={st.id} className="rounded-lg border border-line bg-sandstone p-2.5 text-[11px]">
+                <span className="font-medium">{idx + 1}. {st.toolGroup}</span>
+                <p className="text-muted">{st.action}</p>
               </div>
             ))}
           </div>
@@ -490,12 +490,12 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
       </div>
 
       {/* Automatic Product Reference Discovery */}
-      <div className="rounded-xl border astryx-surface p-5 space-y-3">
+      <div className="rounded-xl border border-line bg-surface p-5 space-y-3">
         <div>
-          <h3 className="text-sm font-bold flex items-center gap-2">
+          <h3 className="font-serif text-lg flex items-center gap-2 font-medium tracking-tight">
             <Globe className="h-4 w-4" /> Automatic Product Reference Discovery
           </h3>
-          <p className="text-xs text-[var(--astryx-muted)]">
+          <p className="text-xs text-muted">
             Search permitted product sources or paste an official brand/retailer product URL to retrieve reference photos and metadata before generation.
           </p>
         </div>
@@ -518,7 +518,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
             type="button"
             disabled={discoveringRefs || (!refQuery.trim() && !refUrl.trim())}
             onClick={handleDiscoverReferences}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--astryx-accent)] px-4 py-2 text-xs font-semibold text-[var(--astryx-accent-fg)] disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
           >
             {discoveringRefs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
             Discover References
@@ -526,7 +526,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
         </div>
 
         {refNotice && (
-          <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300">
+          <p className="rounded-lg border border-gold bg-gold-tint p-3 text-xs text-warning">
             {refNotice}
           </p>
         )}
@@ -543,13 +543,13 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
                 }
                 className={`cursor-pointer rounded-lg border p-2.5 text-xs space-y-1.5 ${
                   ref.selected
-                    ? 'border-[var(--astryx-accent)] bg-[var(--astryx-surface-alt)]'
-                    : 'border-[var(--astryx-border)] opacity-75'
+                    ? 'border-terracotta bg-sandstone'
+                    : 'border-line opacity-75'
                 }`}
               >
-                <img src={ref.imageUrl} alt={ref.sourceName} className="h-28 w-full object-contain rounded bg-black/30" />
-                <p className="font-semibold truncate">{ref.sourceName}</p>
-                <p className="text-[10px] text-[var(--astryx-muted)]">{ref.licenseNote}</p>
+                <img src={ref.imageUrl} alt={ref.sourceName} className="h-28 w-full object-contain rounded-lg bg-black/30" />
+                <p className="font-medium truncate">{ref.sourceName}</p>
+                <p className="text-[10px] text-muted">{ref.licenseNote}</p>
               </div>
             ))}
           </div>
@@ -558,8 +558,8 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
 
       {/* Soft Accent Shimmer Placeholder Rows While AI Is Generating */}
       {running && (
-        <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-2.5" aria-busy="true" aria-label="Generating catalog content">
-          <p className="text-xs font-semibold text-[var(--cg-text-muted)]">
+        <div className="rounded-xl border border-line bg-surface p-5 space-y-2.5" aria-busy="true" aria-label="Generating catalog content">
+          <p className="text-xs font-medium text-muted">
             AI is generating catalog listings…
           </p>
           {[1, 2, 3].map((row) => (
@@ -570,9 +570,9 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
 
       {/* Latest Job Results */}
       {latestJob && (
-        <div className="rounded-xl border astryx-surface p-5 space-y-3">
+        <div className="rounded-xl border border-line bg-surface p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold">
+            <h3 className="font-serif text-lg font-medium tracking-tight">
               Batch Results ({latestJob.id}) — {latestJob.styleTemplate}
             </h3>
             <div className="flex items-center gap-2">
@@ -593,7 +593,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
                         }))
                     )
                   }
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/50 px-3 py-1.5 text-xs font-semibold text-amber-400"
+                  className="inline-flex items-center gap-1 rounded-full border border-gold px-3 py-1.5 text-xs font-medium text-warning"
                 >
                   <RefreshCw className="h-3 w-3" /> Retry Failed
                 </button>
@@ -601,31 +601,31 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               <button
                 type="button"
                 onClick={handleExportLatestCsv}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--astryx-border)] px-3 py-1.5 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium"
               >
                 <Download className="h-3.5 w-3.5" /> Export Completed CSV
               </button>
             </div>
           </div>
-          <div className="divide-y divide-[var(--cg-border)] rounded-lg border border-[var(--cg-border)] text-sm">
+          <div className="divide-y divide-line rounded-lg border border-line text-sm">
             {latestJob.items.map((item) => (
               <div key={`${latestJob.id}-${item.index}`} className="cg-row-arrive flex items-center justify-between gap-3 px-3.5 py-2.5">
                 <div>
-                  <p className="font-semibold">{item.name}</p>
+                  <p className="font-medium">{item.name}</p>
                   {item.error ? (
-                    <p className="text-[11px] text-red-400">{item.error}</p>
+                    <p className="text-[11px] text-danger">{item.error}</p>
                   ) : (
-                    <p className="text-[11px] text-[var(--astryx-muted)]">
+                    <p className="text-[11px] text-muted">
                       SEO: {item.seoTitle} • Tags: {(item.tags || []).slice(0, 4).join(', ')}
                     </p>
                   )}
                 </div>
                 {item.status === 'completed' ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Completed
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-400">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-danger">
                     <AlertTriangle className="h-3.5 w-3.5" /> Failed
                   </span>
                 )}

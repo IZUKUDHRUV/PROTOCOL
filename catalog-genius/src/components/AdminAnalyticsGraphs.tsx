@@ -10,7 +10,12 @@ interface AdminAnalyticsGraphsProps {
 }
 
 const WEEK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const CATEGORY_COLORS = ['#A85D35', '#10B981', '#38BDF8', '#F59E0B', '#A78BFA'];
+const TERRACOTTA = 'rgb(var(--terracotta))';
+const GOLD = 'rgb(var(--gold))';
+const ESPRESSO = 'rgb(var(--espresso))';
+const MUTED = 'rgb(var(--muted))';
+const LINE = 'rgb(var(--line))';
+const CATEGORY_COLORS = [TERRACOTTA, GOLD, ESPRESSO, MUTED, 'rgb(var(--line-strong))'];
 
 function buildSmoothSplinePath(points: Array<{ x: number; y: number }>): string {
   if (points.length === 0) return '';
@@ -226,18 +231,18 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
       {/* Analytics Row 1: Monthly Revenue + Product Views & Value */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Monthly Revenue Graph */}
-        <section className="lg:col-span-6 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+        <section className="lg:col-span-6 rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1C1917]">
-                <IndianRupee className="h-4 w-4 text-[#1B4332]" />
+              <h3 className="font-serif flex items-center gap-1.5 text-lg text-espresso font-medium tracking-tight">
+                <IndianRupee className="h-4 w-4 text-terracotta-deep" />
                 Monthly Revenue
               </h3>
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-muted">
                 All-time revenue: {formatCents(totalRevenueCents)} • 6-mo: {formatCents(sixMonthRevenueCents)}
               </p>
             </div>
-            <span className="border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#1C1917]">
+            <span className="rounded-full border border-line bg-canvas px-2.5 py-1 font-mono text-[11px] font-medium text-espresso">
               {monthlySeries[activeMonthIdx]?.label}:{' '}
               {formatCents(monthlySeries[activeMonthIdx]?.revenueCents || 0)} (
               {monthlySeries[activeMonthIdx]?.orderCount || 0})
@@ -259,7 +264,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                   onClick={() => setActiveMonthIdx(idx)}
                   className="flex flex-1 flex-col items-center justify-end gap-2 h-full group focus-visible:outline-none"
                 >
-                  <span className="font-mono text-[10px] text-[#78716C] opacity-0 group-hover:opacity-100 transition">
+                  <span className="font-mono text-[10px] text-muted opacity-0 group-hover:opacity-100 transition">
                     {m.orderCount}
                   </span>
                   <div className="flex w-full items-end justify-center h-28">
@@ -269,17 +274,17 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                         backgroundColor:
                           m.revenueCents > 0
                             ? selected
-                              ? '#10B981'
-                              : '#A85D35'
-                            : '#333333',
+                              ? TERRACOTTA
+                              : GOLD
+                            : LINE,
                       }}
-                      className="w-full max-w-[34px] transition-all duration-300"
+                      className="w-full max-w-[34px] rounded-t transition-all duration-300"
                       title={`${m.label}: ${formatCents(m.revenueCents)} (${m.orderCount} orders)`}
                     />
                   </div>
                   <span
                     className={`text-[11px] font-medium ${
-                      selected ? 'font-bold text-[#1C1917]' : 'text-[#78716C]'
+                      selected ? 'font-medium text-espresso' : 'text-muted'
                     }`}
                   >
                     {m.label}
@@ -290,12 +295,12 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
           </div>
 
           {/* Stock Value vs All-Time Order Revenue Comparison Bar */}
-          <div className="border-t border-[var(--cg-border)] pt-3 space-y-1.5">
+          <div className="border-t border-line pt-3 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="font-semibold text-[var(--cg-text)]">
+              <span className="font-medium text-espresso">
                 Catalog Stock vs. All-Time Revenue
               </span>
-              <span className="font-mono font-semibold text-[var(--cg-text-muted)]">
+              <span className="font-mono font-medium text-muted">
                 {realizedPct < 0.1 && totalRevenueCents > 0
                   ? '<0.1%'
                   : `${realizedPct.toFixed(1)}%`}{' '}
@@ -303,7 +308,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
               </span>
             </div>
             <div
-              className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--cg-border)]"
+              className="h-2.5 w-full overflow-hidden rounded-full bg-line"
               role="progressbar"
               aria-valuenow={Math.round(realizedPct)}
               aria-valuemin={0}
@@ -314,11 +319,11 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                 className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${totalRevenueCents > 0 ? Math.max(3, realizedPct) : 0}%`,
-                  backgroundColor: 'var(--cg-success)',
+                  backgroundColor: TERRACOTTA,
                 }}
               />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[var(--cg-text-muted)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-muted">
               <span>
                 Revenue: {formatCents(totalRevenueCents)} ({orders.length}{' '}
                 {orders.length === 1 ? 'order' : 'orders'})
@@ -331,31 +336,31 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
         </section>
 
         {/* Product Views & Value Dual-Spline Graph */}
-        <section className="lg:col-span-6 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+        <section className="lg:col-span-6 rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1C1917]">
-                <TrendingUp className="h-4 w-4 text-[#1B4332]" />
+              <h3 className="font-serif flex items-center gap-1.5 text-lg text-espresso font-medium tracking-tight">
+                <TrendingUp className="h-4 w-4 text-terracotta-deep" />
                 Product Views &amp; Value
               </h3>
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-muted">
                 Total stock value ({formatCents(totalCatalogValueCents)}) vs. unit pricing
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[10px] text-[#78716C]">
+            <div className="flex items-center gap-3 text-[10px] text-muted">
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+                <span className="h-2 w-2 rounded-full bg-terracotta" />
                 Stock Value
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#A85D35]" />
+                <span className="h-2 w-2 rounded-full bg-gold" />
                 Unit Price
               </span>
             </div>
           </div>
 
           {productValueChart.pts.length === 0 ? (
-            <div className="flex h-44 items-center justify-center text-xs text-[#78716C]">
+            <div className="flex h-44 items-center justify-center text-xs text-muted">
               Add products to plot inventory valuation.
             </div>
           ) : (
@@ -367,9 +372,9 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                 aria-label="Product value spline chart"
               >
                 <defs>
-                  <linearGradient id="noireValGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
+                  <linearGradient id="stockValueGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={TERRACOTTA} stopOpacity="0.16" />
+                    <stop offset="100%" stopColor={TERRACOTTA} stopOpacity="0.0" />
                   </linearGradient>
                 </defs>
 
@@ -380,7 +385,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                       y1={14}
                       x2={pt.x}
                       y2={productValueChart.height - productValueChart.padBottom}
-                      stroke="#2E2E2E"
+                      stroke={LINE}
                       strokeDasharray="3 3"
                       strokeWidth="1"
                     />
@@ -388,7 +393,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                       x={pt.x}
                       y={productValueChart.height - 6}
                       textAnchor="middle"
-                      fill="#8E8E93"
+                      fill={MUTED}
                       fontSize="9"
                     >
                       {pt.label}
@@ -399,15 +404,15 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                 <path
                   d={unitCurve}
                   fill="none"
-                  stroke="#A85D35"
+                  stroke={GOLD}
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
-                <path d={areaPath} fill="url(#noireValGrad)" />
+                <path d={areaPath} fill="url(#stockValueGradient)" />
                 <path
                   d={valueCurve}
                   fill="none"
-                  stroke="#10B981"
+                  stroke={TERRACOTTA}
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
@@ -424,8 +429,8 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                       cx={pt.x}
                       cy={pt.y}
                       r={idx === safeValueIdx ? 4.5 : 3}
-                      fill={idx === safeValueIdx ? '#10B981' : '#121212'}
-                      stroke="#10B981"
+                      fill={idx === safeValueIdx ? TERRACOTTA : 'rgb(var(--surface))'}
+                      stroke={TERRACOTTA}
                       strokeWidth="2"
                     />
                   </g>
@@ -443,17 +448,18 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                       y="0"
                       width="106"
                       height="22"
-                      fill="#111111"
-                      stroke="#10B981"
+                      rx="11"
+                      fill={ESPRESSO}
+                      stroke={TERRACOTTA}
                       strokeWidth="1"
                     />
                     <text
                       x="53"
                       y="14"
                       textAnchor="middle"
-                      fill="#FFFFFF"
+                      fill="rgb(var(--canvas))"
                       fontSize="9.5"
-                      fontFamily="monospace"
+                      fontWeight="500"
                     >
                       {formatCents(activeValuePt.valueCents)}
                     </text>
@@ -468,26 +474,26 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
       {/* Analytics Row 2: Weekly View Graph + Category Distribution */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Weekly View Bar Graph (Sun–Sat) */}
-        <section className="lg:col-span-7 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+        <section className="lg:col-span-7 rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1C1917]">
-                <Calendar className="h-4 w-4 text-[#1B4332]" />
+              <h3 className="font-serif flex items-center gap-1.5 text-lg text-espresso font-medium tracking-tight">
+                <Calendar className="h-4 w-4 text-terracotta-deep" />
                 Weekly View &amp; Order Pulse
               </h3>
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-muted">
                 {hoveredDayIdx !== null
                   ? `${weeklySeries[hoveredDayIdx].day}: ${weeklySeries[hoveredDayIdx].thisWeek} order(s) this week · ${formatCents(weeklySeries[hoveredDayIdx].revenueCents)}`
                   : 'Last 7 days vs. prior weeks by weekday (Sun–Sat)'}
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[10px] text-[#78716C]">
+            <div className="flex items-center gap-3 text-[10px] text-muted">
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
+                <span className="h-2 w-2 rounded-full bg-terracotta" />
                 This Week
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#52525B]" />
+                <span className="h-2 w-2 rounded-full bg-gold" />
                 Prior
               </span>
             </div>
@@ -510,21 +516,21 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
                     <div
                       style={{
                         height: `${priorPct}%`,
-                        backgroundColor: b.prior > 0 ? '#52525B' : '#262626',
+                        backgroundColor: b.prior > 0 ? GOLD : LINE,
                       }}
-                      className="w-2 transition-all duration-300"
+                      className="w-2 rounded-t-sm transition-all duration-300"
                       title={`${b.day} prior: ${b.prior} order(s)`}
                     />
                     <div
                       style={{
                         height: `${thisPct}%`,
-                        backgroundColor: b.thisWeek > 0 ? '#38BDF8' : '#333333',
+                        backgroundColor: b.thisWeek > 0 ? TERRACOTTA : LINE,
                       }}
-                      className="w-3 transition-all duration-300"
+                      className="w-3 rounded-t-sm transition-all duration-300"
                       title={`${b.day} this week: ${b.thisWeek} order(s)`}
                     />
                   </div>
-                  <span className="text-[11px] font-medium text-[#78716C]">{b.day}</span>
+                  <span className="text-[11px] font-medium text-muted">{b.day}</span>
                 </div>
               );
             })}
@@ -532,23 +538,23 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
         </section>
 
         {/* Category Stock Breakdown */}
-        <section className="lg:col-span-5 rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+        <section className="lg:col-span-5 rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1C1917]">
-                <Layers className="h-4 w-4 text-[#1B4332]" />
+              <h3 className="font-serif flex items-center gap-1.5 text-lg text-espresso font-medium tracking-tight">
+                <Layers className="h-4 w-4 text-terracotta-deep" />
                 Category Stock Distribution
               </h3>
-              <p className="text-xs text-[#78716C]">Live unit inventory share</p>
+              <p className="text-xs text-muted">Live unit inventory share</p>
             </div>
-            <span className="inline-flex items-center gap-1 border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
+            <span className="rounded-full inline-flex items-center gap-1 border border-line bg-canvas px-2 py-0.5 font-mono text-[10px] font-medium text-espresso">
               <BarChart3 className="h-3 w-3" />
               {products.length}
             </span>
           </div>
 
           {categories.length === 0 ? (
-            <p className="py-8 text-center text-xs text-[#78716C]">
+            <p className="py-8 text-center text-xs text-muted">
               Add products to view category breakdown.
             </p>
           ) : (
@@ -556,12 +562,12 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
               {categories.map((cat) => (
                 <div key={cat.name} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="truncate font-medium text-[#1C1917]">{cat.name}</span>
-                    <span className="font-mono text-[11px] font-semibold text-[#78716C]">
+                    <span className="truncate font-medium text-espresso">{cat.name}</span>
+                    <span className="font-mono text-[11px] font-medium text-muted">
                       {cat.pct}% ({cat.units})
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden bg-[#1F1F1F]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-sandstone">
                     <div
                       className="h-full transition-all duration-500"
                       style={{

@@ -34,15 +34,15 @@ function readAsDataUrl(file: File): Promise<string> {
 
 function classificationTone(cls: ForensicsReport['classification']) {
   if (cls === 'Likely AI-generated image') {
-    return 'border-[#522626] bg-[#1A0D0D] text-[#FCA5A5]';
+    return 'border-danger-line bg-danger-tint text-danger';
   }
   if (cls === 'Potentially manipulated or partially AI-edited image') {
-    return 'border-[#4D3B1A] bg-[#1A150E] text-[#FBBF24]';
+    return 'border-gold bg-gold-tint text-warning';
   }
   if (cls === 'Likely authentic photograph') {
-    return 'border-[#166534] bg-[#EFF6F2] text-[#34D399]';
+    return 'border-success-line bg-success-tint text-success';
   }
-  return 'border-[#333333] bg-[#121212] text-[#A1A1AA]';
+  return 'border-line bg-surface text-muted';
 }
 
 export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
@@ -141,24 +141,24 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-5">
+    <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-[#1C1917]">
+          <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">
             Content-Based Image Authenticity &amp; Manipulation Lab
           </h3>
-          <p className="text-xs text-[#78716C]">
+          <p className="text-xs text-muted">
             Upload individual or multiple photos (JPEG, PNG, WebP — including compressed, resized, or cropped variants). Evaluates spatial pixel variance, localized patch splicing, compression quantization, EXIF, and C2PA provenance.
           </p>
         </div>
 
-        <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+        <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
           <input
             type="checkbox"
             checked={showHeatmap}
             onChange={(e) => setShowHeatmap(e.target.checked)}
           />
-          <Flame className="h-3.5 w-3.5 text-[#A85D35]" />
+          <Flame className="h-3.5 w-3.5 text-terracotta-deep" />
           Show Heatmap Overlay
         </label>
       </div>
@@ -176,17 +176,17 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
           void enqueueFiles(e.dataTransfer.files);
         }}
         className={`border-2 border-dashed p-5 text-center transition ${
-          isDragging ? 'border-white bg-[#1A1A1A]' : 'border-[#333333] bg-[#0A0A0A]'
+          isDragging ? 'border-espresso bg-sandstone' : 'border-line bg-canvas'
         }`}
       >
-        <UploadCloud className="mx-auto h-7 w-7 text-[#8E8E93]" />
-        <p className="mt-2 text-xs font-semibold text-white">
+        <UploadCloud className="mx-auto h-7 w-7 text-muted" />
+        <p className="mt-2 text-xs font-medium text-espresso">
           Drag &amp; drop test photos here, or select multiple JPEG / PNG / WebP files
         </p>
-        <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+        <p className="mt-0.5 text-[11px] text-muted">
           Probabilistic assessment: outputs &ldquo;Inconclusive&rdquo; when evidence is ambiguous instead of guessing from filenames.
         </p>
-        <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A]">
+        <label className="rounded-full mt-3 inline-flex cursor-pointer items-center gap-1.5 border border-terracotta bg-terracotta px-4 py-2 text-[11px] font-medium text-white">
           <Plus className="h-3.5 w-3.5" />
           Choose Images
           <input
@@ -201,16 +201,16 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
 
       {/* Queued Batch */}
       {queued.length > 0 && (
-        <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-3">
+        <div className="rounded-xl border border-line bg-canvas p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-white">
+            <span className="text-xs font-medium text-espresso">
               Queued for Analysis ({queued.length})
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setQueued([])}
-                className="border border-[#333333] px-3 py-1.5 text-[11px] font-semibold text-[#8E8E93] hover:text-white"
+                className="rounded-full border border-line px-3 py-1.5 text-[11px] font-medium text-muted hover:text-espresso"
               >
                 Clear Queue
               </button>
@@ -218,7 +218,7 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
                 type="button"
                 disabled={running}
                 onClick={runForensics}
-                className="inline-flex items-center gap-1.5 border border-white bg-white px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] disabled:opacity-50"
+                className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-4 py-1.5 text-xs font-medium text-white disabled:opacity-50"
               >
                 {running ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -231,9 +231,9 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
           </div>
           <div className="flex flex-wrap gap-2">
             {queued.map((q, idx) => (
-              <div key={idx} className="w-20 border border-[#262626] bg-[#121212] p-1 text-center">
+              <div key={idx} className="rounded-xl w-20 border border-line bg-surface p-1 text-center">
                 <img src={q.dataUrl} alt={q.fileName} className="h-14 w-full object-contain" />
-                <p className="mt-1 truncate text-[10px] text-[#A1A1AA]">{q.fileName}</p>
+                <p className="mt-1 truncate text-[10px] text-muted">{q.fileName}</p>
               </div>
             ))}
           </div>
@@ -248,12 +248,12 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
             return (
               <div
                 key={report.id || idx}
-                className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-4"
+                className="rounded-xl border border-line bg-canvas p-4 space-y-4"
               >
                 <div className="grid gap-4 lg:grid-cols-12">
                   {/* Image + 4x4 Interactive Heatmap Overlay */}
                   <div className="lg:col-span-4 space-y-2">
-                    <div className="relative overflow-hidden border border-[#262626] bg-[#121212]">
+                    <div className="rounded-xl relative overflow-hidden border border-line bg-surface">
                       <img
                         src={dataUrl}
                         alt={report.fileName}
@@ -290,7 +290,7 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
                         </div>
                       )}
                     </div>
-                    <p className="text-[10px] font-mono text-[#8E8E93] flex items-center justify-between">
+                    <p className="text-[10px] font-mono text-muted flex items-center justify-between">
                       <span className="truncate">{report.fileName}</span>
                       <span>
                         {report.technicalEvidence.dimensions} ({report.analysisMs}ms)
@@ -303,13 +303,13 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${classificationTone(
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase tracking-widest ${classificationTone(
                             report.classification
                           )}`}
                         >
                           {report.classification}
                         </span>
-                        <span className="border border-[#333333] bg-[#121212] px-2.5 py-1 font-mono text-[11px] font-bold text-white">
+                        <span className="rounded-full border border-line bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-espresso">
                           Confidence: {report.confidencePercent}%
                         </span>
                       </div>
@@ -317,55 +317,55 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
                       <button
                         type="button"
                         onClick={() => downloadReport(report)}
-                        className="inline-flex items-center gap-1 border border-[#333333] px-2.5 py-1 text-[10px] font-semibold uppercase text-white hover:border-white"
+                        className="rounded-full inline-flex items-center gap-1 border border-line px-2.5 py-1 text-xs font-medium text-espresso hover:border-line-strong"
                       >
                         <Download className="h-3 w-3" />
                         Download Report
                       </button>
                     </div>
 
-                    <p className="leading-relaxed text-[#E4E4E7]">{report.humanExplanation}</p>
+                    <p className="leading-relaxed text-espresso">{report.humanExplanation}</p>
 
                     {report.insufficientEvidenceWarning && (
-                      <div className="border border-[#4D3B1A] bg-[#1A150E] p-2.5 text-[11px] text-[#FBBF24] flex items-start gap-2">
+                      <div className="rounded-xl border border-gold bg-gold-tint p-2.5 text-[11px] text-warning flex items-start gap-2">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                         <span>{report.insufficientEvidenceWarning}</span>
                       </div>
                     )}
 
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <div className="border border-[#262626] bg-[#121212] p-2.5 space-y-1">
-                        <p className="text-[10px] font-semibold uppercase text-[#8E8E93]">
+                      <div className="rounded-xl border border-line bg-surface p-2.5 space-y-1">
+                        <p className="text-[11px] font-medium uppercase text-muted">
                           Stock / Source Assessment
                         </p>
-                        <p className="font-semibold text-white">{report.stockAssessment.status}</p>
-                        <p className="text-[11px] text-[#8E8E93]">{report.stockAssessment.note}</p>
+                        <p className="font-medium text-espresso">{report.stockAssessment.status}</p>
+                        <p className="text-[11px] text-muted">{report.stockAssessment.note}</p>
                       </div>
-                      <div className="border border-[#262626] bg-[#121212] p-2.5 space-y-1">
-                        <p className="text-[10px] font-semibold uppercase text-[#8E8E93]">
+                      <div className="rounded-xl border border-line bg-surface p-2.5 space-y-1">
+                        <p className="text-[11px] font-medium uppercase text-muted">
                           Manipulation &amp; Provenance
                         </p>
-                        <p className="font-semibold text-white">
+                        <p className="font-medium text-espresso">
                           C2PA: {report.technicalEvidence.c2paStatus} • EXIF:{' '}
                           {report.technicalEvidence.exifPresent ? 'Present (not proof)' : 'None'}
                         </p>
-                        <p className="text-[11px] text-[#8E8E93]">
+                        <p className="text-[11px] text-muted">
                           {report.manipulationSignals.summary}
                         </p>
                       </div>
                     </div>
 
-                    <div className="border border-[#262626] bg-[#121212] p-2.5 space-y-1">
-                      <p className="text-[10px] font-semibold uppercase text-[#8E8E93]">
+                    <div className="rounded-xl border border-line bg-surface p-2.5 space-y-1">
+                      <p className="text-[11px] font-medium uppercase text-muted">
                         Measured Visual &amp; Compression Evidence
                       </p>
-                      <ul className="list-disc list-inside text-[11px] text-[#A1A1AA] space-y-0.5">
+                      <ul className="list-disc list-inside text-[11px] text-muted space-y-0.5">
                         <li>Format &amp; Compression: {report.technicalEvidence.compressionNote}</li>
                         {report.visualEvidence.artefacts.map((art, i) => (
                           <li key={i}>{art}</li>
                         ))}
                       </ul>
-                      <p className="pt-1 text-[10px] text-[#8E8E93]">
+                      <p className="pt-1 text-[10px] text-muted">
                         Pipeline: {report.technicalEvidence.modelsUsed.join(', ')} • Automated image
                         forensics is probabilistic and cannot guarantee photographic authenticity.
                       </p>
@@ -377,7 +377,7 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
                           aria-label="Associate analyzed image with product"
                           value={attachProductId}
                           onChange={(e) => setAttachProductId(e.target.value)}
-                          className="border border-[#333333] bg-[#121212] px-2.5 py-1 text-[11px] text-white"
+                          className="rounded-lg border border-line bg-paper px-2.5 py-1 text-[11px] text-espresso"
                         >
                           {products.map((p) => (
                             <option key={p.id} value={p.id}>
@@ -389,7 +389,7 @@ export const AdminForensicsLab: React.FC<AdminForensicsLabProps> = ({
                           type="button"
                           disabled={attachingIdx === idx}
                           onClick={() => void attachToProduct(entry, idx)}
-                          className="inline-flex items-center gap-1 border border-[#333333] bg-[#121212] px-3 py-1 text-[11px] font-semibold text-white hover:border-white"
+                          className="rounded-full inline-flex items-center gap-1 border border-line bg-surface px-3 py-1 text-[11px] font-medium text-espresso hover:border-line-strong"
                         >
                           <Eye className="h-3 w-3" />
                           {attachingIdx === idx ? 'Attaching…' : 'Attach to Product'}

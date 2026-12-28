@@ -182,23 +182,23 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
     <div className="space-y-5">
       {/* Header Metrics Bar */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#78716C]">Customer Reviews</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#1C1917]">{metrics.total}</p>
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-muted">Customer Reviews</p>
+          <p className="mt-1 font-serif text-3xl text-espresso font-medium lining-nums">{metrics.total}</p>
         </div>
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#78716C]">Average Rating</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#1B4332]">
-            {metrics.avg} <span className="text-xs font-normal text-[#78716C]">/ 5★</span>
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-muted">Average Rating</p>
+          <p className="mt-1 font-serif text-3xl text-terracotta-deep font-medium lining-nums">
+            {metrics.avg} <span className="text-xs font-normal text-muted">/ 5★</span>
           </p>
         </div>
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#78716C]">Awaiting Reply</p>
-          <p className="mt-1 font-mono text-xl font-bold text-[#B45309]">{metrics.unreplied}</p>
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-muted">Awaiting Reply</p>
+          <p className="mt-1 font-serif text-3xl text-warning font-medium lining-nums">{metrics.unreplied}</p>
         </div>
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-3.5 shadow-card">
-          <p className="text-[11px] font-medium text-[#78716C]">Catalog & Orders</p>
-          <p className="mt-1 font-mono text-sm font-bold text-[#1C1917]">
+        <div className="rounded-xl border border-line bg-surface p-3.5 shadow-soft">
+          <p className="text-[11px] font-medium text-muted">Catalog & Orders</p>
+          <p className="mt-1 font-mono text-sm font-medium text-espresso">
             {products.length} items • {orders.length} orders
           </p>
         </div>
@@ -207,11 +207,11 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
       {/* Main Split Workspace */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* LEFT COLUMN: CUSTOMER REVIEWS FEED */}
-        <section className="lg:col-span-5 rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card flex flex-col max-h-[460px] lg:max-h-[680px]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EDE8] pb-3">
+        <section className="lg:col-span-5 rounded-xl border border-line bg-surface p-4 shadow-soft flex flex-col max-h-[460px] lg:max-h-[680px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div>
-              <h2 className="text-sm font-bold text-[#1C1917]">Customer Reviews Queue</h2>
-              <p className="text-[11px] text-[#78716C]">
+              <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">Customer Reviews Queue</h2>
+              <p className="text-[11px] text-muted">
                 Verify feedback, moderate visibility, or draft AI replies.
               </p>
             </div>
@@ -219,7 +219,7 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
               type="button"
               onClick={() => void loadReviews()}
               disabled={isLoadingReviews}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E5E2DC] px-2.5 py-1 text-[11px] font-semibold text-[#57534E] hover:bg-[#FAF9F6]"
+              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[11px] font-medium text-muted hover:bg-sandstone/60"
             >
               <RefreshCw
                 className={`h-3 w-3 ${isLoadingReviews ? 'animate-spin' : ''}`}
@@ -241,10 +241,10 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setFilterMode(f.id)}
-                className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
                   filterMode === f.id
-                    ? 'border-[#1B4332] bg-[#EFF6F2] text-[#1B4332]'
-                    : 'border-[#E5E2DC] bg-[#FAF9F6] text-[#57534E]'
+                    ? 'border-terracotta bg-success-tint text-success'
+                    : 'border-line bg-canvas text-muted'
                 }`}
               >
                 {f.label}
@@ -254,11 +254,11 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
 
           <div className="mt-3 flex-1 overflow-y-auto space-y-3 pr-1">
             {isLoadingReviews ? (
-              <div className="py-12 text-center text-xs text-[#78716C]">
+              <div className="py-12 text-center text-xs text-muted">
                 Loading customer reviews...
               </div>
             ) : filteredReviews.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#D6D3CD] bg-[#FAF9F6] p-6 text-center text-xs text-[#78716C]">
+              <div className="rounded-lg border border-dashed border-line bg-canvas p-6 text-center text-xs text-muted">
                 No customer reviews in this view yet. Shoppers can submit ratings and reviews from
                 any product page in Storefront View.
               </div>
@@ -268,22 +268,22 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                   key={review.id}
                   className={`rounded-xl border p-3.5 space-y-2.5 ${
                     review.status === 'hidden'
-                      ? 'border-[#FDE68A] bg-[#FFFBEB]/60'
-                      : 'border-[#E5E2DC] bg-[#FAF9F6]/60'
+                      ? 'border-gold bg-gold-tint/60'
+                      : 'border-line bg-canvas/60'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#1C1917]">
+                      <p className="truncate text-xs font-medium text-espresso">
                         {review.productTitle || review.productId}
                       </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#57534E]">
-                        <span className="font-semibold text-[#1C1917]">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                        <span className="font-medium text-espresso">
                           {review.displayName}
                         </span>
-                        <span className="text-[#A8A29E]">@{review.username}</span>
+                        <span className="text-muted">@{review.username}</span>
                         {review.verifiedPurchase && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold text-[#065F46]">
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-success-tint px-1.5 py-0.5 text-[10px] font-medium text-success">
                             <CheckCircle2 className="h-2.5 w-2.5" aria-hidden="true" />
                             Verified Buyer
                           </span>
@@ -296,8 +296,8 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                           key={i}
                           className={`h-3 w-3 ${
                             i < review.rating
-                              ? 'fill-[#F59E0B] text-[#F59E0B]'
-                              : 'text-[#D6D3CD]'
+                              ? 'fill-gold text-gold'
+                              : 'text-line-strong'
                           }`}
                           aria-hidden="true"
                         />
@@ -305,11 +305,11 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                     </div>
                   </div>
 
-                  <p className="text-xs leading-relaxed text-[#44403C]">{review.comment}</p>
+                  <p className="text-xs leading-relaxed text-muted">{review.comment}</p>
 
                   {review.adminReply && (
-                    <div className="rounded-lg border border-[#D1FAE5] bg-[#ECFDF5]/60 p-2.5 text-[11px] text-[#065F46]">
-                      <span className="font-bold">Seller Reply: </span>
+                    <div className="rounded-lg border border-success-line bg-success-tint/60 p-2.5 text-[11px] text-success">
+                      <span className="font-medium">Seller Reply: </span>
                       {review.adminReply}
                     </div>
                   )}
@@ -324,7 +324,7 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                         )
                       }
                       disabled={isChatLoading}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#1B4332] bg-[#EFF6F2] px-2 py-1 text-[11px] font-semibold text-[#1B4332] hover:bg-[#DCFCE7]"
+                      className="inline-flex items-center gap-1 rounded-full border border-terracotta bg-success-tint px-2 py-1 text-[11px] font-medium text-success hover:bg-success-tint"
                     >
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       Draft AI Reply
@@ -333,7 +333,7 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                       type="button"
                       onClick={() => void handleToggleVisibility(review)}
                       disabled={savingReviewId === review.id}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#E5E2DC] bg-white px-2 py-1 text-[11px] font-medium text-[#57534E] hover:bg-[#FAF9F6]"
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 text-[11px] font-medium text-muted hover:bg-sandstone/60"
                     >
                       {review.status === 'published' ? (
                         <>
@@ -350,7 +350,7 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                       onClick={() => void handleDeleteReview(review.id)}
                       disabled={savingReviewId === review.id}
                       aria-label="Delete review"
-                      className="ml-auto rounded-md border border-[#E5E2DC] bg-white p-1 text-[#A8A29E] hover:text-[#991B1B]"
+                      className="ml-auto rounded-full border border-line bg-surface p-1 text-muted hover:text-danger"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -368,13 +368,13 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                         }))
                       }
                       placeholder="Write official seller response..."
-                      className="min-w-0 flex-1 rounded-md border border-[#D6D3CD] bg-white px-2.5 py-1 text-xs focus:border-[#1B4332] focus:outline-none"
+                      className="min-w-0 flex-1 rounded-lg border border-line bg-paper px-2.5 py-1 text-xs focus:border-terracotta focus:outline-none"
                     />
                     <button
                       type="button"
                       disabled={savingReviewId === review.id}
                       onClick={() => void handleSaveReply(review.id)}
-                      className="rounded-md bg-[#1C1917] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#292524] disabled:opacity-50"
+                      className="rounded-full bg-terracotta px-2.5 py-1 text-[11px] font-medium text-white hover:bg-terracotta-hover disabled:opacity-50"
                     >
                       Save
                     </button>
@@ -386,23 +386,23 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
         </section>
 
         {/* RIGHT COLUMN: DEDICATED AI REVIEW & SUPPORT CHATBOT */}
-        <section className="lg:col-span-7 rounded-xl border border-[#E5E2DC] bg-white shadow-card flex flex-col h-[min(74dvh,560px)] lg:h-[680px] overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#1B4332] px-5 py-3.5 text-white">
+        <section className="lg:col-span-7 rounded-xl border border-line bg-surface shadow-soft flex flex-col h-[min(74dvh,560px)] lg:h-[680px] overflow-hidden">
+          <div className="flex items-center justify-between border-b border-line bg-terracotta px-5 py-3.5 text-white">
             <div className="flex items-center gap-2.5">
               <MessageSquareText className="h-5 w-5 shrink-0" aria-hidden="true" />
               <div>
-                <h2 className="text-sm font-bold">Customer Review &amp; Operations AI Chatbot</h2>
+                <h2 className="font-serif text-2xl font-medium tracking-tight">Customer Review &amp; Operations AI Chatbot</h2>
                 <p className="text-[11px] text-white/80">
                   Analyze reviews, draft replies, &amp; inspect AI Transparency + stock issues
                 </p>
               </div>
             </div>
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold">
+            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-medium">
               Grounded Copilot
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-[#FAF9F6]">
+          <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-canvas">
             {chatTurns.map((turn) => (
               <div
                 key={turn.id}
@@ -411,10 +411,10 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${
+                  className={`max-w-[85%] rounded-xl px-4 py-2.5 text-xs leading-relaxed ${
                     turn.role === 'user'
-                      ? 'bg-[#1C1917] text-white rounded-br-sm'
-                      : 'bg-white border border-[#E5E2DC] text-[#1C1917] rounded-bl-sm shadow-sm'
+                      ? 'bg-sandstone text-espresso rounded-br-sm'
+                      : 'bg-surface border border-line text-espresso rounded-bl-sm shadow-soft'
                   }`}
                 >
                   {turn.role === 'assistant' ? (
@@ -432,7 +432,7 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
                         [turn.targetReviewId!]: stripMarkdownForPlainCopy(turn.text),
                       }))
                     }
-                    className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[#1B4332] bg-[#EFF6F2] px-2.5 py-1 text-[11px] font-semibold text-[#1B4332] hover:bg-[#DCFCE7]"
+                    className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-terracotta bg-success-tint px-2.5 py-1 text-[11px] font-medium text-success hover:bg-success-tint"
                   >
                     <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                     Fill into Review Reply Box
@@ -442,21 +442,21 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
             ))}
 
             {isChatLoading && (
-              <div className="flex items-center gap-2 text-xs text-[#78716C]">
-                <Loader2 className="h-4 w-4 animate-spin text-[#1B4332]" />
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-terracotta-deep" />
                 Analyzing catalog, reviews &amp; AI Transparency records...
               </div>
             )}
           </div>
 
-          <div className="border-t border-[#E5E2DC] bg-white px-4 py-2.5 flex flex-wrap gap-1.5">
+          <div className="border-t border-line bg-surface px-4 py-2.5 flex flex-wrap gap-1.5">
             {COPILOT_STARTER_PROMPTS.map((q) => (
               <button
                 key={q}
                 type="button"
                 disabled={isChatLoading}
                 onClick={() => void sendCopilotPrompt(q)}
-                className="rounded-full border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#57534E] hover:border-[#1B4332] hover:text-[#1B4332] disabled:opacity-50"
+                className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11px] font-medium text-muted hover:border-terracotta hover:text-terracotta-deep disabled:opacity-50"
               >
                 {q}
               </button>
@@ -468,19 +468,19 @@ export const AdminReviewChatPanel: React.FC<AdminReviewChatPanelProps> = ({
               e.preventDefault();
               void sendCopilotPrompt(chatInput);
             }}
-            className="flex items-center gap-2 border-t border-[#E5E2DC] bg-white p-3.5"
+            className="flex items-center gap-2 border-t border-line bg-surface p-3.5"
           >
             <input
               type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="Ask about customer reviews, draft a reply, or check AI Transparency..."
-              className="flex-1 rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] px-3.5 py-2 text-xs text-[#1C1917] focus:border-[#1B4332] focus:bg-white focus:outline-none"
+              className="flex-1 rounded-lg border border-line bg-paper px-3.5 py-2 text-xs text-espresso focus:border-terracotta focus:outline-none"
             />
             <button
               type="submit"
               disabled={!chatInput.trim() || isChatLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143628] disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white hover:bg-terracotta-hover disabled:opacity-40"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               Ask Copilot

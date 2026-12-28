@@ -4,8 +4,8 @@ import { Moon, Sun } from 'lucide-react';
 export type ThemeMode = 'dark' | 'light';
 export type ThemePreference = 'dark' | 'light' | 'system';
 
-const STORAGE_KEY = 'cg_theme_pref';
-const LEGACY_KEY = 'cg_theme_mode';
+// v2: the Warm Editorial theme starts in cream for everyone, whatever they chose for the old theme.
+const STORAGE_KEY = 'cg_theme_pref_v2';
 const THEME_EVENT = 'cg-theme-change';
 
 export function resolveEffectiveTheme(pref: ThemePreference): ThemeMode {
@@ -19,15 +19,14 @@ export function resolveEffectiveTheme(pref: ThemePreference): ThemeMode {
 }
 
 export function getInitialThemePref(): ThemePreference {
-  if (typeof window === 'undefined') return 'system';
+  if (typeof window === 'undefined') return 'light';
   try {
-    const saved =
-      window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(LEGACY_KEY);
+    const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
   } catch {
     // ignore
   }
-  return 'system';
+  return 'light';
 }
 
 export function applyThemeToDom(pref: ThemePreference) {
@@ -39,7 +38,7 @@ export function applyThemeToDom(pref: ThemePreference) {
   root.style.colorScheme = mode;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', mode === 'light' ? '#F7F8FA' : '#0A0A0A');
+    meta.setAttribute('content', mode === 'light' ? '#F7F3EC' : '#1E1814');
   }
 }
 
@@ -76,7 +75,6 @@ export function useThemeMode() {
     applyThemeToDom(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
-      window.localStorage.setItem(LEGACY_KEY, resolveEffectiveTheme(next));
     } catch {
       // ignore
     }
@@ -159,8 +157,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact = false, class
       onClick={toggleTheme}
       aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
       title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
-      className={`cg-btn inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--cg-border-strong)] bg-[var(--cg-surface)] text-[var(--cg-text)] hover:border-[var(--cg-accent)] ${
-        compact ? 'h-9 w-9' : 'min-h-[36px] px-3 py-1.5 text-xs font-semibold'
+      className={`cg-btn inline-flex items-center justify-center gap-1.5 rounded-full border border-line-strong bg-surface text-espresso hover:border-terracotta ${
+        compact ? 'h-9 w-9' : 'min-h-[36px] px-3 py-1.5 text-xs font-medium'
       } ${className}`}
     >
       {isLight ? (

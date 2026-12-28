@@ -1,31 +1,40 @@
 /** @type {import('tailwindcss').Config} */
+// Colours are RGB channels defined in src/index.css, so opacity modifiers (bg-sandstone/60) work.
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Inter"', '"Space Grotesk"', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['"Bebas Neue"', '"Oswald"', 'Impact', 'sans-serif'],
-        serif: ['"Bebas Neue"', '"Oswald"', 'sans-serif'],
+        sans: ['var(--font-sans)', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['var(--font-serif)', '"Playfair Display"', 'Georgia', 'serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        noire: {
-          black: '#0A0A0A',
-          surface: '#121212',
-          elevated: '#1A1A1A',
-          studio: '#2A2A2A',
-          footer: '#0E0E0E',
-          border: '#262626',
-          borderStrong: '#333333',
-          divider: '#1F1F1F',
-          muted: '#8E8E93',
-          mutedLight: '#A1A1AA',
+        canvas: token('canvas'),
+        surface: token('surface'),
+        sandstone: token('sandstone'),
+        paper: token('paper'),
+        line: { DEFAULT: token('line'), strong: token('line-strong') },
+        espresso: token('espresso'),
+        muted: token('muted'),
+        terracotta: {
+          DEFAULT: token('terracotta'),
+          hover: token('terracotta-hover'),
+          deep: token('terracotta-deep'),
         },
+        gold: { DEFAULT: token('gold'), tint: token('gold-tint'), ink: token('gold-ink') },
+        success: { DEFAULT: token('success'), tint: token('success-tint'), line: token('success-line') },
+        warning: token('warning'),
+        danger: { DEFAULT: token('danger'), tint: token('danger-tint'), line: token('danger-line') },
+        overlay: token('overlay'),
       },
+      letterSpacing: { tight: '-0.02em' },
       boxShadow: {
-        card: '0 0 0 1px rgba(255, 255, 255, 0.04)',
-        elevated: '0 24px 48px -12px rgba(0, 0, 0, 0.85)',
+        soft: '0 1px 2px rgba(42, 33, 27, 0.04)',
+        lift: '0 12px 32px rgba(42, 33, 27, 0.06)',
       },
     },
   },

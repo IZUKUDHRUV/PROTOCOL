@@ -190,23 +190,23 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
     <div className="space-y-5">
       {/* Shopify Webhook + Channels Summary */}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3">
+        <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#1C1917] inline-flex items-center gap-2">
+            <h3 className="font-serif text-lg text-espresso inline-flex items-center gap-2 font-medium tracking-tight">
               <Globe className="h-4 w-4" /> Shopify Store &amp; Webhooks
             </h3>
             <button
               type="button"
               onClick={onOpenShopifyExport}
-              className="border border-white bg-white px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#0A0A0A]"
+              className="rounded-full border border-terracotta bg-terracotta px-3 py-1 text-xs font-medium text-white"
             >
               Open Exporter
             </button>
           </div>
-          <p className="text-xs text-[#78716C]">
+          <p className="text-xs text-muted">
             Shopify remains the single source of truth for checkout, order tracking, payments, and inventory fulfilment. Register this HMAC-verified webhook URL in Shopify Admin → Settings → Notifications → Webhooks:
           </p>
-          <div className="flex items-center gap-2 border border-[#262626] bg-[#0A0A0A] px-3 py-2 text-[11px] font-mono text-[#E4E4E7]">
+          <div className="rounded-xl flex items-center gap-2 border border-line bg-canvas px-3 py-2 text-[11px] font-mono text-espresso">
             <span className="truncate flex-1">{webhookUrl}</span>
             <button
               type="button"
@@ -215,7 +215,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                 setCopiedWebhook(true);
                 window.setTimeout(() => setCopiedWebhook(false), 1800);
               }}
-              className="shrink-0 text-white hover:underline inline-flex items-center gap-1"
+              className="shrink-0 text-espresso hover:underline inline-flex items-center gap-1"
             >
               <Copy className="h-3 w-3" />
               {copiedWebhook ? 'Copied' : 'Copy'}
@@ -223,37 +223,37 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3">
+        <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#1C1917] inline-flex items-center gap-2">
+            <h3 className="font-serif text-lg text-espresso inline-flex items-center gap-2 font-medium tracking-tight">
               <FileSpreadsheet className="h-4 w-4" /> WooCommerce Export Integration
             </h3>
             <button
               type="button"
               onClick={onOpenShopifyExport}
-              className="border border-[#333333] px-3 py-1 text-[10px] font-semibold uppercase tracking-wider"
+              className="rounded-full border border-line px-3 py-1 text-xs font-medium"
             >
               Download Woo CSV
             </button>
           </div>
-          <p className="text-xs text-[#78716C]">
+          <p className="text-xs text-muted">
             Canonical product listings, variants, SEO fields, and hosted image links export seamlessly to WordPress / WooCommerce Product CSV without disturbing Shopify&apos;s primary schema.
           </p>
         </div>
       </div>
 
       {/* Gmail OAuth + Notification Preferences + Delivery Log */}
-      <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] pb-4">
+      <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B4332] text-white shrink-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sandstone text-espresso shrink-0">
               <Mail className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#1C1917]">
+              <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
                 Seller Gmail Notifications (Shopify Order Events)
               </h2>
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-muted">
                 Receive deduplicated seller email alerts when Shopify webhooks report order creation, payment, fulfilment, cancellation, or refunds.
               </p>
             </div>
@@ -264,7 +264,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
               <button
                 type="button"
                 onClick={handleDisconnectOAuth}
-                className="inline-flex items-center gap-1.5 border border-[#522626] bg-[#1A0D0D] px-3 py-1.5 text-[11px] font-semibold text-[#FCA5A5]"
+                className="rounded-full inline-flex items-center gap-1.5 border border-danger-line bg-danger-tint px-3 py-1.5 text-[11px] font-medium text-danger"
               >
                 <Unlink className="h-3.5 w-3.5" />
                 Disconnect {gmail.oauthEmail || 'Gmail'}
@@ -273,7 +273,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
               <button
                 type="button"
                 onClick={handleConnectOAuth}
-                className="inline-flex items-center gap-1.5 border border-white bg-white px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A]"
+                className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-3.5 py-1.5 text-xs font-medium text-white"
               >
                 <Mail className="h-3.5 w-3.5" />
                 Connect Gmail OAuth
@@ -283,7 +283,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
               type="button"
               onClick={loadSettings}
               disabled={loading}
-              className="border border-[#D6D3CD] px-2.5 py-1.5 text-xs"
+              className="rounded-full border border-line px-2.5 py-1.5 text-xs"
               aria-label="Refresh Gmail settings"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -294,9 +294,9 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
         {/* Status Bar */}
         {gmail && (
           <div className="grid gap-3 sm:grid-cols-3 text-xs">
-            <div className="border border-[#262626] bg-[#0A0A0A] p-3">
-              <span className="text-[10px] uppercase text-[#8E8E93]">Gmail OAuth 2.0</span>
-              <p className="mt-1 font-semibold text-white">
+            <div className="rounded-xl border border-line bg-canvas p-3">
+              <span className="text-[11px] uppercase text-muted">Gmail OAuth 2.0</span>
+              <p className="mt-1 font-medium text-espresso">
                 {gmail.oauthConnected
                   ? `Connected (${gmail.oauthEmail || 'OAuth Active'})`
                   : gmail.oauthConfigured
@@ -304,15 +304,15 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                   : 'Set GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET'}
               </p>
             </div>
-            <div className="border border-[#262626] bg-[#0A0A0A] p-3">
-              <span className="text-[10px] uppercase text-[#8E8E93]">SMTP App Password Fallback</span>
-              <p className="mt-1 font-semibold text-white">
+            <div className="rounded-xl border border-line bg-canvas p-3">
+              <span className="text-[11px] uppercase text-muted">SMTP App Password Fallback</span>
+              <p className="mt-1 font-medium text-espresso">
                 {gmail.smtpConfigured ? `Active (${gmail.smtpUser})` : 'Not set (optional)'}
               </p>
             </div>
-            <div className="border border-[#262626] bg-[#0A0A0A] p-3">
-              <span className="text-[10px] uppercase text-[#8E8E93]">Deduplication</span>
-              <p className="mt-1 font-semibold text-[#34D399]">
+            <div className="rounded-xl border border-line bg-canvas p-3">
+              <span className="text-[11px] uppercase text-muted">Deduplication</span>
+              <p className="mt-1 font-medium text-success">
                 Enforced via unique Shopify event key
               </p>
             </div>
@@ -322,8 +322,8 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
         {/* Preferences Form */}
         {gmail && (
           <div className="grid gap-4 lg:grid-cols-12 text-xs">
-            <div className="lg:col-span-6 space-y-3 border border-[#262626] bg-[#0A0A0A] p-4">
-              <label className="flex items-center justify-between gap-2 font-semibold text-white cursor-pointer">
+            <div className="rounded-xl lg:col-span-6 space-y-3 border border-line bg-canvas p-4">
+              <label className="flex items-center justify-between gap-2 font-medium text-espresso cursor-pointer">
                 <span>Enable Automated Seller Email Alerts</span>
                 <input
                   type="checkbox"
@@ -338,7 +338,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[10px] uppercase tracking-wider text-[#8E8E93]">
+                <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted">
                   Seller Notification Recipient Email
                 </span>
                 <input
@@ -346,18 +346,18 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                   value={recipientDraft}
                   onChange={(e) => setRecipientDraft(e.target.value)}
                   placeholder="seller@yourbrand.com"
-                  className="w-full border border-[#333333] bg-[#121212] px-3 py-2 text-xs text-white"
+                  className="rounded-lg w-full border border-line bg-paper px-3 py-2 text-xs text-espresso"
                 />
               </label>
 
               <div className="space-y-1.5 pt-1">
-                <span className="block text-[10px] uppercase tracking-wider text-[#8E8E93]">
+                <span className="block text-[11px] uppercase tracking-widest text-muted">
                   Subscribed Shopify Events
                 </span>
                 {EVENT_LABELS.map(({ key, label }) => (
                   <label
                     key={key}
-                    className="flex items-center justify-between gap-2 py-1 border-b border-[#1F1F1F] cursor-pointer text-[#E4E4E7]"
+                    className="flex items-center justify-between gap-2 py-1 border-b border-line cursor-pointer text-espresso"
                   >
                     <span>{label}</span>
                     <input
@@ -382,7 +382,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                   type="button"
                   disabled={savingPrefs}
                   onClick={() => void handleSavePrefs()}
-                  className="border border-white bg-white px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] disabled:opacity-50"
+                  className="rounded-full border border-terracotta bg-terracotta px-3.5 py-2 text-xs font-medium text-white disabled:opacity-50"
                 >
                   {savingPrefs ? 'Saving…' : 'Save Notification Settings'}
                 </button>
@@ -390,7 +390,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                   type="button"
                   disabled={testingEvt !== null}
                   onClick={() => void handleTestEvent('new_order')}
-                  className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#121212] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-white hover:border-white"
+                  className="rounded-full inline-flex items-center gap-1.5 border border-line bg-surface px-3 py-2 text-xs font-medium text-espresso hover:border-line-strong"
                 >
                   {testingEvt ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -403,14 +403,14 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
             </div>
 
             {/* Delivery Log & Failed Retry */}
-            <div className="lg:col-span-6 space-y-2.5 border border-[#262626] bg-[#0A0A0A] p-4">
+            <div className="rounded-xl lg:col-span-6 space-y-2.5 border border-line bg-canvas p-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-white">
+                <h4 className="text-[11px] font-medium uppercase tracking-widest text-espresso">
                   Notification Delivery History ({gmail.deliveryLogs.length})
                 </h4>
               </div>
               {gmail.deliveryLogs.length === 0 ? (
-                <p className="text-xs text-[#8E8E93] py-6 text-center">
+                <p className="text-xs text-muted py-6 text-center">
                   No Shopify webhook or test email notifications dispatched yet.
                 </p>
               ) : (
@@ -418,29 +418,29 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                   {gmail.deliveryLogs.map((log) => (
                     <div
                       key={log.id}
-                      className="border border-[#262626] bg-[#121212] p-2.5 space-y-1 text-[11px]"
+                      className="rounded-xl border border-line bg-surface p-2.5 space-y-1 text-[11px]"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-white truncate">{log.subject}</span>
+                        <span className="font-medium text-espresso truncate">{log.subject}</span>
                         <span
-                          className={`shrink-0 font-mono text-[10px] uppercase font-bold ${
-                            log.sent ? 'text-[#34D399]' : 'text-[#FBBF24]'
+                          className={`shrink-0 font-mono text-[11px] uppercase font-medium ${
+                            log.sent ? 'text-success' : 'text-warning'
                           }`}
                         >
                           {log.sent ? 'Delivered' : 'Failed / Pending'}
                         </span>
                       </div>
-                      <p className="text-[#8E8E93]">
+                      <p className="text-muted">
                         To: {log.recipient} • Event: {log.eventType} • Attempts: {log.attempts} •{' '}
                         {log.provider}
                       </p>
-                      {log.error && <p className="text-[#FCA5A5]">{log.error}</p>}
+                      {log.error && <p className="text-danger">{log.error}</p>}
                       {!log.sent && (
                         <button
                           type="button"
                           disabled={retryingId === log.id}
                           onClick={() => void handleRetry(log.id)}
-                          className="mt-1 inline-flex items-center gap-1 border border-[#333333] px-2 py-0.5 text-[10px] font-semibold uppercase text-white hover:border-white"
+                          className="rounded-full mt-1 inline-flex items-center gap-1 border border-line px-2 py-0.5 text-xs font-medium text-espresso hover:border-line-strong"
                         >
                           <RefreshCw className="h-3 w-3" />
                           {retryingId === log.id ? 'Retrying…' : 'Retry Delivery'}
@@ -456,13 +456,13 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
       </div>
 
       {/* Catalog Genius MCP Server */}
-      <div className="border border-[#262626] bg-[#121212] p-5 space-y-3">
+      <div className="rounded-xl border border-line bg-surface p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Globe className="h-4 w-4 text-[#A85D35]" /> Catalog Genius MCP Server (Streamable HTTP)
+            <h3 className="font-serif text-lg text-espresso flex items-center gap-2 font-medium tracking-tight">
+              <Globe className="h-4 w-4 text-terracotta-deep" /> Catalog Genius MCP Server (Streamable HTTP)
             </h3>
-            <p className="text-xs text-[#8E8E93] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Connect external AI agents (Claude, Cursor, Antigravity) to list products, import URLs, check image authenticity, and export Shopify CSVs.
             </p>
           </div>
@@ -490,13 +490,13 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
               setTimeout(() => setCopiedMcp(false), 2000);
               onToast('MCP client config copied to clipboard.');
             }}
-            className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-1.5 text-[11px] font-semibold text-white hover:border-white"
+            className="rounded-xl inline-flex items-center gap-1.5 border border-line bg-canvas px-3 py-1.5 text-[11px] font-medium text-espresso hover:border-line-strong"
           >
             <Copy className="h-3.5 w-3.5" /> {copiedMcp ? 'Copied!' : 'Copy MCP Config'}
           </button>
         </div>
 
-        <div className="border border-[#262626] bg-[#0A0A0A] px-3 py-2 text-[11px] font-mono text-[#D4D4D8]">
+        <div className="rounded-xl border border-line bg-canvas px-3 py-2 text-[11px] font-mono text-muted">
           Endpoint: {mcpInfo?.endpoint || '/api/mcp'} • Protocol: {mcpInfo?.protocolVersion || '2024-11-05'}
         </div>
 
@@ -507,9 +507,9 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
             { name: 'check_image_authenticity', description: 'Run pixel forensics & C2PA disclosure check' },
             { name: 'export_shopify_csv', description: 'Generate Shopify-ready product import CSV' },
           ]).map((t) => (
-            <div key={t.name} className="border border-[#262626] bg-[#0A0A0A] p-2.5">
-              <p className="font-mono text-[11px] font-semibold text-white">{t.name}</p>
-              <p className="text-[11px] text-[#8E8E93] mt-0.5">{t.description}</p>
+            <div key={t.name} className="rounded-xl border border-line bg-canvas p-2.5">
+              <p className="font-mono text-[11px] font-medium text-espresso">{t.name}</p>
+              <p className="text-[11px] text-muted mt-0.5">{t.description}</p>
             </div>
           ))}
         </div>
@@ -517,20 +517,20 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
         {/* Enable / Disable External Connectors */}
         {connectors.length > 0 && (
           <div className="pt-2 space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+            <p className="text-[11px] font-medium uppercase tracking-widest text-muted">
               External Platform Connectors
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
               {connectors.map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between gap-3 border border-[#262626] bg-[#0A0A0A] p-3 text-xs"
+                  className="rounded-xl flex items-center justify-between gap-3 border border-line bg-canvas p-3 text-xs"
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold text-white">{c.name}</p>
-                    <p className="text-[11px] text-[#8E8E93] truncate">{c.description}</p>
-                    <p className="text-[10px] text-[#A1A1AA] mt-0.5">
-                      Status: <span className={c.enabled ? 'text-[#34D399]' : 'text-[#8E8E93]'}>{c.status}</span>
+                    <p className="font-medium text-espresso">{c.name}</p>
+                    <p className="text-[11px] text-muted truncate">{c.description}</p>
+                    <p className="text-[10px] text-muted mt-0.5">
+                      Status: <span className={c.enabled ? 'text-success' : 'text-muted'}>{c.status}</span>
                     </p>
                   </div>
                   <button
@@ -549,10 +549,10 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                         onToast(err instanceof Error ? err.message : 'Unable to toggle connector.');
                       }
                     }}
-                    className={`shrink-0 border px-3 py-1.5 text-[10px] font-semibold uppercase ${
+                    className={`rounded-full shrink-0 border px-3 py-1.5 text-xs font-medium ${
                       c.enabled
-                        ? 'border-[#34D399] text-[#34D399]'
-                        : 'border-[#333333] text-[#8E8E93] hover:text-white'
+                        ? 'border-success-line text-success'
+                        : 'border-line text-muted hover:text-espresso'
                     }`}
                   >
                     {c.enabled ? 'Enabled' : 'Disabled'}
@@ -564,12 +564,12 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
         )}
 
         {/* Smart Product Identification */}
-        <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-3">
+        <div className="rounded-xl border border-line bg-canvas p-4 space-y-3">
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+            <h4 className="text-xs font-medium uppercase tracking-widest text-espresso">
               Smart Product Identification
             </h4>
-            <p className="text-[11px] text-[#8E8E93]">
+            <p className="text-[11px] text-muted">
               Match by SKU, product name, or uploaded image before modifying catalog items. Uncertain matches require manual confirmation.
             </p>
           </div>
@@ -579,17 +579,17 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
               value={matchSku}
               onChange={(e) => setMatchSku(e.target.value)}
               placeholder="SKU / Product ID / Barcode"
-              className="border border-[#333333] bg-[#121212] px-3 py-2 text-white"
+              className="rounded-lg border border-line bg-paper px-3 py-2 text-espresso"
             />
             <input
               type="text"
               value={matchName}
               onChange={(e) => setMatchName(e.target.value)}
               placeholder="Product name keywords"
-              className="border border-[#333333] bg-[#121212] px-3 py-2 text-white"
+              className="rounded-lg border border-line bg-paper px-3 py-2 text-espresso"
             />
             <div className="flex gap-2">
-              <label className="inline-flex cursor-pointer items-center border border-[#333333] bg-[#121212] px-3 py-2 text-[11px] text-white">
+              <label className="rounded-full inline-flex cursor-pointer items-center border border-line bg-surface px-3 py-2 text-[11px] text-espresso">
                 {matchImage ? 'Image Set' : 'Match Image'}
                 <input
                   type="file"
@@ -626,7 +626,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                     setMatching(false);
                   }
                 }}
-                className="flex-1 border border-white bg-white px-3 py-2 text-[11px] font-semibold uppercase text-[#0A0A0A] disabled:opacity-50"
+                className="rounded-full flex-1 border border-terracotta bg-terracotta px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
               >
                 {matching ? 'Matching...' : 'Identify'}
               </button>
@@ -635,21 +635,21 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
 
           {matchResult && (
             <div className="space-y-2 pt-1 text-xs">
-              <p className="text-[11px] text-[#D4D4D8]">{matchResult.message}</p>
+              <p className="text-[11px] text-muted">{matchResult.message}</p>
               {matchResult.matches.map((m) => (
                 <div
                   key={m.productId}
-                  className="flex items-center justify-between gap-3 border border-[#262626] bg-[#121212] p-2.5"
+                  className="rounded-xl flex items-center justify-between gap-3 border border-line bg-surface p-2.5"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {m.thumbnail ? (
-                      <img src={m.thumbnail} alt={m.title} className="h-10 w-10 object-cover border border-[#333333]" />
+                      <img src={m.thumbnail} alt={m.title} className="h-10 w-10 object-cover border border-line" />
                     ) : (
-                      <div className="h-10 w-10 border border-[#333333] bg-[#0A0A0A]" />
+                      <div className="rounded-xl h-10 w-10 border border-line bg-canvas" />
                     )}
                     <div className="min-w-0">
-                      <p className="font-semibold text-white truncate">{m.title}</p>
-                      <p className="text-[10px] text-[#8E8E93]">
+                      <p className="font-medium text-espresso truncate">{m.title}</p>
+                      <p className="text-[10px] text-muted">
                         {m.confidence}% confidence • {m.matchReason}
                       </p>
                     </div>
@@ -661,7 +661,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                         onSelectProduct(m.productId);
                         onToast(`Confirmed match: ${m.title}`);
                       }}
-                      className="shrink-0 border border-white px-3 py-1.5 text-[10px] font-semibold uppercase text-white hover:bg-white hover:text-[#0A0A0A]"
+                      className="rounded-full shrink-0 border border-espresso px-3 py-1.5 text-xs font-medium text-espresso hover:bg-terracotta hover:text-white"
                     >
                       Confirm &amp; Open
                     </button>
@@ -674,11 +674,11 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
 
         {/* Integration Logs */}
         {integrationLogs.length > 0 && (
-          <div className="border border-[#262626] bg-[#0A0A0A] p-3 space-y-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+          <div className="rounded-xl border border-line bg-canvas p-3 space-y-1.5">
+            <p className="text-[11px] font-medium uppercase tracking-widest text-muted">
               Recent MCP &amp; Integration Logs
             </p>
-            <div className="max-h-32 overflow-y-auto space-y-1 text-[11px] font-mono text-[#D4D4D8]">
+            <div className="max-h-32 overflow-y-auto space-y-1 text-[11px] font-mono text-muted">
               {integrationLogs.slice(0, 8).map((l) => (
                 <div key={l.id}>
                   [{new Date(l.timestamp).toLocaleTimeString()}] {l.integrationId} • {l.action} — {l.detail}
@@ -733,22 +733,22 @@ export const AdminSettingsPanel: React.FC<SettingsPanelProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+      <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B4332] text-white shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sandstone text-espresso shrink-0">
             <Settings className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-[#1C1917]">Application Settings &amp; Theme</h2>
-            <p className="text-xs text-[#78716C]">
+            <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">Application Settings &amp; Theme</h2>
+            <p className="text-xs text-muted">
               Configure Light / Dark / System theme, server AI readiness, and user role access.
             </p>
           </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 text-xs">
-          <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-white">
+          <div className="rounded-xl border border-line bg-canvas p-4 space-y-3">
+            <span className="text-[11px] font-medium uppercase tracking-widest text-espresso">
               Appearance Theme Mode
             </span>
             <div className="grid grid-cols-3 gap-2">
@@ -763,10 +763,10 @@ export const AdminSettingsPanel: React.FC<SettingsPanelProps> = ({
                     key={id}
                     type="button"
                     onClick={() => setTheme(id)}
-                    className={`flex flex-col items-center gap-1.5 border py-3 px-2 text-[11px] font-semibold uppercase tracking-wider transition ${
+                    className={`rounded-xl flex flex-col items-center gap-1.5 border py-3 px-2 text-xs font-medium transition ${
                       active
-                        ? 'border-white bg-white text-[#0A0A0A]'
-                        : 'border-[#333333] bg-[#121212] text-[#A1A1AA] hover:text-white'
+                        ? 'border-line-strong bg-sandstone text-espresso'
+                        : 'border-line bg-surface text-muted hover:text-espresso'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -777,14 +777,14 @@ export const AdminSettingsPanel: React.FC<SettingsPanelProps> = ({
             </div>
           </div>
 
-          <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-white">
+          <div className="rounded-xl border border-line bg-canvas p-4 space-y-2">
+            <span className="text-[11px] font-medium uppercase tracking-widest text-espresso">
               Backend AI &amp; Storage Status
             </span>
             {studioCfg ? (
-              <div className="space-y-1 text-[11px] text-[#A1A1AA]">
-                <p className="inline-flex items-center gap-1.5 text-white">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#34D399]" />
+              <div className="space-y-1 text-[11px] text-muted">
+                <p className="inline-flex items-center gap-1.5 text-espresso">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                   AI Image Engine: {studioCfg.imageModel} ({studioCfg.configured ? 'Configured' : 'API Key Needed'})
                 </p>
                 <p>Multimodal Fidelity / Screening: {studioCfg.reviewModel}</p>
@@ -792,39 +792,39 @@ export const AdminSettingsPanel: React.FC<SettingsPanelProps> = ({
                   Storage Mode: {healthInfo?.storageMode || studioCfg.storage.label}
                 </p>
                 {healthInfo?.kvWarning && (
-                  <p className="mt-1.5 border border-[#4D3B1A] bg-[#1A150E] p-2 text-[10px] text-[#FBBF24]">
+                  <p className="rounded-xl mt-1.5 border border-gold bg-gold-tint p-2 text-[10px] text-warning">
                     KV Fallback Active: {healthInfo.kvWarning}
                   </p>
                 )}
               </div>
             ) : (
-              <p className="text-[11px] text-[#8E8E93]">Checking backend configuration…</p>
+              <p className="text-[11px] text-muted">Checking backend configuration…</p>
             )}
           </div>
         </div>
       </div>
 
       {/* User Accounts Table */}
-      <section className="overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] px-5 py-4">
+      <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-soft">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
-            <h2 className="text-sm font-bold text-[#1C1917] inline-flex items-center gap-2">
+            <h2 className="font-serif text-2xl text-espresso inline-flex items-center gap-2 font-medium tracking-tight">
               <ShieldCheck className="h-4 w-4" /> Workspace Accounts &amp; Roles
             </h2>
-            <p className="text-xs text-[#78716C]">Manage shopper and admin roles.</p>
+            <p className="text-xs text-muted">Manage shopper and admin roles.</p>
           </div>
           <input
             type="search"
             value={userQuery}
             onChange={(e) => setUserQuery(e.target.value)}
             placeholder="Search users…"
-            className="w-full sm:w-52 rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] px-3 py-1.5 text-xs focus:border-[#1B4332] focus:bg-white focus:outline-none"
+            className="w-full sm:w-52 rounded-lg border border-line bg-paper px-3 py-1.5 text-xs focus:border-terracotta focus:outline-none"
           />
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#E5E2DC] bg-[#FAF9F6] text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
+            <thead className="border-b border-line bg-canvas text-[11px] font-medium uppercase tracking-widest text-muted">
               <tr>
                 <th className="px-4 py-2.5">User</th>
                 <th className="px-4 py-2.5">Role</th>
@@ -832,16 +832,16 @@ export const AdminSettingsPanel: React.FC<SettingsPanelProps> = ({
                 <th className="px-4 py-2.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F0EDE8]">
+            <tbody className="divide-y divide-line">
               {filteredUsers.map((u) => {
                 const isSelf = u.id === currentUser.id;
                 return (
                   <tr key={u.id}>
                     <td className="px-4 py-2.5">
-                      <span className="font-semibold text-[#1C1917]">{u.displayName}</span>{' '}
-                      <span className="font-mono text-[11px] text-[#78716C]">@{u.username}</span>
+                      <span className="font-medium text-espresso">{u.displayName}</span>{' '}
+                      <span className="font-mono text-[11px] text-muted">@{u.username}</span>
                       {isSelf && (
-                        <span className="ml-1.5 rounded bg-[#EFF6F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#1B4332]">
+                        <span className="ml-1.5 rounded-full bg-success-tint px-1.5 py-0.5 text-[10px] font-medium text-success">
                           You
                         </span>
                       )}
@@ -853,13 +853,13 @@ export const AdminSettingsPanel: React.FC<SettingsPanelProps> = ({
                         onChange={(e) =>
                           onUpdateUserRole(u.id, e.target.value as 'admin' | 'user')
                         }
-                        className="rounded border border-[#D6D3CD] bg-white px-2 py-1 text-[11px] font-semibold disabled:opacity-60"
+                        className="rounded-lg border border-line bg-paper px-2 py-1 text-[11px] font-medium disabled:opacity-60"
                       >
                         <option value="user">user</option>
                         <option value="admin">admin</option>
                       </select>
                     </td>
-                    <td className="px-4 py-2.5 text-[11px] text-[#78716C]">
+                    <td className="px-4 py-2.5 text-[11px] text-muted">
                       {new Date(u.createdAt).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-2.5 text-right">
@@ -868,7 +868,7 @@ export const AdminSettingsPanel: React.FC<SettingsPanelProps> = ({
                         disabled={isSelf}
                         onClick={() => onRequestDeleteUserConfirm(u)}
                         aria-label={`Delete ${u.username}`}
-                        className="rounded border border-[#D6D3CD] p-1 text-[#78716C] hover:text-[#991B1B] disabled:opacity-30"
+                        className="rounded-full border border-line p-1 text-muted hover:text-danger disabled:opacity-30"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

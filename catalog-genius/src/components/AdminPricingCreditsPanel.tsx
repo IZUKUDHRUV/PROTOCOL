@@ -83,45 +83,45 @@ export const AdminPricingCreditsPanel: React.FC<{ onToast: (msg: string) => void
   };
 
   if (loading) {
-    return <p className="text-xs text-[#8E8E93]">Loading pricing plans and credits...</p>;
+    return <p className="text-xs text-muted">Loading pricing plans and credits...</p>;
   }
 
   return (
     <div className="space-y-6">
       {/* Credit Summary */}
-      <div className="border border-[#262626] bg-[#121212] p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-xl border border-line bg-surface p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-bold text-white flex items-center gap-2">
-            <Coins className="h-4 w-4 text-[#A85D35]" /> Credits &amp; Subscription Management
+          <h2 className="font-serif text-2xl text-espresso flex items-center gap-2 font-medium tracking-tight">
+            <Coins className="h-4 w-4 text-terracotta-deep" /> Credits &amp; Subscription Management
           </h2>
-          <p className="text-xs text-[#8E8E93] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Estimated credit costs are shown before generation. Plan prices and credit caps are configurable below without editing source code.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="border border-[#333333] bg-[#0A0A0A] px-3.5 py-2 text-xs">
-            <span className="text-[#8E8E93]">Remaining Credits: </span>
-            <span className="font-bold text-white">{billing?.remainingCredits ?? 0}</span>
+          <div className="rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs">
+            <span className="text-muted">Remaining Credits: </span>
+            <span className="font-medium text-espresso">{billing?.remainingCredits ?? 0}</span>
           </div>
           <button
             type="button"
             onClick={() => handleAllocateDemoCredits(100)}
-            className="inline-flex items-center gap-1.5 border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-[11px] font-semibold text-white hover:border-white"
+            className="rounded-full inline-flex items-center gap-1.5 border border-line bg-canvas px-3 py-2 text-[11px] font-medium text-espresso hover:border-line-strong"
           >
             <CreditCard className="h-3.5 w-3.5" /> +100 Demo Credits
           </button>
-          <div className="inline-flex border border-[#333333] bg-[#0A0A0A] p-0.5 text-[11px]">
+          <div className="rounded-full inline-flex border border-line bg-canvas p-0.5 text-[11px]">
             <button
               type="button"
               onClick={() => setCycle('monthly')}
-              className={`px-3 py-1 font-semibold ${cycle === 'monthly' ? 'bg-white text-[#0A0A0A]' : 'text-[#8E8E93]'}`}
+              className={`rounded-full px-3 py-1 font-medium ${cycle === 'monthly' ? 'bg-sandstone text-espresso' : 'text-muted'}`}
             >
               Monthly
             </button>
             <button
               type="button"
               onClick={() => setCycle('yearly')}
-              className={`px-3 py-1 font-semibold ${cycle === 'yearly' ? 'bg-white text-[#0A0A0A]' : 'text-[#8E8E93]'}`}
+              className={`rounded-full px-3 py-1 font-medium ${cycle === 'yearly' ? 'bg-sandstone text-espresso' : 'text-muted'}`}
             >
               Yearly (Save 20%)
             </button>
@@ -138,22 +138,22 @@ export const AdminPricingCreditsPanel: React.FC<{ onToast: (msg: string) => void
           return (
             <div
               key={plan.id}
-              className={`border p-4 flex flex-col justify-between space-y-4 ${
-                isActive ? 'border-white bg-[#171717]' : 'border-[#262626] bg-[#121212]'
+              className={`rounded-xl border p-5 flex flex-col justify-between space-y-4 ${
+                isActive ? 'border-gold bg-canvas' : 'border-line bg-surface'
               }`}
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white">{plan.name}</h3>
+                  <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">{plan.name}</h3>
                   {isActive && (
-                    <span className="bg-white px-2 py-0.5 text-[9px] font-bold uppercase text-[#0A0A0A]">
+                    <span className="rounded-full border border-gold bg-gold-tint px-2 py-0.5 text-[11px] font-medium text-gold-ink">
                       Active
                     </span>
                   )}
                 </div>
-                <p className="text-2xl font-bold text-white">
+                <p className="font-serif text-3xl font-medium tracking-tight text-espresso">
                   ₹{displayPrice.toLocaleString('en-IN')}
-                  <span className="text-xs font-normal text-[#8E8E93]">
+                  <span className="font-sans text-xs font-normal tracking-normal text-muted">
                     /{cycle === 'yearly' ? 'yr' : 'mo'}
                   </span>
                 </p>
@@ -161,7 +161,7 @@ export const AdminPricingCreditsPanel: React.FC<{ onToast: (msg: string) => void
                 {/* Admin-configurable Price & Credit Inputs */}
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <label className="block">
-                    <span className="text-[#8E8E93]">Monthly (₹)</span>
+                    <span className="text-muted">Monthly (₹)</span>
                     <input
                       type="number"
                       min={0}
@@ -175,11 +175,11 @@ export const AdminPricingCreditsPanel: React.FC<{ onToast: (msg: string) => void
                           )
                         )
                       }
-                      className="mt-0.5 w-full border border-[#333333] bg-[#0A0A0A] px-2 py-1 text-white"
+                      className="rounded-lg mt-0.5 w-full border border-line bg-paper px-2 py-1 text-espresso"
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[#8E8E93]">Credits / mo</span>
+                    <span className="text-muted">Credits / mo</span>
                     <input
                       type="number"
                       min={0}
@@ -193,15 +193,15 @@ export const AdminPricingCreditsPanel: React.FC<{ onToast: (msg: string) => void
                           )
                         )
                       }
-                      className="mt-0.5 w-full border border-[#333333] bg-[#0A0A0A] px-2 py-1 text-white"
+                      className="rounded-lg mt-0.5 w-full border border-line bg-paper px-2 py-1 text-espresso"
                     />
                   </label>
                 </div>
 
-                <ul className="space-y-1.5 text-xs text-[#D4D4D8]">
+                <ul className="space-y-1.5 text-xs text-muted">
                   {plan.features.map((f) => (
                     <li key={f} className="flex items-start gap-1.5">
-                      <Check className="h-3.5 w-3.5 text-[#34D399] shrink-0 mt-0.5" />
+                      <Check className="h-3.5 w-3.5 text-success shrink-0 mt-0.5" />
                       <span>{f}</span>
                     </li>
                   ))}
@@ -211,10 +211,10 @@ export const AdminPricingCreditsPanel: React.FC<{ onToast: (msg: string) => void
               <button
                 type="button"
                 onClick={() => handleSavePlans(plan.id)}
-                className={`w-full py-2 text-[11px] font-semibold uppercase tracking-wider border ${
+                className={`w-full rounded-full py-2 text-xs font-medium border ${
                   isActive
-                    ? 'border-white bg-white text-[#0A0A0A]'
-                    : 'border-[#333333] bg-[#0A0A0A] text-white hover:border-white'
+                    ? 'border-line-strong bg-sandstone text-espresso'
+                    : 'border-terracotta bg-terracotta text-white hover:border-terracotta-hover hover:bg-terracotta-hover'
                 }`}
               >
                 {isActive ? 'Current Plan' : 'Select Plan'}
@@ -229,7 +229,7 @@ export const AdminPricingCreditsPanel: React.FC<{ onToast: (msg: string) => void
           type="button"
           disabled={saving}
           onClick={() => handleSavePlans()}
-          className="inline-flex items-center gap-1.5 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] disabled:opacity-50"
+          className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
           Save Plan Limits &amp; Pricing

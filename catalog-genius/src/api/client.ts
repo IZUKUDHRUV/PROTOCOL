@@ -1,3 +1,4 @@
+import type { StorefrontDesign } from '../../shared/storefrontDesign.mjs';
 import {
   AdminImageDisclosureRecord,
   AdminUserRecord,
@@ -111,6 +112,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  async getStorefrontDesign(): Promise<StorefrontDesign> {
+    return (await request<{ design: StorefrontDesign }>('/api/storefront-design')).design;
+  },
+
+  async publishStorefrontDesign(design: StorefrontDesign): Promise<StorefrontDesign> {
+    const res = await request<{ design: StorefrontDesign }>('/api/storefront-design', {
+      method: 'PUT',
+      body: JSON.stringify({ design }),
+    });
+    return res.design;
+  },
+
   async session(): Promise<{ user: AuthUser | null; storageMode?: string }> {
     return request<{ user: AuthUser | null; storageMode?: string }>('/api/auth/session');
   },

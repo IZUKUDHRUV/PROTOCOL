@@ -2,81 +2,54 @@ import React from 'react';
 import { AlertTriangle, CheckCircle2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { AuthenticityStatus, SignalSeverity } from '../types/catalog';
 
+type BadgeIcon = React.ComponentType<{ className?: string }>;
+
+const GOOD = 'border-success-line bg-success-tint text-success';
+const WATCH = 'border-gold bg-gold-tint text-gold-ink';
+const BAD = 'border-danger-line bg-danger-tint text-danger';
+
+const STATUS_META: Record<AuthenticityStatus, { style: string; Icon: BadgeIcon }> = {
+  'No obvious concerns': { style: GOOD, Icon: ShieldCheck },
+  'Needs review': { style: WATCH, Icon: AlertTriangle },
+  'High risk': { style: BAD, Icon: ShieldAlert },
+};
+
 interface StatusBadgeProps {
   status: AuthenticityStatus;
   size?: 'sm' | 'md' | 'lg';
 }
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
-  const styles: Record<
-    AuthenticityStatus,
-    { bg: string; border: string; text: string; Icon: React.ComponentType<{ className?: string }> }
-  > = {
-    'No obvious concerns': {
-      bg: 'bg-[#121212]',
-      border: 'border-[#333333]',
-      text: 'text-[#34D399]',
-      Icon: ShieldCheck,
-    },
-    'Needs review': {
-      bg: 'bg-[#1A150E]',
-      border: 'border-[#4D3B1A]',
-      text: 'text-[#FBBF24]',
-      Icon: AlertTriangle,
-    },
-    'High risk': {
-      bg: 'bg-[#1F1212]',
-      border: 'border-[#522626]',
-      text: 'text-[#F87171]',
-      Icon: ShieldAlert,
-    },
-  };
-
-  const sizeClasses = {
-    sm: 'px-2 py-0.5 text-[10px] gap-1',
-    md: 'px-2.5 py-1 text-[11px] font-medium gap-1.5',
-    lg: 'px-3 py-1.5 text-xs font-medium gap-2',
+  const sizing = {
+    sm: 'gap-1 px-2 py-0.5 text-[11px]',
+    md: 'gap-1.5 px-2.5 py-1 text-[11px]',
+    lg: 'gap-2 px-3 py-1.5 text-xs',
   }[size];
-
-  const iconSize = size === 'lg' ? 'w-4 h-4' : 'w-3.5 h-3.5';
-  const current = styles[status];
-  const Icon = current.Icon;
-
+  const { style, Icon } = STATUS_META[status];
   return (
     <span
-      className={`inline-flex items-center rounded-none border uppercase tracking-[0.08em] font-medium whitespace-nowrap ${current.bg} ${current.border} ${current.text} ${sizeClasses}`}
+      className={`inline-flex items-center whitespace-nowrap rounded-full border font-medium ${style} ${sizing}`}
     >
-      <Icon className={`${iconSize} shrink-0`} aria-hidden="true" />
+      <Icon className={`${size === 'lg' ? 'h-4 w-4' : 'h-3.5 w-3.5'} shrink-0`} aria-hidden="true" />
       <span>{status}</span>
     </span>
   );
 };
 
-interface SeverityPillProps {
-  severity: SignalSeverity;
-}
+const SEVERITY_META: Record<SignalSeverity, { label: string; style: string; Icon: BadgeIcon }> = {
+  pass: { label: 'Pass', style: GOOD, Icon: CheckCircle2 },
+  watch: { label: 'Watch', style: WATCH, Icon: AlertTriangle },
+  flag: { label: 'Flag', style: BAD, Icon: ShieldAlert },
+};
 
-export const SeverityPill: React.FC<SeverityPillProps> = ({ severity }) => {
-  if (severity === 'pass') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded border border-[#C2DDD0] bg-[#EFF6F2] px-2 py-0.5 text-[11px] font-medium text-[#1B4332]">
-        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-        Pass
-      </span>
-    );
-  }
-  if (severity === 'watch') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded border border-[#F3D3A3] bg-[#FEF7EC] px-2 py-0.5 text-[11px] font-medium text-[#92400E]">
-        <AlertTriangle className="w-3 h-3" aria-hidden="true" />
-        Watch
-      </span>
-    );
-  }
+export const SeverityPill: React.FC<{ severity: SignalSeverity }> = ({ severity }) => {
+  const { label, style, Icon } = SEVERITY_META[severity];
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 text-[11px] font-medium text-[#991B1B]">
-      <ShieldAlert className="w-3 h-3" aria-hidden="true" />
-      Flag
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${style}`}
+    >
+      <Icon className="h-3 w-3" aria-hidden="true" />
+      {label}
     </span>
   );
 };

@@ -137,7 +137,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
           }}
           aria-label="Open Catalog Genius shopping assistant"
           title="Catalog Genius AI Assistant"
-          className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#444444] bg-[#121212] text-white shadow-elevated transition hover:scale-105 hover:border-white hover:bg-white hover:text-[#0A0A0A]"
+          className="rounded-full inline-flex h-12 w-12 items-center justify-center border border-line bg-surface text-espresso shadow-lift transition hover:scale-105 hover:border-line-strong hover:bg-terracotta hover:text-white"
         >
           <MessageCircle className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -145,17 +145,17 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
         <div
           role="dialog"
           aria-label="Catalog Genius shopping assistant"
-          className="fixed bottom-3 left-3 right-3 sm:static flex h-[min(78dvh,500px)] sm:w-[380px] flex-col overflow-hidden rounded-none border border-[#333333] bg-[#0A0A0A] shadow-elevated"
+          className="fixed bottom-3 left-3 right-3 sm:static flex h-[min(78dvh,500px)] sm:w-[380px] flex-col overflow-hidden rounded-xl border border-line bg-canvas shadow-lift"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#262626] bg-[#121212] px-4 py-3 text-white">
+          <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 text-espresso">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em]">
+                <h3 className="text-[11px] font-medium uppercase tracking-widest">
                   Catalog Genius AI
                 </h3>
-                <p className="text-[10px] text-[#8E8E93]">
+                <p className="text-[10px] text-muted">
                   Shopping help, order status &amp; transparency guide
                 </p>
               </div>
@@ -165,7 +165,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                 type="button"
                 onClick={() => setIsMinimized(true)}
                 aria-label="Minimize assistant"
-                className="rounded-none p-1 text-[#8E8E93] hover:bg-[#1F1F1F] hover:text-white"
+                className="rounded-full p-1 text-muted hover:bg-sandstone hover:text-espresso"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -176,7 +176,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                   setIsMinimized(false);
                 }}
                 aria-label="Close assistant"
-                className="rounded-none p-1 text-[#8E8E93] hover:bg-[#1F1F1F] hover:text-white"
+                className="rounded-full p-1 text-muted hover:bg-sandstone hover:text-espresso"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -184,7 +184,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
           </div>
 
           {/* Messages */}
-          <div className="flex-1 space-y-3 overflow-y-auto bg-[#0A0A0A] p-3.5 text-xs">
+          <div className="flex-1 space-y-3 overflow-y-auto bg-canvas p-3.5 text-xs">
             {turns.map((t) => (
               <div
                 key={t.id}
@@ -193,10 +193,10 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-none border px-3 py-2 leading-relaxed ${
+                  className={`max-w-[85%] rounded-xl border px-3 py-2 leading-relaxed ${
                     t.role === 'user'
-                      ? 'border-white bg-white text-[#0A0A0A]'
-                      : 'border-[#262626] bg-[#121212] text-white'
+                      ? 'border-line-strong bg-sandstone text-espresso'
+                      : 'border-line bg-surface text-espresso'
                   }`}
                 >
                   {t.role === 'assistant' ? <FormattedAiMessage text={t.text} /> : t.text}
@@ -208,7 +208,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                         key={idx}
                         type="button"
                         onClick={() => onAction(act)}
-                        className="inline-flex items-center gap-1 rounded-none border border-[#333333] bg-[#121212] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white hover:border-white"
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-espresso hover:border-line-strong"
                       >
                         {act.label}
                         <ArrowRight className="h-3 w-3" />
@@ -220,15 +220,15 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
             ))}
 
             {isSending && (
-              <div className="inline-flex items-center gap-2 rounded-none border border-[#262626] bg-[#121212] px-3 py-2 text-[11px] text-[#A1A1AA]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+              <div className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[11px] text-muted">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-espresso" />
                 Thinking…
               </div>
             )}
 
             {turns.length <= 1 && (
               <div className="space-y-1.5 pt-1">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
+                <p className="text-[11px] font-medium uppercase tracking-widest text-muted">
                   Quick Questions
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -237,7 +237,7 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
                       key={q}
                       type="button"
                       onClick={() => sendMessage(q)}
-                      className="rounded-none border border-[#262626] bg-[#121212] px-2.5 py-1.5 text-left text-[11px] font-medium text-[#A1A1AA] hover:border-white hover:text-white"
+                      className="rounded-xl border border-line bg-surface px-2.5 py-1.5 text-left text-[11px] font-medium text-muted hover:border-line-strong hover:text-espresso"
                     >
                       {q}
                     </button>
@@ -253,20 +253,20 @@ export const CustomerAssistantWidget: React.FC<CustomerAssistantWidgetProps> = (
               e.preventDefault();
               sendMessage(input);
             }}
-            className="flex items-center gap-2 border-t border-[#262626] bg-[#121212] p-3"
+            className="flex items-center gap-2 border-t border-line bg-surface p-3"
           >
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about products, orders, or AI badges…"
-              className="flex-1 rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder:text-[#77736D] focus:border-white focus:outline-none"
+              className="flex-1 rounded-lg border border-line bg-paper px-3 py-2 text-xs text-espresso placeholder:text-muted focus:border-espresso focus:outline-none"
             />
             <button
               type="submit"
               disabled={isSending || !input.trim()}
               aria-label="Send message"
-              className="inline-flex items-center justify-center rounded-none border border-white bg-white p-2 text-[#0A0A0A] hover:bg-transparent hover:text-white disabled:opacity-50"
+              className="inline-flex items-center justify-center rounded-full border border-line-strong bg-sandstone p-2 text-espresso hover:text-white hover:bg-terracotta-hover hover:border-terracotta-hover disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

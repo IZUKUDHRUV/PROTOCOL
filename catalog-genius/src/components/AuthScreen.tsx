@@ -219,7 +219,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const slide = SHOWCASE_SLIDES[slideIdx];
 
   return (
-    <div className="cg-auth-scope min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 astryx-ambient-bg text-[var(--cg-text)]">
+    <div className="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 bg-canvas text-espresso">
       {/* LEFT PANEL — Animated Form Panel */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -229,14 +229,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface shadow-soft">
               <Package className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <span className="text-sm font-bold tracking-tight block leading-none">
+              <span className="block font-serif text-lg font-medium leading-none tracking-tight">
                 Catalog Genius
               </span>
-              <span className="text-[11px] text-[var(--astryx-muted)]">
+              <span className="text-[11px] text-muted">
                 AI Catalog Automation
               </span>
             </div>
@@ -244,16 +244,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <ThemeToggle />
         </div>
 
-        <div className="mx-auto w-full max-w-md py-6 my-4 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="mx-auto w-full max-w-md py-6 my-4 rounded-xl border border-line bg-surface p-6 sm:p-8 shadow-soft space-y-6">
           <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight">
               {portal === 'admin'
                 ? 'Welcome back, Admin'
                 : userMode === 'register'
                 ? 'Create your account'
                 : 'Sign in to your account'}
             </h1>
-            <p className="text-sm text-[var(--astryx-muted)]">
+            <p className="text-sm text-muted">
               {portal === 'admin'
                 ? 'Access AI Product Studio, Bulk Catalog Automation, MCP tools, and Shopify sync.'
                 : userMode === 'register'
@@ -266,17 +266,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <div
             role="tablist"
             aria-label="Select login portal"
-            className="grid grid-cols-2 gap-1 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] p-1"
+            className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-surface p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={portal === 'user'}
               onClick={() => switchPortal('user')}
-              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold transition ${
+              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-full px-3 text-xs font-medium transition ${
                 portal === 'user'
-                  ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
-                  : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
+                  ? 'bg-sandstone text-espresso'
+                  : 'text-muted hover:text-espresso'
               }`}
             >
               <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -287,10 +287,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               role="tab"
               aria-selected={portal === 'admin'}
               onClick={() => switchPortal('admin')}
-              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold transition ${
+              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-full px-3 text-xs font-medium transition ${
                 portal === 'admin'
-                  ? 'bg-[var(--astryx-accent)] text-[var(--astryx-accent-fg)] shadow-sm'
-                  : 'text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]'
+                  ? 'bg-sandstone text-espresso'
+                  : 'text-muted hover:text-espresso'
               }`}
             >
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -299,7 +299,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
 
           {portal === 'user' && (
-            <div className="flex border-b border-[var(--astryx-border)] text-xs font-semibold">
+            <div className="flex border-b border-line text-xs font-medium">
               <button
                 type="button"
                 onClick={() => {
@@ -308,8 +308,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 }}
                 className={`pb-2.5 pr-5 border-b-2 -mb-px transition ${
                   userMode === 'login'
-                    ? 'border-[var(--astryx-accent)] text-[var(--astryx-text)]'
-                    : 'border-transparent text-[var(--astryx-muted)]'
+                    ? 'border-terracotta text-espresso'
+                    : 'border-transparent text-muted'
                 }`}
               >
                 Sign In
@@ -322,8 +322,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 }}
                 className={`pb-2.5 px-5 border-b-2 -mb-px transition ${
                   userMode === 'register'
-                    ? 'border-[var(--astryx-accent)] text-[var(--astryx-text)]'
-                    : 'border-transparent text-[var(--astryx-muted)]'
+                    ? 'border-terracotta text-espresso'
+                    : 'border-transparent text-muted'
                 }`}
               >
                 Create Account
@@ -334,7 +334,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[10px] border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-500"
+              className="flex items-start gap-2 rounded-lg border border-danger-line bg-danger-tint px-3.5 py-2.5 text-xs text-danger"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{error}</span>
@@ -344,7 +344,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {successMsg && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-[10px] border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-500"
+              className="flex items-start gap-2 rounded-lg border border-success-line bg-success-tint px-3.5 py-2.5 text-xs text-success"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{successMsg}</span>
@@ -364,7 +364,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Jordan Taylor"
-                  className="w-full min-h-[42px] rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0074e2]"
+                  className="w-full min-h-[42px] rounded-lg border border-line bg-paper px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta"
                 />
               </div>
             )}
@@ -375,7 +375,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </label>
               <div className="relative">
                 <User
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--astryx-muted)]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
                   aria-hidden="true"
                 />
                 <input
@@ -389,7 +389,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={portal === 'admin' ? 'Admin username' : 'you@example.com or username'}
-                  className="w-full min-h-[42px] rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0074e2]"
+                  className="w-full min-h-[42px] rounded-lg border border-line bg-paper py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta"
                 />
               </div>
             </div>
@@ -402,14 +402,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowRecoveryInfo((v) => !v)}
-                  className="text-xs font-medium text-[var(--astryx-muted)] hover:underline"
+                  className="text-xs font-medium text-muted hover:underline"
                 >
                   Forgot password?
                 </button>
               </div>
               <div className="relative">
                 <Lock
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--astryx-muted)]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
                   aria-hidden="true"
                 />
                 <input
@@ -428,19 +428,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       ? 'At least 6 characters'
                       : 'Enter your password'
                   }
-                  className="w-full min-h-[42px] rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-11 text-sm focus:outline-none focus:ring-2 focus:ring-[#0074e2]"
+                  className="w-full min-h-[42px] rounded-lg border border-line bg-paper py-2 pl-10 pr-11 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-md text-[var(--astryx-muted)] hover:text-[var(--astryx-text)]"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full text-muted hover:text-espresso"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {showRecoveryInfo && (
-                <p className="mt-2 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] p-2.5 text-[11px] text-[var(--astryx-muted)]">
+                <p className="mt-2 rounded-lg border border-line bg-surface p-2.5 text-[11px] text-muted">
                   Password recovery emails require an SMTP/OAuth reset provider. Contact your workspace administrator to reset local credentials.
                 </p>
               )}
@@ -453,7 +453,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </label>
                 <div className="relative">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--astryx-muted)]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
                     aria-hidden="true"
                   />
                   <input
@@ -464,7 +464,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full min-h-[42px] rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0074e2]"
+                    className="w-full min-h-[42px] rounded-lg border border-line bg-paper py-2 pl-10 pr-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta"
                   />
                 </div>
               </div>
@@ -473,7 +473,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--astryx-accent)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--astryx-accent-fg)] transition hover:opacity-90 disabled:opacity-60"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-terracotta px-4 py-2.5 text-xs font-medium text-white transition hover:bg-terracotta-hover disabled:opacity-60"
             >
               {portal === 'admin' ? (
                 <>
@@ -495,10 +495,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
             <div className="relative py-1">
               <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-[var(--astryx-border)]" />
+                <span className="w-full border-t border-line" />
               </div>
-              <div className="relative flex justify-center text-[10px] font-semibold uppercase tracking-wider">
-                <span className="bg-[var(--cg-surface)] px-2 text-[var(--cg-text-muted)]">
+              <div className="relative flex justify-center text-[11px] font-medium uppercase tracking-widest">
+                <span className="bg-surface px-2 text-muted">
                   External Sign-In
                 </span>
               </div>
@@ -507,7 +507,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {googleStatus.configured ? (
               <a
                 href="/api/auth/google/start"
-                className="flex min-h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-4 py-2 text-xs font-semibold text-[var(--astryx-text)] transition hover:border-[#0074e2]"
+                className="flex min-h-[42px] w-full items-center justify-center gap-2.5 rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-espresso transition hover:border-terracotta"
               >
                 <GoogleIcon />
                 Continue with Google
@@ -517,24 +517,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowGoogleSetup((v) => !v)}
-                  className="flex min-h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-4 py-2 text-xs font-semibold text-[var(--astryx-text)] transition hover:border-[#0074e2]"
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2.5 rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-espresso transition hover:border-terracotta"
                 >
                   <GoogleIcon />
                   Continue with Google
-                  <span className="text-[10px] font-normal text-[var(--astryx-muted)]">
+                  <span className="text-[10px] font-normal text-muted">
                     (Setup needed)
                   </span>
                 </button>
                 {showGoogleSetup && (
-                  <div className="rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] p-3 text-[11px] text-[var(--astryx-muted)] space-y-1">
-                    <p className="font-semibold text-[var(--astryx-text)]">
+                  <div className="rounded-lg border border-line bg-surface p-3 text-[11px] text-muted space-y-1">
+                    <p className="font-medium text-espresso">
                       Google OAuth routes are ready on the server.
                     </p>
                     <p>
                       Add <code className="font-mono">GOOGLE_CLIENT_ID</code> and{' '}
                       <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in Vercel Environment Variables, with Authorized Redirect URI:
                     </p>
-                    <p className="font-mono break-all text-[10px] text-[var(--astryx-text)]">
+                    <p className="font-mono break-all text-[10px] text-espresso">
                       {googleStatus.redirectUri}
                     </p>
                   </div>
@@ -544,13 +544,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </form>
         </div>
 
-        <p className="text-[11px] text-[var(--astryx-muted)]">
+        <p className="text-[11px] text-muted">
           Catalog Genius · Per-image AI disclosure &amp; Shopify-ready catalog automation
         </p>
       </motion.div>
 
       {/* RIGHT PANEL — Animated Multi-Slide Studio Showcase */}
-      <div className="keep-dark-pill relative hidden lg:flex flex-col justify-between overflow-hidden border-l border-[var(--astryx-border)] bg-[#141416] p-12 text-white">
+      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-[#2A211B] p-12 text-white">
         <AnimatePresence mode="wait">
           <motion.div
             key={slideIdx}
@@ -562,15 +562,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             style={{ backgroundImage: `url('${slide.image}')` }}
           />
         </AnimatePresence>
-        <div className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/45 to-black/35" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#2A211B] via-[#2A211B]/50 to-[#2A211B]/30" />
 
         <div className="relative z-10 flex items-center justify-between">
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-black/55 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-widest text-white backdrop-blur-sm">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-[#2A211B]/60 px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-widest text-white backdrop-blur-sm">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             {slide.badge}
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[10px] font-medium text-emerald-400 border border-white/15 backdrop-blur-sm">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="rounded-full inline-flex items-center gap-1.5 bg-[#2A211B]/60 px-3 py-1 text-[11px] font-medium text-[#E2C48E] border border-white/15 backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-gold animate-pulse" />
             Live Studio Ready
           </span>
         </div>
@@ -584,14 +584,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 max-w-lg space-y-5"
           >
-            <h2 className="text-3xl font-bold leading-tight tracking-tight text-white">
+            <h2 className="font-serif text-4xl leading-tight text-white font-medium tracking-tight">
               {slide.headline}
             </h2>
-            <div className="rounded-xl border border-white/15 bg-black/65 p-5 backdrop-blur-md space-y-2.5">
+            <div className="rounded-xl border border-white/15 bg-[#2A211B]/70 p-5 backdrop-blur-md space-y-2.5">
               <p className="text-sm font-medium text-white/95">“{slide.quote}”</p>
               <div className="flex items-center justify-between pt-2 text-xs text-white/75 border-t border-white/10">
-                <span>Catalog Genius · Astryx Neutral</span>
-                <span className="font-semibold text-emerald-400">{slide.tag}</span>
+                <span>Catalog Genius</span>
+                <span className="font-medium text-[#E2C48E]">{slide.tag}</span>
               </div>
             </div>
 

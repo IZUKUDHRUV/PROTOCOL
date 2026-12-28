@@ -1,23 +1,23 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0A0A0A" />
+    <meta name="theme-color" content="#F7F3EC" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="format-detection" content="telephone=no" />
     <title>Catalog Genius — AI Product Catalog Automation</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Libre+Caslon+Text&family=Playfair+Display:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <script>
       (function () {
         try {
-          var pref = localStorage.getItem('cg_theme_pref') || localStorage.getItem('cg_theme_mode') || 'system';
+          var pref = localStorage.getItem('cg_theme_pref_v2') || 'light';
           var effective =
             pref === 'system'
               ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
@@ -29,7 +29,7 @@
           root.classList.toggle('dark', effective === 'dark');
           root.style.colorScheme = effective;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', effective === 'light' ? '#F7F8FA' : '#0A0A0A');
+          if (meta) meta.setAttribute('content', effective === 'light' ? '#F7F3EC' : '#1E1814');
         } catch (e) {}
       })();
     </script>

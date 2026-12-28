@@ -37,6 +37,10 @@ import { createStudioMediaStorage } from './studioMedia.mjs';
 import { handleStudioRoute } from './studioRoutes.mjs';
 import { handlePlatformAdminRoute } from './platformRoutes.mjs';
 import {
+  createSqliteStorefrontDesignStore,
+  handleStorefrontDesignRoute,
+} from './services/storefrontDesign.mjs';
+import {
   buildGoogleSignInUrl,
   exchangeGoogleAuthCode,
   getGoogleOAuthConfig,
@@ -509,6 +513,18 @@ export function createRequestHandler(db, options = {}) {
         return sendJson(res, 401, { error: 'Authentication required.' });
       }
       const { user } = auth;
+
+      const designHandled = await handleStorefrontDesignRoute({
+        method,
+        pathName: path,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        sendJson,
+        store: createSqliteStorefrontDesignStore(db),
+      });
+      if (designHandled) return;
 
       const platformState = {
         platform: (() => {

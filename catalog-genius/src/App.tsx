@@ -6,6 +6,7 @@ import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
 import { ThemeToggle, useThemeMode } from './components/ThemeToggle';
 import { UserStorefrontView } from './components/UserStorefrontView';
+import { isStorefrontPreview, useStorefrontDesignSource } from './components/storefront/useStorefrontPreview';
 import { generateListingFromInput } from './engine/aiCatalogEngine';
 import {
   AdminUserRecord,
@@ -35,6 +36,8 @@ export function App() {
   const [isSaving, setIsSaving] = useState(false);
   const [variationSeed, setVariationSeed] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+  const showStorefront = Boolean(user) && (user?.role !== 'admin' || isStorefrontPreview);
+  const storefront = useStorefrontDesignSource(showStorefront);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -128,15 +131,15 @@ export function App() {
   if (authLoading) {
     return (
       <MotionConfig reducedMotion="user">
-        <div className="min-h-screen bg-[#0A0A0A] px-4 py-8" aria-busy="true" aria-label="Loading application">
+        <div className="min-h-screen bg-canvas px-4 py-8" aria-busy="true" aria-label="Loading application">
           <div className="mx-auto max-w-7xl space-y-6">
-            <div className="h-14 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
+            <div className="h-14 animate-pulse rounded-lg border border-line bg-surface" />
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-72 animate-pulse rounded-none border border-[#262626] bg-[#121212] p-4 space-y-3">
-                  <div className="h-40 bg-[#1A1A1A]" />
-                  <div className="h-4 w-2/3 bg-[#1A1A1A]" />
-                  <div className="h-3 w-1/3 bg-[#1A1A1A]" />
+                <div key={i} className="h-72 animate-pulse rounded-xl border border-line bg-surface p-4 space-y-3">
+                  <div className="h-40 bg-sandstone" />
+                  <div className="h-4 w-2/3 bg-sandstone" />
+                  <div className="h-3 w-1/3 bg-sandstone" />
                 </div>
               ))}
             </div>
@@ -171,26 +174,26 @@ export function App() {
     );
   }
 
-  // ---- SHOPPER AREA (NOIRÉ Storefront + Purchase) ----
-  if (user.role !== 'admin') {
+  // ---- STOREFRONT (shoppers, and admins in the builder preview) ----
+  if (showStorefront) {
     return (
       <MotionConfig reducedMotion="user">
-        <div className="min-h-[100dvh] bg-[var(--cg-bg)] text-[var(--cg-text)]">
+        <div className="min-h-[100dvh] bg-canvas text-espresso">
           {loadError ? (
             <div className="mx-auto max-w-3xl px-4 py-16">
               <div
                 role="alert"
-                className="rounded-none border border-[#522626] bg-[#121212] p-8 text-center space-y-3"
+                className="rounded-xl border border-danger-line bg-surface p-8 text-center space-y-3"
               >
-                <AlertCircle className="mx-auto h-8 w-8 text-[#EF4444]" aria-hidden="true" />
-                <p className="text-sm font-semibold uppercase tracking-widest text-white">
+                <AlertCircle className="mx-auto h-8 w-8 text-danger" aria-hidden="true" />
+                <p className="text-sm font-medium uppercase tracking-widest text-espresso">
                   Unable to load catalog
                 </p>
-                <p className="text-xs text-[#8E8E93]">{loadError}</p>
+                <p className="text-xs text-muted">{loadError}</p>
                 <button
                   type="button"
                   onClick={() => loadWorkspaceData(user.role)}
-                  className="inline-flex items-center gap-1.5 rounded-none border border-white bg-white px-5 py-2.5 text-[11px] font-semibold uppercase tracking-widest text-[#0A0A0A] hover:bg-transparent hover:text-white transition"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-terracotta bg-terracotta px-5 py-2.5 text-xs font-medium text-white hover:bg-terracotta-hover hover:border-terracotta-hover transition"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry
@@ -199,17 +202,17 @@ export function App() {
             </div>
           ) : dataLoading ? (
             <div className="mx-auto max-w-7xl px-4 py-8 space-y-6" aria-busy="true" aria-label="Loading storefront">
-              <div className="h-14 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
-              <div className="h-80 animate-pulse rounded-none border border-[#262626] bg-[#121212]" />
+              <div className="h-14 animate-pulse rounded-lg border border-line bg-surface" />
+              <div className="h-80 animate-pulse rounded-xl border border-line bg-surface" />
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-80 animate-pulse rounded-none border border-[#262626] bg-[#121212] p-4 space-y-3"
+                    className="h-80 animate-pulse rounded-xl border border-line bg-surface p-4 space-y-3"
                   >
-                    <div className="h-44 bg-[#1A1A1A]" />
-                    <div className="h-4 w-3/4 bg-[#1A1A1A]" />
-                    <div className="h-3 w-1/2 bg-[#1A1A1A]" />
+                    <div className="h-44 bg-sandstone" />
+                    <div className="h-4 w-3/4 bg-sandstone" />
+                    <div className="h-3 w-1/2 bg-sandstone" />
                   </div>
                 ))}
               </div>
@@ -221,10 +224,14 @@ export function App() {
               orders={orders}
               onOrderPlaced={(newOrder) => {
                 setOrders((prev) => [newOrder, ...prev]);
+                storefront.reportOrder(newOrder);
                 loadStorefrontRefresh();
               }}
-              onLogout={handleLogout}
+              onLogout={isStorefrontPreview ? undefined : handleLogout}
               onToast={showToast}
+              design={storefront.design}
+              focus={storefront.focus}
+              onPreviewState={storefront.onPreviewState}
             />
           )}
 
@@ -232,9 +239,9 @@ export function App() {
             <div
               role="status"
               aria-live="polite"
-              className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-none border border-white bg-[#0A0A0A] px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-white shadow-elevated"
+              className="fixed left-1/2 top-20 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-[13px] font-medium text-espresso shadow-lift"
             >
-              <CheckCircle2 className="h-4 w-4 text-[#34D399] shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
               <span>{toast}</span>
             </div>
           )}
@@ -567,18 +574,22 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] bg-[var(--cg-bg)] text-[var(--cg-text)] pb-6">
-        <header className="sticky top-0 z-30 border-b border-[var(--astryx-border)] bg-[var(--astryx-surface)]">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-2.5">
+      <div className="min-h-[100dvh] bg-canvas text-espresso pb-6">
+        <header className="sticky top-0 z-30 border-b border-line bg-surface">
+          <div
+            className={`mx-auto flex items-center justify-between gap-2 px-3 py-2.5 sm:px-6 ${
+              adminTab === 'storefront' ? '' : 'max-w-7xl'
+            }`}
+          >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)]">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-sandstone">
                 <Package className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="flex items-center gap-2 min-w-0">
-                <span className="truncate text-base font-bold tracking-tight">
+                <span className="truncate font-serif text-lg font-medium tracking-tight">
                   Catalog Genius
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--astryx-muted)]">
+                <span className="rounded-full inline-flex shrink-0 items-center gap-1 border border-line bg-sandstone px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-widest text-muted">
                   <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                   Admin
                 </span>
@@ -587,13 +598,13 @@ export function App() {
 
             <div className="flex items-center gap-2.5 shrink-0">
               <ThemeToggle />
-              <span className="hidden sm:inline text-xs font-medium text-[var(--astryx-muted)]">
+              <span className="hidden sm:inline text-xs font-medium text-muted">
                 {user.displayName}
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface-alt)] px-3 py-1.5 text-xs font-semibold hover:opacity-85"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-line bg-sandstone px-3 py-1.5 text-xs font-medium hover:opacity-85"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden xs:inline sm:inline">Sign Out</span>
@@ -602,9 +613,13 @@ export function App() {
           </div>
         </header>
 
-      <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
+      <main
+        className={`mx-auto px-3 sm:px-6 ${
+          adminTab === 'storefront' ? 'py-4' : 'max-w-7xl py-4 sm:py-6'
+        }`}
+      >
         {storageMode === 'ephemeral-tmp' && (
-          <div className="mb-5 rounded-none border border-[#4D3B1A] bg-[#1A150E] px-4 py-2.5 text-xs text-[#FBBF24]">
+          <div className="mb-5 rounded-xl border border-gold bg-gold-tint px-4 py-2.5 text-xs text-warning">
             <strong>Temporary Cloud Storage:</strong> Vercel `/tmp` resets on cold starts. Connect{' '}
             <strong>Upstash Redis / Vercel KV</strong> in Vercel Storage for permanent persistence.
           </div>
@@ -613,15 +628,15 @@ export function App() {
         {loadError ? (
           <div
             role="alert"
-            className="rounded-none border border-[#522626] bg-[#121212] p-10 text-center space-y-3"
+            className="rounded-xl border border-danger-line bg-surface p-10 text-center space-y-3"
           >
-            <AlertCircle className="mx-auto h-8 w-8 text-[#EF4444]" aria-hidden="true" />
-            <p className="text-sm font-bold uppercase tracking-widest text-white">Failed to load workspace data</p>
-            <p className="text-xs text-[#8E8E93]">{loadError}</p>
+            <AlertCircle className="mx-auto h-8 w-8 text-danger" aria-hidden="true" />
+            <p className="text-sm font-medium uppercase tracking-widest text-espresso">Failed to load workspace data</p>
+            <p className="text-xs text-muted">{loadError}</p>
             <button
               type="button"
               onClick={() => loadWorkspaceData(user.role)}
-              className="inline-flex items-center gap-1.5 rounded-none border border-white bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-[#0A0A0A]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-terracotta bg-terracotta px-4 py-2 text-xs font-medium text-white"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
@@ -631,13 +646,13 @@ export function App() {
           <div className="space-y-5" aria-busy="true" aria-label="Loading admin workspace">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-24 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 space-y-2">
-                  <div className="h-3 w-1/2 rounded cg-shimmer" />
-                  <div className="h-6 w-1/3 rounded cg-shimmer" />
+                <div key={i} className="h-24 rounded-xl border border-line bg-surface p-4 space-y-2">
+                  <div className="h-3 w-1/2 rounded-lg cg-shimmer" />
+                  <div className="h-6 w-1/3 rounded-lg cg-shimmer" />
                 </div>
               ))}
             </div>
-            <div className="h-72 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 space-y-3">
+            <div className="h-72 rounded-xl border border-line bg-surface p-4 space-y-3">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="h-10 w-full rounded-lg cg-shimmer" />
               ))}
@@ -686,9 +701,9 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 right-5 z-50 flex items-center gap-2 rounded-none border border-white bg-[#0A0A0A] px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-white shadow-elevated"
+          className="fixed left-1/2 top-20 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-[13px] font-medium text-espresso shadow-lift"
         >
-          <CheckCircle2 className="h-4 w-4 text-[#34D399] shrink-0" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
           <span>{toast}</span>
         </div>
       )}

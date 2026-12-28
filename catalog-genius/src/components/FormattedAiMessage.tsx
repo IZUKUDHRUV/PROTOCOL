@@ -22,7 +22,7 @@ function renderInline(text: string): React.ReactNode[] {
       parts.push(
         <code
           key={`c-${keyIdx++}`}
-          className="border border-[#333333] bg-[#1A1A1A] px-1 py-0.5 font-mono text-[11px]"
+          className="rounded border border-line bg-sandstone px-1 py-0.5 font-mono text-[11px]"
         >
           {token.slice(1, -1)}
         </code>
@@ -93,7 +93,7 @@ export const FormattedAiMessage: React.FC<{ text: string }> = ({ text }) => {
     if (headingMatch) {
       flushLists(`hd-${idx}`);
       elements.push(
-        <p key={`h-${idx}`} className="mt-2 first:mt-0 text-[11px] font-bold uppercase tracking-[0.1em]">
+        <p key={`h-${idx}`} className="mt-2 first:mt-0 text-[11px] font-medium uppercase tracking-widest">
           {renderInline(headingMatch[1])}
         </p>
       );
@@ -120,7 +120,7 @@ export const FormattedAiMessage: React.FC<{ text: string }> = ({ text }) => {
       elements.push(
         <blockquote
           key={`q-${idx}`}
-          className="my-1.5 border-l-2 border-[#A85D35] bg-[#1A1A1A]/40 px-2.5 py-1.5 italic leading-relaxed"
+          className="my-1.5 border-l-2 border-terracotta bg-sandstone/40 px-2.5 py-1.5 italic leading-relaxed"
         >
           {renderInline(quoteMatch[1])}
         </blockquote>

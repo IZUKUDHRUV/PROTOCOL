@@ -49,8 +49,8 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
 
   if (layout === 'list') {
     return (
-      <article className="group flex flex-col sm:flex-row gap-5 rounded-none border border-[#222222] bg-[#0E0E0E] p-4 transition-colors duration-200 hover:border-white/40">
-        <div className="relative h-56 sm:h-44 sm:w-44 shrink-0 overflow-hidden rounded-none bg-[#2A2A2A]">
+      <article className="group flex flex-col sm:flex-row gap-5 rounded-xl border border-line bg-surface p-4 transition-colors duration-200 hover:border-line-strong">
+        <div className="relative h-56 sm:h-44 sm:w-44 shrink-0 overflow-hidden rounded-xl bg-sandstone">
           <button
             type="button"
             onClick={() => onOpenDetail(product)}
@@ -64,7 +64,7 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
                 className="h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-105"
               />
             ) : (
-              <div className="flex h-full items-center justify-center text-[11px] uppercase tracking-widest text-[#8E8E93]">
+              <div className="flex h-full items-center justify-center text-[11px] uppercase tracking-widest text-muted">
                 No Image
               </div>
             )}
@@ -86,50 +86,50 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
         <div className="flex flex-1 flex-col justify-between gap-3">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#8E8E93]">
+              <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
                 {brand ? `${brand} · ${shortCat}` : shortCat}
               </span>
               <div className="flex items-center gap-2">
                 {(badgeText || discountPct) && (
-                  <span className="bg-[#111111] border border-[#333333] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-white">
+                  <span className="rounded-full bg-surface border border-line px-2 py-0.5 text-[11px] font-medium uppercase tracking-widest text-espresso">
                     {discountPct ? `-${discountPct}%` : badgeText}
                   </span>
                 )}
                 <span
-                  className={`text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                    stock > 0 ? 'text-[#A1A1AA]' : 'text-[#EF4444]'
+                  className={`text-[11px] font-medium uppercase tracking-widest ${
+                    stock > 0 ? 'text-muted' : 'text-danger'
                   }`}
                 >
-                  {stock > 0 ? `${stock} IN STOCK` : 'SOLD OUT'}
+                  {stock > 0 ? `${stock} in stock` : 'Sold out'}
                 </span>
               </div>
             </div>
 
             <button type="button" onClick={() => onOpenDetail(product)} className="text-left block">
-              <h3 className="text-sm font-semibold uppercase tracking-[0.08em] text-white group-hover:text-[#A1A1AA] transition-colors">
+              <h3 className="font-serif text-lg text-espresso group-hover:text-muted transition-colors font-medium tracking-tight">
                 {product.generatedTitle}
               </h3>
             </button>
-            <p className="line-clamp-2 text-xs leading-relaxed text-[#8E8E93]">
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted">
               {product.generatedDescription}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#1F1F1F]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line">
             <div className="flex items-center gap-4">
-              <div className="flex items-baseline gap-2.5 font-mono">
-                <span className="text-sm font-semibold text-white">
+              <div className="flex items-baseline gap-2.5 tabular-nums">
+                <span className="text-sm font-medium text-espresso">
                   {formatCents(priceCents)}
                 </span>
                 {compareAtCents && (
-                  <span className="text-xs text-[#8E8E93] line-through">
+                  <span className="text-xs text-muted line-through">
                     {formatCents(compareAtCents)}
                   </span>
                 )}
               </div>
               {reviewStats.average !== null && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA]">
-                  <Star className="h-3 w-3 fill-white text-white" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted">
+                  <Star className="h-3 w-3 fill-gold text-gold" />
                   {reviewStats.average} ({reviewStats.count})
                 </span>
               )}
@@ -140,16 +140,16 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
                 type="button"
                 onClick={() => onToggleWishlist(product)}
                 aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-none border border-[#333333] bg-[#121212] text-white hover:border-white transition"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-espresso hover:border-line-strong transition"
               >
                 <Heart
-                  className={`h-4 w-4 ${isWishlisted ? 'fill-white text-white' : ''}`}
+                  className={`h-4 w-4 ${isWishlisted ? 'fill-gold text-gold' : ''}`}
                 />
               </button>
               <button
                 type="button"
                 onClick={() => onQuickView(product)}
-                className="rounded-none border border-[#333333] bg-[#121212] px-3.5 py-2 text-[11px] font-medium uppercase tracking-[0.12em] text-white hover:border-white transition"
+                className="rounded-full border border-line bg-surface px-3.5 py-2 text-xs font-medium text-espresso hover:border-line-strong transition"
               >
                 Quick View
               </button>
@@ -157,7 +157,7 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
                 type="button"
                 disabled={stock <= 0}
                 onClick={() => onAddToBag(product)}
-                className="inline-flex items-center gap-1.5 rounded-none border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0A0A0A] hover:bg-transparent hover:text-white disabled:border-[#333333] disabled:bg-[#1A1A1A] disabled:text-[#8E8E93] transition"
+                className="inline-flex items-center gap-1.5 rounded-full border border-terracotta bg-terracotta px-4 py-2 text-xs font-medium text-white hover:bg-terracotta-hover hover:border-terracotta-hover disabled:border-line disabled:bg-sandstone disabled:text-muted transition"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {stock > 0 ? 'Add to Bag' : 'Sold Out'}
@@ -177,10 +177,10 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
       viewport={{ once: true, amount: 0.12 }}
       whileHover={{ y: -3 }}
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-      className="group flex flex-col overflow-hidden rounded-xl border border-[var(--astryx-border)] astryx-surface transition-all duration-200 hover:border-[#0074e2]/50"
+      className="group flex flex-col overflow-hidden rounded-xl border border-line bg-surface transition-all duration-200 hover:border-terracotta/50"
     >
       {/* Image Container: Clean 1:1 Astryx Product Backdrop */}
-      <div className="relative aspect-square w-full overflow-hidden bg-[var(--astryx-surface-alt)] border-b border-[var(--astryx-border)]">
+      <div className="relative aspect-square w-full overflow-hidden bg-sandstone border-b border-line">
         <button
           type="button"
           onClick={() => onOpenDetail(product)}
@@ -209,7 +209,7 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
               )}
             </>
           ) : (
-            <div className="flex h-full items-center justify-center text-[11px] uppercase tracking-widest text-[#8E8E93]">
+            <div className="flex h-full items-center justify-center text-[11px] uppercase tracking-widest text-muted">
               No Photo
             </div>
           )}
@@ -223,25 +223,25 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
             onToggleWishlist(product);
           }}
           aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-          className="absolute left-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded-none border border-[#333333] bg-[#111111]/90 text-white transition hover:border-white"
+          className="absolute left-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-espresso transition hover:border-line-strong"
         >
           <Heart
-            className={`h-3.5 w-3.5 ${isWishlisted ? 'fill-white text-white' : 'text-white'}`}
+            className={`h-3.5 w-3.5 ${isWishlisted ? 'fill-gold text-gold' : 'text-espresso'}`}
           />
         </button>
 
         {/* Top-Right Astryx Semantic Pill Badge */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-1">
           <span
-            className={`keep-badge-bg rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-widest ${
               stock <= 0
-                ? 'bg-[#fae19e] text-[#4b3900]'
+                ? 'bg-gold-tint text-warning'
                 : discountPct
-                ? 'bg-[#bce0bb] text-[#00490b]'
-                : 'bg-[#b9d7ff] text-[#003978]'
+                ? 'bg-success-tint text-success'
+                : 'bg-sandstone text-espresso'
             }`}
           >
-            {stock <= 0 ? 'SOLD OUT' : badgeText || (discountPct ? `-${discountPct}%` : 'NEW')}
+            {stock <= 0 ? 'Sold out' : badgeText || (discountPct ? `-${discountPct}%` : 'New')}
           </span>
         </div>
 
@@ -267,7 +267,7 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
               e.stopPropagation();
               onQuickView(product);
             }}
-            className="flex-1 inline-flex items-center justify-center gap-1 rounded-none border border-[#444444] bg-[#111111]/95 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white hover:border-white transition"
+            className="flex-1 inline-flex items-center justify-center gap-1 rounded-full border border-line bg-surface py-2 text-xs font-medium text-espresso hover:border-line-strong transition"
           >
             <Eye className="h-3 w-3" />
             Quick View
@@ -279,7 +279,7 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
               e.stopPropagation();
               onAddToBag(product);
             }}
-            className="flex-1 inline-flex items-center justify-center gap-1 rounded-none bg-white py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0A0A0A] hover:bg-[#E4E4E7] disabled:bg-[#262626] disabled:text-[#8E8E93] transition"
+            className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-sandstone py-2 text-xs font-medium text-espresso hover:bg-terracotta-hover hover:text-white disabled:bg-sandstone disabled:text-muted transition"
           >
             <Plus className="h-3 w-3" />
             Quick Add
@@ -288,15 +288,15 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
       </div>
 
       {/* Card Footer (#0E0E0E) */}
-      <div className="flex flex-1 flex-col justify-between bg-[#0E0E0E] p-4 space-y-3">
+      <div className="flex flex-1 flex-col justify-between bg-surface p-4 space-y-3">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[10px] font-medium uppercase tracking-[0.16em] text-[#8E8E93]">
+            <span className="truncate text-[11px] font-medium uppercase tracking-widest text-muted">
               {brand || shortCat}
             </span>
             {reviewStats.average !== null && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#A1A1AA]">
-                <Star className="h-3 w-3 fill-white text-white" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-muted">
+                <Star className="h-3 w-3 fill-gold text-gold" />
                 {reviewStats.average}
               </span>
             )}
@@ -306,16 +306,16 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
             onClick={() => onOpenDetail(product)}
             className="text-left block w-full"
           >
-            <h3 className="line-clamp-1 text-xs font-semibold uppercase tracking-[0.1em] text-white group-hover:text-[#A1A1AA] transition-colors">
+            <h3 className="font-serif line-clamp-1 text-lg text-espresso group-hover:text-muted transition-colors font-medium tracking-tight">
               {product.generatedTitle}
             </h3>
           </button>
-          <div className="flex items-baseline gap-2 font-mono">
-            <span className="text-xs font-medium text-[#E4E4E7]">
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-xs font-medium text-espresso">
               {formatCents(priceCents)}
             </span>
             {compareAtCents && (
-              <span className="text-[11px] text-[#8E8E93] line-through">
+              <span className="text-[11px] text-muted line-through">
                 {formatCents(compareAtCents)}
               </span>
             )}
@@ -323,12 +323,12 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
         </div>
 
         {/* Stock Availability Row */}
-        <div className="flex items-center justify-between pt-1 border-t border-[#1F1F1F]">
-          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#8E8E93]">
+        <div className="flex items-center justify-between pt-1 border-t border-line">
+          <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
             {shortCat}
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8E8E93]">
-            {stock > 0 ? (stock <= 3 ? `LOW (${stock})` : 'IN STOCK') : 'OUT'}
+          <span className="tabular-nums text-[11px] uppercase tracking-widest text-muted">
+            {stock > 0 ? (stock <= 3 ? `Low (${stock})` : 'In stock') : 'Out'}
           </span>
         </div>
       </div>

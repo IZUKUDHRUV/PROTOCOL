@@ -17,7 +17,7 @@ export const ImageCompareSlider: React.FC<ImageCompareSliderProps> = ({
 
   return (
     <div className="space-y-2">
-      <div className="relative w-full overflow-hidden border border-[#262626] bg-[#0A0A0A] aspect-[4/3] select-none">
+      <div className="rounded-xl relative w-full overflow-hidden border border-line bg-canvas aspect-[4/3] select-none">
         <img
           src={afterUrl}
           alt={afterLabel}
@@ -34,17 +34,17 @@ export const ImageCompareSlider: React.FC<ImageCompareSliderProps> = ({
           />
         </div>
         <div
-          className="absolute top-0 bottom-0 w-0.5 bg-white shadow"
+          className="absolute top-0 bottom-0 w-0.5 bg-surface shadow-soft"
           style={{ left: `${position}%` }}
         />
-        <span className="absolute top-2 left-2 bg-black/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+        <span className="absolute top-2 left-2 rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-espresso">
           {beforeLabel}
         </span>
-        <span className="absolute top-2 right-2 bg-black/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+        <span className="absolute top-2 right-2 rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-espresso">
           {afterLabel}
         </span>
       </div>
-      <div className="flex items-center gap-3 text-[11px] text-[#8E8E93]">
+      <div className="flex items-center gap-3 text-[11px] text-muted">
         <span>{beforeLabel}</span>
         <input
           type="range"
@@ -53,7 +53,7 @@ export const ImageCompareSlider: React.FC<ImageCompareSliderProps> = ({
           value={position}
           onChange={(e) => setPosition(Number(e.target.value))}
           aria-label="Before and after image comparison slider"
-          className="flex-1 accent-white"
+          className="flex-1 accent-espresso"
         />
         <span>{afterLabel}</span>
       </div>

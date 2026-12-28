@@ -41,6 +41,10 @@ import { handleStudioRoute } from '../server/studioRoutes.mjs';
 import { getMcpDiscoveryMetadata, handleMcpJsonRpc } from '../server/mcpServer.mjs';
 import { handlePlatformAdminRoute } from '../server/platformRoutes.mjs';
 import {
+  createStateStorefrontDesignStore,
+  handleStorefrontDesignRoute,
+} from '../server/services/storefrontDesign.mjs';
+import {
   buildGoogleSignInUrl,
   exchangeGoogleAuthCode,
   getGoogleOAuthConfig,
@@ -514,6 +518,18 @@ export default async function handler(req, res) {
     if (!user) {
       return sendJson(res, 401, { error: 'Authentication required.' });
     }
+
+    const designHandled = await handleStorefrontDesignRoute({
+      method,
+      pathName,
+      req,
+      res,
+      user,
+      readBody: readJsonBody,
+      sendJson,
+      store: createStateStorefrontDesignStore(state, commit),
+    });
+    if (designHandled) return;
 
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
     if (pathName.startsWith('/api/studio/')) {

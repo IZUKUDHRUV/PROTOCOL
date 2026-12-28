@@ -605,8 +605,8 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
 
   if (isLoadingSession) {
     return (
-      <div className="flex items-center justify-center rounded-xl border border-[#E5E2DC] bg-white py-20 text-xs font-medium text-[#57534E]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#1B4332]" />
+      <div className="flex items-center justify-center rounded-xl border border-line bg-surface py-20 text-xs font-medium text-muted">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-terracotta-deep" />
         Loading AI Product Studio…
       </div>
     );
@@ -618,26 +618,26 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
   return (
     <div className="space-y-5">
       {/* Studio Header & Session Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 shadow-soft">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B4332] text-white shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sandstone text-espresso shrink-0">
             <Camera className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold text-[#1C1917]">AI Product Studio</h2>
+              <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">AI Product Studio</h2>
               {config && (
-                <span className="rounded border border-[#C2DDD0] bg-[#EFF6F2] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1B4332]">
+                <span className="rounded-full border border-success-line bg-success-tint px-2 py-0.5 font-mono text-[10px] font-medium text-success">
                   {config.imageModel}
                 </span>
               )}
               {config && (
-                <span className="rounded border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-0.5 text-[10px] font-medium text-[#57534E]">
+                <span className="rounded-full border border-line bg-canvas px-2 py-0.5 text-[10px] font-medium text-muted">
                   {config.storage.label}
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-[#78716C]">
+            <p className="text-[11px] text-muted">
               Reference-conditioned product photography, multi-view consistency, and fidelity review.
             </p>
           </div>
@@ -648,7 +648,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
             aria-label="Target catalog product"
             value={selectedProductId}
             onChange={(e) => handleProductBindingChange(e.target.value)}
-            className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+            className="rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-espresso focus:border-terracotta focus:outline-none"
           >
             <option value="">Standalone Session (No product linked)</option>
             {products.map((p) => (
@@ -663,7 +663,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
               aria-label="Studio session history"
               value={activeData?.session.id || ''}
               onChange={(e) => handleSwitchSession(e.target.value)}
-              className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F6] px-2.5 py-1.5 font-mono text-[11px] text-[#44403C] focus:border-[#1B4332] focus:outline-none"
+              className="rounded-lg border border-line bg-paper px-2.5 py-1.5 font-mono text-[11px] text-muted focus:border-terracotta focus:outline-none"
             >
               {sessions.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -676,9 +676,9 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
           <button
             type="button"
             onClick={() => handleStartNewSession()}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+            className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-espresso hover:bg-sandstone/60"
           >
-            <Plus className="h-3.5 w-3.5 text-[#1B4332]" />
+            <Plus className="h-3.5 w-3.5 text-terracotta-deep" />
             New Session
           </button>
 
@@ -688,7 +688,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
               disabled={isDeletingSession}
               onClick={handleDeleteCurrentSession}
               title="Delete current studio session and its images"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#F3C5C5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FDF2F2] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-full border border-danger-line bg-surface px-2.5 py-1.5 text-xs font-medium text-danger hover:bg-danger-tint disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete Session
@@ -701,14 +701,14 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
       {config && !config.configured && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-[#F3D3A3] bg-[#FEF7EC] p-4 text-xs text-[#92400E]"
+          className="flex items-start gap-2.5 rounded-xl border border-gold bg-gold-tint p-4 text-xs text-warning"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <p className="font-bold">Gemini API Key Required on Server</p>
+            <p className="font-medium">Gemini API Key Required on Server</p>
             <p className="mt-0.5">
-              Set <code className="font-mono font-semibold">GEMINI_API_KEY</code> (and optionally{' '}
-              <code className="font-mono font-semibold">GEMINI_IMAGE_MODEL</code>) in{' '}
+              Set <code className="font-mono font-medium">GEMINI_API_KEY</code> (and optionally{' '}
+              <code className="font-mono font-medium">GEMINI_IMAGE_MODEL</code>) in{' '}
               <code className="font-mono">server/.env</code> or Vercel Environment Variables. Image
               generation calls will return a clear configuration error until configured.
             </p>
@@ -719,7 +719,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[#F3C5C5] bg-[#FDF2F2] px-4 py-3 text-xs text-[#991B1B]"
+          className="flex items-center justify-between gap-2 rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-xs text-danger"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -728,7 +728,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
           <button
             type="button"
             onClick={() => setError(null)}
-            className="text-[11px] font-semibold underline"
+            className="text-[11px] font-medium underline"
           >
             Dismiss
           </button>
@@ -739,13 +739,13 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
         {/* LEFT COLUMN: Product Info, Reference Upload & Prompt Controls */}
         <div className="lg:col-span-5 space-y-5">
           {/* A. PRODUCT INFORMATION */}
-          <section className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3">
+          <section className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+                <h3 className="font-serif text-lg text-muted font-medium tracking-tight">
                   A. Product Information
                 </h3>
-                <p className="text-[11px] text-[#78716C]">
+                <p className="text-[11px] text-muted">
                   Identity specs passed strictly as reference context.
                 </p>
               </div>
@@ -753,112 +753,112 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 type="button"
                 disabled={isSavingSpecs}
                 onClick={handleSaveProductInfo}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-espresso hover:bg-sandstone/60"
               >
-                <Save className="h-3 w-3 text-[#1B4332]" />
+                <Save className="h-3 w-3 text-terracotta-deep" />
                 {isSavingSpecs ? 'Saving…' : 'Save Specs'}
               </button>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Product Name
                 <input
                   type="text"
                   value={productInfo.name}
                   onChange={(e) => setProductInfo((p) => ({ ...p, name: e.target.value }))}
                   placeholder="e.g. Classic Bifold Leather Wallet"
-                  className="mt-1 w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-normal text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 text-xs font-normal text-espresso focus:border-terracotta focus:outline-none"
                 />
               </label>
 
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Brand
                 <input
                   type="text"
                   value={productInfo.brand}
                   onChange={(e) => setProductInfo((p) => ({ ...p, brand: e.target.value }))}
                   placeholder="e.g. Atelier Bell"
-                  className="mt-1 w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-normal text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 text-xs font-normal text-espresso focus:border-terracotta focus:outline-none"
                 />
               </label>
 
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Category
                 <input
                   type="text"
                   value={productInfo.category}
                   onChange={(e) => setProductInfo((p) => ({ ...p, category: e.target.value }))}
                   placeholder="e.g. Accessories > Wallets"
-                  className="mt-1 w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-normal text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 text-xs font-normal text-espresso focus:border-terracotta focus:outline-none"
                 />
               </label>
 
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Colour
                 <input
                   type="text"
                   value={productInfo.colour}
                   onChange={(e) => setProductInfo((p) => ({ ...p, colour: e.target.value }))}
                   placeholder="e.g. Matte Obsidian Black"
-                  className="mt-1 w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-normal text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 text-xs font-normal text-espresso focus:border-terracotta focus:outline-none"
                 />
               </label>
 
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Material
                 <input
                   type="text"
                   value={productInfo.material}
                   onChange={(e) => setProductInfo((p) => ({ ...p, material: e.target.value }))}
                   placeholder="e.g. Full-grain pebbled leather"
-                  className="mt-1 w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-normal text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 text-xs font-normal text-espresso focus:border-terracotta focus:outline-none"
                 />
               </label>
 
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Dimensions (Optional)
                 <input
                   type="text"
                   value={productInfo.dimensions}
                   onChange={(e) => setProductInfo((p) => ({ ...p, dimensions: e.target.value }))}
                   placeholder="e.g. 11.5 × 9.0 × 1.8 cm"
-                  className="mt-1 w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-normal text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 text-xs font-normal text-espresso focus:border-terracotta focus:outline-none"
                 />
               </label>
             </div>
 
-            <label className="block text-[11px] font-semibold text-[#44403C]">
+            <label className="block text-[11px] font-medium text-muted">
               Key Specifications (stitching, ports, slots, closures)
               <input
                 type="text"
                 value={productInfo.specifications}
                 onChange={(e) => setProductInfo((p) => ({ ...p, specifications: e.target.value }))}
                 placeholder="e.g. 6 card slots, tonal edge stitching, debossed front emblem"
-                className="mt-1 w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-normal text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 text-xs font-normal text-espresso focus:border-terracotta focus:outline-none"
               />
             </label>
 
-            <label className="block text-[11px] font-semibold text-[#44403C]">
+            <label className="block text-[11px] font-medium text-muted">
               Product Description
               <textarea
                 rows={2}
                 value={productInfo.description}
                 onChange={(e) => setProductInfo((p) => ({ ...p, description: e.target.value }))}
                 placeholder="Describe distinctive visual attributes to keep consistent..."
-                className="mt-1 w-full rounded-lg border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-normal text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 text-xs font-normal text-espresso focus:border-terracotta focus:outline-none"
               />
             </label>
           </section>
 
           {/* B. REFERENCE IMAGE UPLOAD */}
-          <section className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3">
+          <section className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+                <h3 className="font-serif text-lg text-muted font-medium tracking-tight">
                   B. Reference Photographs ({activeData?.references.length || 0}/{maxRefs})
                 </h3>
-                <p className="text-[11px] text-[#78716C]">
+                <p className="text-[11px] text-muted">
                   JPEG, PNG, or WEBP • Originals preserved untouched.
                 </p>
               </div>
@@ -866,12 +866,12 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 type="button"
                 disabled={isUploadingRef}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-espresso hover:bg-sandstone/60 disabled:opacity-50"
               >
                 {isUploadingRef ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1B4332]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-terracotta-deep" />
                 ) : (
-                  <ImagePlus className="h-3.5 w-3.5 text-[#1B4332]" />
+                  <ImagePlus className="h-3.5 w-3.5 text-terracotta-deep" />
                 )}
                 Upload Photos
               </button>
@@ -902,7 +902,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 if (e.dataTransfer.files?.length) handleUploadFiles(e.dataTransfer.files);
               }}
               className={`rounded-lg border border-dashed p-3 transition ${
-                isDragging ? 'border-[#1B4332] bg-[#EFF6F2]' : 'border-[#D6D3CD] bg-[#FAF9F6]'
+                isDragging ? 'border-terracotta bg-success-tint' : 'border-line bg-canvas'
               }`}
             >
               {!activeData || activeData.references.length === 0 ? (
@@ -911,11 +911,11 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   onClick={() => fileInputRef.current?.click()}
                   className="flex w-full flex-col items-center justify-center py-5 text-center"
                 >
-                  <UploadCloud className="mb-2 h-6 w-6 text-[#A8A29E]" />
-                  <p className="text-xs font-semibold text-[#1C1917]">
+                  <UploadCloud className="mb-2 h-6 w-6 text-muted" />
+                  <p className="text-xs font-medium text-espresso">
                     Drop product photos here (or click to browse)
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#78716C]">
+                  <p className="mt-0.5 text-[11px] text-muted">
                     Passed directly to Gemini as visual identity inputs
                   </p>
                 </button>
@@ -924,33 +924,33 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   {activeData.references.map((ref) => (
                     <div
                       key={ref.id}
-                      className={`overflow-hidden rounded-lg border bg-white ${
-                        ref.isPrimary ? 'border-[#1B4332] ring-1 ring-[#1B4332]' : 'border-[#E5E2DC]'
+                      className={`overflow-hidden rounded-lg border bg-surface ${
+                        ref.isPrimary ? 'border-terracotta ring-1 ring-terracotta' : 'border-line'
                       }`}
                     >
-                      <div className="relative bg-[#FAF9F6]">
+                      <div className="relative bg-canvas">
                         <img
                           src={ref.publicUrl}
                           alt={ref.originalFilename}
                           className="h-24 w-full object-contain p-1"
                         />
                         {ref.isPrimary && (
-                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-[#1B4332] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-terracotta px-1.5 py-0.5 text-[10px] font-medium text-white">
                             <Star className="h-2.5 w-2.5 fill-current" /> Primary
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center justify-between gap-1 border-t border-[#F0EDE8] px-2 py-1.5 text-[10px]">
+                      <div className="flex items-center justify-between gap-1 border-t border-line px-2 py-1.5 text-[10px]">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-[#1C1917]">{ref.originalFilename}</p>
-                          <p className="text-[#78716C]">{formatBytes(ref.byteSize)}</p>
+                          <p className="truncate font-medium text-espresso">{ref.originalFilename}</p>
+                          <p className="text-muted">{formatBytes(ref.byteSize)}</p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           {!ref.isPrimary && (
                             <button
                               type="button"
                               onClick={() => handleSetPrimaryRef(ref.id)}
-                              className="rounded border border-[#D6D3CD] px-1.5 py-0.5 font-semibold text-[#44403C] hover:border-[#1B4332] hover:text-[#1B4332]"
+                              className="rounded-full border border-line px-1.5 py-0.5 font-medium text-muted hover:border-terracotta hover:text-terracotta-deep"
                             >
                               Primary
                             </button>
@@ -959,7 +959,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                             type="button"
                             onClick={() => handleRemoveRef(ref.id)}
                             aria-label={`Remove ${ref.originalFilename}`}
-                            className="rounded p-1 text-[#78716C] hover:text-[#991B1B]"
+                            className="rounded-full p-1 text-muted hover:text-danger"
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
@@ -977,7 +977,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 if (!linkedProd || linkedProd.images.length === 0) return null;
                 return (
                   <div className="pt-1">
-                    <p className="mb-1.5 text-[11px] font-medium text-[#78716C]">
+                    <p className="mb-1.5 text-[11px] font-medium text-muted">
                       Or reuse a photo from "{linkedProd.generatedTitle.slice(0, 28)}":
                     </p>
                     <div className="grid grid-cols-4 gap-1.5">
@@ -988,7 +988,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                           disabled={isUploadingRef}
                           onClick={() => handleUseCatalogPhotoAsRef(img)}
                           title={`Use ${img.name} as reference`}
-                          className="overflow-hidden rounded border border-[#E5E2DC] bg-[#FAF9F6] hover:border-[#1B4332]"
+                          className="overflow-hidden rounded-xl border border-line bg-canvas hover:border-terracotta"
                         >
                           <img src={img.url} alt={img.name} className="h-12 w-full object-contain" />
                         </button>
@@ -1000,13 +1000,13 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
           </section>
 
           {/* C & D. GENERATION INSTRUCTIONS, VIEW OPTIONS & CONTROLS */}
-          <section className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+          <section className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-3.5">
+            <h3 className="font-serif text-lg text-muted font-medium tracking-tight">
               C. Generation Instructions &amp; Views
             </h3>
 
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-[#44403C]">
+              <span className="mb-1.5 block text-[11px] font-medium text-muted">
                 Product Views (select 1 or multiple consistent shots)
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -1017,10 +1017,10 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                       key={v.id}
                       type="button"
                       onClick={() => toggleViewType(v.id)}
-                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                         selected
-                          ? 'border-[#1B4332] bg-[#1B4332] text-white'
-                          : 'border-[#E5E2DC] bg-[#FAF9F6] text-[#57534E] hover:border-[#1B4332]'
+                          ? 'border-line-strong bg-sandstone text-espresso'
+                          : 'border-line bg-canvas text-muted hover:border-terracotta'
                       }`}
                     >
                       {v.shortLabel}
@@ -1038,7 +1038,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 );
                 if (missingSideOrRear.length === 0) return null;
                 return (
-                  <p className="mt-2 rounded-lg border border-[#F3D3A3] bg-[#FEF7EC] px-2.5 py-1.5 text-[11px] font-medium text-[#92400E]">
+                  <p className="mt-2 rounded-lg border border-gold bg-gold-tint px-2.5 py-1.5 text-[11px] font-medium text-warning">
                     Warning: {missingSideOrRear.join(' / ')} view has no matching reference photo and will be estimated with unseen areas kept plain.
                   </p>
                 );
@@ -1046,12 +1046,12 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Outputs ({outputCount} max {maxOutputs})
                 <select
                   value={outputCount}
                   onChange={(e) => setOutputCount(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1C1917]"
+                  className="mt-1 w-full rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-espresso"
                 >
                   {[1, 2, 3, 4].slice(0, maxOutputs).map((n) => (
                     <option key={n} value={n}>
@@ -1061,12 +1061,12 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 </select>
               </label>
 
-              <label className="text-[11px] font-semibold text-[#44403C]">
+              <label className="text-[11px] font-medium text-muted">
                 Aspect Ratio
                 <select
                   value={aspectRatio}
                   onChange={(e) => setAspectRatio(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1C1917]"
+                  className="mt-1 w-full rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-espresso"
                 >
                   {(config?.capabilities.supportedAspectRatios || ['1:1', '3:4', '4:3', '16:9']).map(
                     (ratio) => (
@@ -1080,7 +1080,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
             </div>
 
             {editTargetImage && (
-              <div className="flex items-center justify-between rounded-lg border border-[#C2DDD0] bg-[#EFF6F2] px-3 py-2 text-[11px] text-[#1B4332]">
+              <div className="flex items-center justify-between rounded-lg border border-success-line bg-success-tint px-3 py-2 text-[11px] text-success">
                 <span>
                   Editing generated <strong>{editTargetImage.viewType}</strong> image while
                   preserving original references.
@@ -1088,21 +1088,21 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditTargetImageId(null)}
-                  className="font-semibold underline"
+                  className="font-medium underline"
                 >
                   Clear target
                 </button>
               </div>
             )}
 
-            <label className="block text-[11px] font-semibold text-[#44403C]">
+            <label className="block text-[11px] font-medium text-muted">
               Generation Prompt
               <textarea
                 rows={4}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Generate professional e-commerce product photographs of this black leather men's wallet. Preserve the exact wallet shape, stitching, leather texture, colour, logo and card-slot arrangement. Create a clean white-background packshot and a premium lifestyle photograph."
-                className="mt-1 w-full rounded-lg border border-[#D6D3CD] bg-white p-3 text-xs leading-relaxed text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-line bg-paper p-3 text-xs leading-relaxed text-espresso placeholder:text-muted focus:border-terracotta focus:outline-none"
               />
             </label>
 
@@ -1112,7 +1112,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   key={s}
                   type="button"
                   onClick={() => setPrompt((prev) => (prev ? `${prev}. ${s}` : s))}
-                  className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-[10px] font-medium text-[#57534E] hover:border-[#1B4332] hover:text-[#1B4332] text-left"
+                  className="rounded-xl border border-line bg-canvas px-2 py-1 text-[10px] font-medium text-muted hover:border-terracotta hover:text-terracotta-deep text-left"
                 >
                   + {s.slice(0, 48)}…
                 </button>
@@ -1131,7 +1131,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                     targetId: editTargetImageId,
                   })
                 }
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#1B4332] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#143628] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-terracotta px-4 py-2.5 text-xs font-medium text-white hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isGenerating ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1149,7 +1149,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 <button
                   type="button"
                   onClick={handleCancelGeneration}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-2.5 text-xs font-semibold text-[#991B1B] hover:bg-red-100"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-danger-line bg-danger-tint px-3 py-2.5 text-xs font-medium text-danger hover:bg-danger-tint"
                 >
                   <StopCircle className="h-3.5 w-3.5" />
                   Cancel
@@ -1163,7 +1163,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 if (!linkedProd || linkedProd.images.length === 0) return null;
                 return (
                   <div className="pt-1">
-                    <p className="mb-1.5 text-[11px] font-medium text-[#78716C]">
+                    <p className="mb-1.5 text-[11px] font-medium text-muted">
                       Or reuse a photo from "{linkedProd.generatedTitle.slice(0, 28)}":
                     </p>
                     <div className="grid grid-cols-4 gap-1.5">
@@ -1174,7 +1174,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                           disabled={isUploadingRef}
                           onClick={() => handleUseCatalogPhotoAsRef(img)}
                           title={`Use ${img.name} as reference`}
-                          className="overflow-hidden rounded border border-[#E5E2DC] bg-[#FAF9F6] hover:border-[#1B4332]"
+                          className="overflow-hidden rounded-xl border border-line bg-canvas hover:border-terracotta"
                         >
                           <img src={img.url} alt={img.name} className="h-12 w-full object-contain" />
                         </button>
@@ -1189,22 +1189,22 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
         {/* RIGHT COLUMN: Comparison, Fidelity Review, Views Strip & Conversational Agent */}
         <div className="lg:col-span-7 space-y-5">
           {/* Side-by-Side Reference vs Generated Comparison */}
-          <section className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+          <section className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Columns2 className="h-4 w-4 text-[#1B4332]" />
-                <h3 className="text-sm font-bold text-[#1C1917]">
+                <Columns2 className="h-4 w-4 text-terracotta-deep" />
+                <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">
                   Side-by-Side Reference Comparison &amp; Review
                 </h3>
               </div>
               {selectedImage && (
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-widest ${
                     selectedImage.approvalStatus === 'approved'
-                      ? 'bg-[#EFF6F2] text-[#1B4332] border border-[#C2DDD0]'
+                      ? 'bg-success-tint text-success border border-success-line'
                       : selectedImage.approvalStatus === 'rejected'
-                      ? 'bg-[#FDF2F2] text-[#991B1B] border border-[#F3C5C5]'
-                      : 'bg-[#FEF7EC] text-[#92400E] border border-[#F3D3A3]'
+                      ? 'bg-danger-tint text-danger border border-danger-line'
+                      : 'bg-gold-tint text-warning border border-gold'
                   }`}
                 >
                   {selectedImage.approvalStatus}
@@ -1213,7 +1213,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
             </div>
 
             {!selectedImage ? (
-              <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-[#FAF9F6] py-14 text-center text-xs text-[#78716C]">
+              <div className="rounded-xl border border-dashed border-line bg-canvas py-14 text-center text-xs text-muted">
                 Upload reference photos (optional) and click <strong>Generate Studio Images</strong>{' '}
                 to inspect generated views side-by-side with Gemini fidelity review scores.
               </div>
@@ -1221,50 +1221,50 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
               <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {/* Original Reference Pane */}
-                  <div className="overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]">
-                    <div className="border-b border-[#E5E2DC] bg-white px-3 py-1.5 text-[11px] font-bold text-[#57534E]">
+                  <div className="overflow-hidden rounded-lg border border-line bg-canvas">
+                    <div className="border-b border-line bg-surface px-3 py-1.5 text-[11px] font-medium text-muted">
                       Original Primary Reference
                     </div>
                     {primaryReference ? (
                       <img
                         src={primaryReference.publicUrl}
                         alt={primaryReference.originalFilename}
-                        className="h-64 w-full object-contain p-2 bg-white"
+                        className="h-64 w-full object-contain p-2 bg-paper"
                       />
                     ) : (
-                      <div className="flex h-64 items-center justify-center p-4 text-center text-xs text-[#78716C]">
+                      <div className="flex h-64 items-center justify-center p-4 text-center text-xs text-muted">
                         Text-to-image mode (no reference uploaded)
                       </div>
                     )}
                   </div>
 
                   {/* Generated Output Pane */}
-                  <div className="overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]">
-                    <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-white px-3 py-1.5 text-[11px]">
-                      <span className="font-bold text-[#1C1917] capitalize">
+                  <div className="overflow-hidden rounded-lg border border-line bg-canvas">
+                    <div className="flex items-center justify-between border-b border-line bg-surface px-3 py-1.5 text-[11px]">
+                      <span className="font-medium text-espresso capitalize">
                         {selectedImage.viewType} View
                       </span>
-                      <span className="font-mono text-[10px] text-[#78716C]">
+                      <span className="font-mono text-[10px] text-muted">
                         {selectedImage.modelUsed}
                       </span>
                     </div>
                     <img
                       src={selectedImage.publicUrl}
                       alt={`Generated ${selectedImage.viewType}`}
-                      className="h-64 w-full object-contain p-2 bg-white"
+                      className="h-64 w-full object-contain p-2 bg-paper"
                     />
                   </div>
                 </div>
 
                 {/* Action Bar */}
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#F0EDE8] pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
                   <button
                     type="button"
                     onClick={() => handleApprovalChange(selectedImage.id, 'approved')}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-medium ${
                       selectedImage.approvalStatus === 'approved'
-                        ? 'border-[#1B4332] bg-[#1B4332] text-white'
-                        : 'border-[#D6D3CD] bg-white text-[#1C1917] hover:bg-[#EFF6F2]'
+                        ? 'border-line-strong bg-sandstone text-espresso'
+                        : 'border-line bg-surface text-espresso hover:bg-success-tint'
                     }`}
                   >
                     <Check className="h-3.5 w-3.5" />
@@ -1274,10 +1274,10 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => handleApprovalChange(selectedImage.id, 'rejected')}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-medium ${
                       selectedImage.approvalStatus === 'rejected'
-                        ? 'border-[#991B1B] bg-[#991B1B] text-white'
-                        : 'border-[#D6D3CD] bg-white text-[#991B1B] hover:bg-[#FDF2F2]'
+                        ? 'border-danger-line bg-danger text-white'
+                        : 'border-line bg-surface text-danger hover:bg-danger-tint'
                     }`}
                   >
                     <XCircle className="h-3.5 w-3.5" />
@@ -1295,7 +1295,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                         targetId: null,
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-espresso hover:bg-sandstone/60 disabled:opacity-50"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     Regenerate
@@ -1307,9 +1307,9 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                       setEditTargetImageId(selectedImage.id);
                       onToast('Selected image for conversational editing.');
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-espresso hover:bg-sandstone/60"
                   >
-                    <Wand2 className="h-3.5 w-3.5 text-[#1B4332]" />
+                    <Wand2 className="h-3.5 w-3.5 text-terracotta-deep" />
                     Edit Image
                   </button>
 
@@ -1320,7 +1320,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                       isSavingGalleryId === selectedImage.id
                     }
                     onClick={() => handleSaveToProductGallery(selectedImage)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#143628] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-full bg-terracotta px-3 py-1.5 text-xs font-medium text-white hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {selectedImage.savedToProduct ? (
                       <>
@@ -1366,7 +1366,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                           },
                         })
                       }
-                      className="rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+                      className="rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-espresso hover:bg-sandstone/60"
                     >
                       New Product Draft
                     </button>
@@ -1375,7 +1375,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   <a
                     href={selectedImage.publicUrl}
                     download={`studio-${selectedImage.viewType}-${selectedImage.id}.png`}
-                    className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#57534E] hover:bg-[#F7F6F2]"
+                    className="ml-auto inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-muted hover:bg-sandstone/60"
                   >
                     <Download className="h-3.5 w-3.5" />
                   </a>
@@ -1385,7 +1385,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                     disabled={isDeletingImageId === selectedImage.id}
                     onClick={() => handleDeleteGeneratedImage(selectedImage)}
                     aria-label="Delete generated image"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#F3C5C5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FDF2F2] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-full border border-danger-line bg-surface px-2.5 py-1.5 text-xs font-medium text-danger hover:bg-danger-tint disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Delete
@@ -1393,19 +1393,19 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                 </div>
 
                 {/* Fidelity Review Panel */}
-                <div className="rounded-xl border border-[#E5E2DC] bg-[#FAF9F6] p-4 space-y-3">
+                <div className="rounded-xl border border-line bg-canvas p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       {selectedImage.fidelityReview?.requiresManualReview ? (
-                        <ShieldAlert className="h-4 w-4 text-[#B45309]" />
+                        <ShieldAlert className="h-4 w-4 text-warning" />
                       ) : (
-                        <ShieldCheck className="h-4 w-4 text-[#1B4332]" />
+                        <ShieldCheck className="h-4 w-4 text-terracotta-deep" />
                       )}
                       <div>
-                        <h4 className="text-xs font-bold text-[#1C1917]">
+                        <h4 className="text-xs font-medium text-espresso">
                           Product-Fidelity Review (Model Indicator)
                         </h4>
-                        <p className="text-[10px] text-[#78716C]">
+                        <p className="text-[10px] text-muted">
                           Model-generated comparison signal — not an objective measurement; inspect visually before publishing.
                         </p>
                       </div>
@@ -1443,7 +1443,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                                 targetId: selectedImage.id,
                               });
                             }}
-                            className="rounded border border-[#1B4332] bg-[#1B4332] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                            className="rounded-full border border-terracotta bg-terracotta px-2.5 py-1 text-[11px] font-medium text-white hover:bg-terracotta-hover disabled:opacity-50"
                           >
                             Fix Differences
                           </button>
@@ -1453,7 +1453,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                           type="button"
                           disabled={isReviewingId === selectedImage.id}
                           onClick={() => handleRerunFidelity(selectedImage.id)}
-                          className="rounded border border-[#D6D3CD] bg-white px-2 py-1 text-[11px] font-semibold text-[#44403C] hover:border-[#1B4332]"
+                          className="rounded-full border border-line bg-surface px-2 py-1 text-[11px] font-medium text-muted hover:border-terracotta"
                         >
                           {isReviewingId === selectedImage.id ? 'Checking…' : 'Re-check Fidelity'}
                         </button>
@@ -1462,7 +1462,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   </div>
 
                   {!selectedImage.fidelityReview ? (
-                    <p className="text-xs text-[#78716C]">
+                    <p className="text-xs text-muted">
                       Upload at least one reference photograph to compare generated fidelity against the real product.
                     </p>
                   ) : (
@@ -1477,10 +1477,10 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                         ].map((metric) => (
                           <div
                             key={metric.label}
-                            className="rounded-lg border border-[#E5E2DC] bg-white p-2 text-center"
+                            className="rounded-lg border border-line bg-surface p-2 text-center"
                           >
-                            <div className="text-[10px] font-medium text-[#78716C]">{metric.label}</div>
-                            <div className="mt-0.5 font-mono text-sm font-bold text-[#1C1917]">
+                            <div className="text-[10px] font-medium text-muted">{metric.label}</div>
+                            <div className="mt-0.5 font-mono text-sm font-medium text-espresso">
                               {metric.val}
                             </div>
                           </div>
@@ -1488,17 +1488,17 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                       </div>
 
                       {selectedImage.fidelityReview.requiresManualReview && (
-                        <div className="rounded-lg border border-[#F3D3A3] bg-[#FEF7EC] px-3 py-2 text-[11px] font-semibold text-[#92400E]">
+                        <div className="rounded-lg border border-gold bg-gold-tint px-3 py-2 text-[11px] font-medium text-warning">
                           Flagged for manual admin review — inspect shape, logo, stitching, and printed details carefully.
                         </div>
                       )}
 
-                      <p className="text-xs leading-relaxed text-[#44403C]">
+                      <p className="text-xs leading-relaxed text-muted">
                         {selectedImage.fidelityReview.explanation}
                       </p>
 
                       {selectedImage.fidelityReview.detectedDifferences.length > 0 && (
-                        <ul className="list-disc pl-4 text-[11px] text-[#78716C] space-y-0.5">
+                        <ul className="list-disc pl-4 text-[11px] text-muted space-y-0.5">
                           {selectedImage.fidelityReview.detectedDifferences.map((diff, idx) => (
                             <li key={idx}>{diff}</li>
                           ))}
@@ -1513,7 +1513,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
             {/* Multi-view Gallery Strip */}
             {activeData && activeData.images.length > 0 && (
               <div>
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#57534E]">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-widest text-muted">
                   Session Views ({activeData.images.length})
                 </p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1524,22 +1524,22 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                         key={img.id}
                         type="button"
                         onClick={() => setSelectedImageId(img.id)}
-                        className={`overflow-hidden rounded-lg border text-left transition ${
+                        className={`overflow-hidden rounded-xl border text-left transition ${
                           active
-                            ? 'border-[#1B4332] ring-2 ring-[#1B4332]/25'
-                            : 'border-[#E5E2DC] hover:border-[#1B4332]'
+                            ? 'border-terracotta ring-2 ring-terracotta/25'
+                            : 'border-line hover:border-terracotta'
                         }`}
                       >
                         <img
                           src={img.publicUrl}
                           alt={img.viewType}
-                          className="h-20 w-full object-contain bg-white p-1"
+                          className="h-20 w-full object-contain bg-paper p-1"
                         />
-                        <div className="flex items-center justify-between border-t border-[#F0EDE8] bg-[#FAF9F6] px-2 py-1 text-[10px]">
-                          <span className="truncate font-semibold capitalize text-[#1C1917]">
+                        <div className="flex items-center justify-between border-t border-line bg-canvas px-2 py-1 text-[10px]">
+                          <span className="truncate font-medium capitalize text-espresso">
                             {img.viewType}
                           </span>
-                          <span className="font-mono text-[#78716C]">{img.approvalStatus}</span>
+                          <span className="font-mono text-muted">{img.approvalStatus}</span>
                         </div>
                       </button>
                     );
@@ -1550,24 +1550,24 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
           </section>
 
           {/* CONVERSATIONAL IMAGE AGENT */}
-          <section className="overflow-hidden rounded-xl border border-[#E5E2DC] bg-white shadow-card">
-            <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-3">
+          <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-soft">
+            <div className="flex items-center justify-between border-b border-line bg-canvas px-5 py-3">
               <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-[#1B4332]" />
+                <MessageSquare className="h-4 w-4 text-terracotta-deep" />
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#1C1917]">
+                  <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">
                     Conversational Editing History
                   </h3>
-                  <p className="text-[11px] text-[#78716C]">
+                  <p className="text-[11px] text-muted">
                     Follow-up edits stay scoped strictly to this product session and preserve original references.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="max-h-64 space-y-3 overflow-y-auto bg-[#FAF9F6]/50 p-4">
+            <div className="max-h-64 space-y-3 overflow-y-auto bg-canvas/50 p-4">
               {!activeData || activeData.messages.length === 0 ? (
-                <p className="py-6 text-center text-xs text-[#78716C]">
+                <p className="py-6 text-center text-xs text-muted">
                   No conversational turns yet. Generate an initial shot or send a quick follow-up below.
                 </p>
               ) : (
@@ -1579,13 +1579,13 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                     <div
                       className={`max-w-lg rounded-xl border px-3.5 py-2.5 text-xs ${
                         msg.role === 'user'
-                          ? 'border-[#C2DDD0] bg-[#EFF6F2] text-[#1C1917]'
-                          : 'border-[#E5E2DC] bg-white text-[#44403C]'
+                          ? 'border-success-line bg-success-tint text-espresso'
+                          : 'border-line bg-surface text-muted'
                       }`}
                     >
                       <p>{msg.text}</p>
                       {msg.viewType && (
-                        <p className="mt-1 font-mono text-[10px] text-[#78716C]">
+                        <p className="mt-1 font-mono text-[10px] text-muted">
                           Views: {msg.viewType}
                         </p>
                       )}
@@ -1595,7 +1595,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
               )}
             </div>
 
-            <div className="border-t border-[#E5E2DC] bg-white p-4 space-y-2.5">
+            <div className="border-t border-line bg-surface p-4 space-y-2.5">
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_FOLLOWUP_CHIPS.map((chip) => (
                   <button
@@ -1603,7 +1603,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                     type="button"
                     disabled={isGenerating}
                     onClick={() => setFollowUpText(chip)}
-                    className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#44403C] hover:border-[#1B4332] hover:text-[#1B4332]"
+                    className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11px] font-medium text-muted hover:border-terracotta hover:text-terracotta-deep"
                   >
                     {chip}
                   </button>
@@ -1630,12 +1630,12 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                   value={followUpText}
                   onChange={(e) => setFollowUpText(e.target.value)}
                   placeholder="Follow-up instruction (e.g. Make the background light grey while keeping the wallet unchanged)..."
-                  className="flex-1 rounded-lg border border-[#D6D3CD] px-3 py-2 text-xs text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none"
+                  className="flex-1 rounded-lg border border-line px-3 py-2 text-xs text-espresso placeholder:text-muted focus:border-terracotta focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={isGenerating || !followUpText.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143628] disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white hover:bg-terracotta-hover disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />
                   Send Edit

@@ -232,20 +232,20 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
       {/* LEFT: Reference Images & Catalog Attachment Controls */}
       <div className="lg:col-span-4 space-y-5">
-        <section className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+        <section className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-[#1C1917]">Reference Images</h2>
-              <p className="text-xs text-[#78716C]">
+              <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">Reference Images</h2>
+              <p className="text-xs text-muted">
                 Attach up to 4 photos to preserve product features.
               </p>
             </div>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-espresso hover:bg-sandstone/60"
             >
-              <ImagePlus className="h-3.5 w-3.5 text-[#1B4332]" />
+              <ImagePlus className="h-3.5 w-3.5 text-terracotta-deep" />
               Add Ref
             </button>
             <input
@@ -276,8 +276,8 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
             }}
             className={`rounded-lg border border-dashed p-4 text-center transition ${
               isDragging
-                ? 'border-[#1B4332] bg-[#EFF6F2]'
-                : 'border-[#D6D3CD] bg-[#FAF9F6]'
+                ? 'border-terracotta bg-success-tint'
+                : 'border-line bg-canvas'
             }`}
           >
             {referenceImages.length === 0 ? (
@@ -286,9 +286,9 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 className="flex w-full flex-col items-center justify-center py-4 text-center"
               >
-                <UploadCloud className="mb-2 h-6 w-6 text-[#A8A29E]" />
-                <p className="text-xs font-semibold text-[#1C1917]">Drop reference images here</p>
-                <p className="mt-0.5 text-[11px] text-[#78716C]">
+                <UploadCloud className="mb-2 h-6 w-6 text-muted" />
+                <p className="text-xs font-medium text-espresso">Drop reference images here</p>
+                <p className="mt-0.5 text-[11px] text-muted">
                   Shape, colors, logos &amp; textures will be preserved
                 </p>
               </button>
@@ -297,14 +297,14 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                 {referenceImages.map((ref, idx) => (
                   <div
                     key={ref.id}
-                    className="group relative overflow-hidden rounded-lg border border-[#E5E2DC] bg-white"
+                    className="group relative overflow-hidden rounded-lg border border-line bg-surface"
                   >
                     <img
                       src={ref.dataUrl}
                       alt={ref.name}
                       className="h-24 w-full object-contain p-1"
                     />
-                    <span className="absolute left-1.5 top-1.5 rounded bg-[#1C1917]/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="absolute left-1.5 top-1.5 rounded-full bg-overlay/50 px-1.5 py-0.5 text-[10px] font-medium text-espresso">
                       Ref {idx + 1}
                     </span>
                     <button
@@ -313,7 +313,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                         setReferenceImages((prev) => prev.filter((r) => r.id !== ref.id))
                       }
                       aria-label={`Remove reference ${ref.name}`}
-                      className="absolute right-1.5 top-1.5 rounded bg-white/95 p-1 text-[#78716C] shadow-sm hover:text-[#991B1B]"
+                      className="absolute right-1.5 top-1.5 rounded-full bg-surface p-1 text-muted shadow-soft hover:text-danger"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -323,23 +323,23 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
             )}
           </div>
 
-          <p className="rounded-lg border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-[11px] leading-relaxed text-[#57534E]">
+          <p className="rounded-lg border border-line bg-canvas px-3 py-2 text-[11px] leading-relaxed text-muted">
             When reference photos are attached, the agent preserves exact silhouette, materials,
             colorway, labels, and details while generating new angles or environments.
           </p>
         </section>
 
         {/* Attach from existing catalog product */}
-        <section className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-3">
+        <section className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-3">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-[#1B4332]" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+            <Layers className="h-4 w-4 text-terracotta-deep" />
+            <h3 className="font-serif text-lg text-muted font-medium tracking-tight">
               Save Target &amp; Reference Picker
             </h3>
           </div>
 
           {products.length === 0 ? (
-            <p className="text-xs text-[#78716C]">
+            <p className="text-xs text-muted">
               No catalog products yet. Generated images can create a new product directly.
             </p>
           ) : (
@@ -347,7 +347,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
               <div>
                 <label
                   htmlFor="agent-target-product"
-                  className="mb-1 block text-xs font-semibold text-[#44403C]"
+                  className="mb-1 block text-xs font-medium text-muted"
                 >
                   Target Catalog Product
                 </label>
@@ -355,7 +355,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                   id="agent-target-product"
                   value={selectedCatalogProduct?.id || ''}
                   onChange={(e) => setTargetProductId(e.target.value)}
-                  className="w-full rounded-lg border border-[#D6D3CD] bg-white px-2.5 py-2 text-xs font-medium text-[#1C1917] focus:border-[#1B4332] focus:outline-none"
+                  className="w-full rounded-lg border border-line bg-paper px-2.5 py-2 text-xs font-medium text-espresso focus:border-terracotta focus:outline-none"
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -367,7 +367,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
 
               {selectedCatalogProduct && selectedCatalogProduct.images.length > 0 && (
                 <div>
-                  <p className="mb-1.5 text-[11px] font-medium text-[#78716C]">
+                  <p className="mb-1.5 text-[11px] font-medium text-muted">
                     Click a photo below to use it as a reference:
                   </p>
                   <div className="grid grid-cols-3 gap-2">
@@ -376,7 +376,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                         key={img.id}
                         type="button"
                         onClick={() => addExistingPhotoAsReference(img)}
-                        className="overflow-hidden rounded border border-[#E5E2DC] bg-[#FAF9F6] hover:border-[#1B4332]"
+                        className="overflow-hidden rounded-xl border border-line bg-canvas hover:border-terracotta"
                         title={`Add ${img.name} as reference`}
                       >
                         <img src={img.url} alt={img.name} className="h-14 w-full object-contain" />
@@ -391,13 +391,13 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
       </div>
 
       {/* RIGHT: Conversational Agent & Prompt Box */}
-      <div className="lg:col-span-8 flex flex-col rounded-xl border border-[#E5E2DC] bg-white shadow-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-3.5">
+      <div className="lg:col-span-8 flex flex-col rounded-xl border border-line bg-surface shadow-soft overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-[#1B4332]" aria-hidden="true" />
+            <MessageSquare className="h-4 w-4 text-terracotta-deep" aria-hidden="true" />
             <div>
-              <h2 className="text-sm font-bold text-[#1C1917]">Product Image Generation Agent</h2>
-              <p className="text-[11px] text-[#78716C]">
+              <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">Product Image Generation Agent</h2>
+              <p className="text-[11px] text-muted">
                 Describe your product in detail or iterate on attached reference images.
               </p>
             </div>
@@ -406,7 +406,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
             <button
               type="button"
               onClick={() => setMessages([])}
-              className="text-xs font-semibold text-[#78716C] hover:text-[#1C1917]"
+              className="text-xs font-medium text-muted hover:text-espresso"
             >
               Clear thread
             </button>
@@ -414,13 +414,13 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
         </div>
 
         {/* Messages Area */}
-        <div className="min-h-[340px] max-h-[540px] overflow-y-auto p-5 space-y-4 bg-[#FAF9F6]/50">
+        <div className="min-h-[340px] max-h-[540px] overflow-y-auto p-5 space-y-4 bg-canvas/50">
           {messages.length === 0 ? (
             <div className="py-10 text-center space-y-3">
-              <p className="text-sm font-semibold text-[#1C1917]">
+              <p className="text-sm font-medium text-espresso">
                 Describe the product image you want to generate
               </p>
-              <p className="mx-auto max-w-md text-xs text-[#57534E]">
+              <p className="mx-auto max-w-md text-xs text-muted">
                 Write a detailed product description below—include materials, colorway, angle, and
                 lighting—or attach reference images on the left so the agent preserves their exact
                 design across new shots.
@@ -431,7 +431,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                     key={s}
                     type="button"
                     onClick={() => setPrompt((prev) => (prev ? `${prev}. ${s}` : s))}
-                    className="rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#44403C] hover:border-[#1B4332] hover:text-[#1B4332] text-left"
+                    className="rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium text-muted hover:border-terracotta hover:text-terracotta-deep text-left"
                   >
                     + {s.slice(0, 52)}…
                   </button>
@@ -449,8 +449,8 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                 <div
                   className={`max-w-2xl rounded-xl border p-4 text-xs space-y-3 ${
                     msg.role === 'user'
-                      ? 'border-[#C2DDD0] bg-[#EFF6F2] text-[#1C1917]'
-                      : 'border-[#E5E2DC] bg-white text-[#1C1917] shadow-card'
+                      ? 'border-success-line bg-success-tint text-espresso'
+                      : 'border-line bg-surface text-espresso shadow-soft'
                   }`}
                 >
                   {msg.referenceThumbnails && msg.referenceThumbnails.length > 0 && (
@@ -460,7 +460,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                           key={i}
                           src={src}
                           alt={`Reference ${i + 1}`}
-                          className="h-12 w-12 rounded border border-[#D6D3CD] bg-white object-contain"
+                          className="h-12 w-12 rounded-lg border border-line bg-paper object-contain"
                         />
                       ))}
                     </div>
@@ -475,23 +475,23 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                         return (
                           <div
                             key={img.id}
-                            className="overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6]"
+                            className="overflow-hidden rounded-lg border border-line bg-canvas"
                           >
                             <div className="relative">
                               <img
                                 src={img.watermarkedUrl}
                                 alt="AI-Generated product"
-                                className="h-56 w-full object-contain bg-white"
+                                className="h-56 w-full object-contain bg-paper"
                               />
-                              <span className="absolute left-2 top-2 rounded border border-[#F3D3A3] bg-[#FEF7EC] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
+                              <span className="absolute left-2 top-2 rounded-full border border-gold bg-gold-tint px-2 py-0.5 text-[10px] font-medium text-warning">
                                 AI Generated • Watermarked
                               </span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E5E2DC] bg-white p-2">
+                            <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-surface p-2">
                               <button
                                 type="button"
                                 onClick={() => handleUseGeneratedAsReference(img.dataUrl, i)}
-                                className="rounded border border-[#D6D3CD] px-2 py-1 text-[11px] font-semibold text-[#1C1917] hover:bg-[#F7F6F2]"
+                                className="rounded-full border border-line px-2 py-1 text-[11px] font-medium text-espresso hover:bg-sandstone/60"
                               >
                                 Use as Ref
                               </button>
@@ -502,7 +502,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                                   onClick={() =>
                                     onAttachImageToProduct(selectedCatalogProduct.id, prodImg)
                                   }
-                                  className="inline-flex items-center gap-1 rounded bg-[#1B4332] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#143628]"
+                                  className="inline-flex items-center gap-1 rounded-full bg-terracotta px-2 py-1 text-[11px] font-medium text-white hover:bg-terracotta-hover"
                                 >
                                   <Plus className="h-3 w-3" /> Add to Listing
                                 </button>
@@ -511,7 +511,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onCreateProductWithImage(msg.text, prodImg)}
-                                className="rounded border border-[#D6D3CD] px-2 py-1 text-[11px] font-semibold text-[#44403C] hover:bg-[#F7F6F2]"
+                                className="rounded-full border border-line px-2 py-1 text-[11px] font-medium text-muted hover:bg-sandstone/60"
                               >
                                 New Product
                               </button>
@@ -520,7 +520,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                                 href={img.watermarkedUrl}
                                 download={`catalog-genius-ai-${Date.now()}.png`}
                                 aria-label="Download watermarked image"
-                                className="ml-auto rounded p-1 text-[#57534E] hover:bg-[#F7F6F2]"
+                                className="ml-auto rounded-full p-1 text-muted hover:bg-sandstone/60"
                               >
                                 <Download className="h-3.5 w-3.5" />
                               </a>
@@ -532,7 +532,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                   )}
 
                   {msg.model && (
-                    <p className="font-mono text-[10px] text-[#78716C]">Model: {msg.model}</p>
+                    <p className="font-mono text-[10px] text-muted">Model: {msg.model}</p>
                   )}
                 </div>
               </div>
@@ -540,8 +540,8 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
           )}
 
           {isGenerating && (
-            <div className="flex items-center gap-2 rounded-lg border border-[#E5E2DC] bg-white px-4 py-3 text-xs font-medium text-[#57534E] w-fit">
-              <Loader2 className="h-4 w-4 animate-spin text-[#1B4332]" />
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-3 text-xs font-medium text-muted w-fit">
+              <Loader2 className="h-4 w-4 animate-spin text-terracotta-deep" />
               Generating product image…
             </div>
           )}
@@ -551,7 +551,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
         {error && (
           <div
             role="alert"
-            className="mx-5 mb-2 flex items-center gap-2 rounded-lg border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-2 text-xs text-[#991B1B]"
+            className="mx-5 mb-2 flex items-center gap-2 rounded-lg border border-danger-line bg-danger-tint px-3 py-2 text-xs text-danger"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -559,8 +559,8 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
         )}
 
         {/* Prompt Input Box */}
-        <form onSubmit={handleSend} className="border-t border-[#E5E2DC] bg-white p-4 space-y-2.5">
-          <label htmlFor="image-agent-prompt" className="block text-xs font-semibold text-[#44403C]">
+        <form onSubmit={handleSend} className="border-t border-line bg-surface p-4 space-y-2.5">
+          <label htmlFor="image-agent-prompt" className="block text-xs font-medium text-muted">
             Product Image Prompt {referenceImages.length > 0 && `(${referenceImages.length} reference image${referenceImages.length > 1 ? 's' : ''} attached)`}
           </label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -570,12 +570,12 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Example: Matte midnight-blue over-ear wireless headphones with brushed steel hinges resting on a light oak studio desk, soft natural side lighting, sharp focus..."
-              className="flex-1 rounded-lg border border-[#D6D3CD] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1B4332] focus:outline-none focus:ring-1 focus:ring-[#1B4332]"
+              className="flex-1 rounded-lg border border-line bg-paper px-3.5 py-2.5 text-xs leading-relaxed text-espresso placeholder:text-muted focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
             />
             <button
               type="submit"
               disabled={isGenerating || !prompt.trim()}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1B4332] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#143628] disabled:opacity-50 shrink-0"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-terracotta px-4 py-2.5 text-xs font-medium text-white hover:bg-terracotta-hover disabled:opacity-50 shrink-0"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               {isGenerating ? 'Generating…' : 'Generate Image'}

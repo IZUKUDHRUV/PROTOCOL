@@ -4,18 +4,15 @@ import {
   ArrowRight,
   CheckCircle2,
   Globe,
-  Heart,
   LayoutGrid,
   List,
   Lock,
   LogOut,
-  Menu,
   RotateCcw,
   Search,
   ShoppingBag,
   Sparkles,
   Star,
-  User,
   X,
 } from 'lucide-react';
 import { api, formatCents } from '../api/client';
@@ -31,11 +28,22 @@ import { AssistantAction, CustomerAssistantWidget } from './CustomerAssistantWid
 import { getCustomerDisclosureLabel, resolveDisclosureStatus } from './ImageDisclosureBadge';
 import { ImageDisclosureModal } from './ImageDisclosureModal';
 import { ThemeToggle } from './ThemeToggle';
+import { Eyebrow, PillButton } from './ui/editorial';
 import { AccountAndWishlistView } from './storefront/AccountAndWishlistView';
 import { CartAndCheckoutDrawer, CartEntry } from './storefront/CartAndCheckoutDrawer';
 import { EditorialProductCard } from './storefront/EditorialProductCard';
 import { HeroSpotlightCard } from './storefront/HeroSpotlightCard';
 import { ProductDetailPage } from './storefront/ProductDetailPage';
+import { ProvenanceLedgerView } from './storefront/ProvenanceLedgerView';
+import { StorefrontHeader, StorefrontNavLink } from './storefront/StorefrontHeader';
+import {
+  DEFAULT_STOREFRONT_DESIGN,
+  StorefrontDesign,
+  StorefrontDesignProvider,
+  StorefrontPreviewState,
+  StorefrontSection,
+  storefrontStyle,
+} from './storefront/storefrontDesign';
 import {
   extractAttributeValue,
   getPriceCents,
@@ -50,9 +58,13 @@ interface UserStorefrontViewProps {
   onOrderPlaced: (order: Order) => void;
   onLogout?: () => void;
   onToast: (msg: string) => void;
+  design?: StorefrontDesign;
+  /** Set by the storefront builder to open a section. A new object opens it again. */
+  focus?: { section: StorefrontSection } | null;
+  onPreviewState?: (state: StorefrontPreviewState) => void;
 }
 
-type StorefrontPage = 'home' | 'shop' | 'product' | 'wishlist' | 'account' | 'about';
+type StorefrontPage = 'home' | 'shop' | 'product' | 'wishlist' | 'account' | 'ledger' | 'about';
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'popularity' | 'newest';
 type AvailabilityFilter = 'all' | 'in-stock' | 'low-stock' | 'sold-out';
 type PriceBracket = 'all' | 'under-1500' | '1500-3500' | 'over-3500';
@@ -74,6 +86,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   onOrderPlaced,
   onLogout,
   onToast,
+  design = DEFAULT_STOREFRONT_DESIGN,
+  focus = null,
+  onPreviewState,
 }) => {
   const [page, setPage] = useState<StorefrontPage>('home');
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
@@ -84,7 +99,6 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
   // Catalog filters & sorting
   const [search, setSearch] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('cg_recent_searches');
@@ -148,6 +162,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
   const [reviewsByProduct, setReviewsByProduct] = useState<Record<string, ProductReview[]>>({});
   const collectionRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
 
   const publishedProducts = useMemo(
     () => products.filter((p) => p.isPublished !== false),
@@ -522,6 +537,59 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     [publishedProducts, selectedProductId]
   );
 
+  const heroProduct = heroSlides.length > 0 ? heroSlides[heroIdx % heroSlides.length] : null;
+  const shownProductId = (page === 'product' ? selectedProduct?.id : heroProduct?.id) || null;
+
+  useEffect(() => {
+    onPreviewState?.({ page, productId: shownProductId });
+  }, [onPreviewState, page, shownProductId]);
+
+  const goHome = () => {
+    setPage('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    if (!focus) return;
+    if (focus.section === 'header' || focus.section === 'hero') goHome();
+    else if (focus.section === 'product' && heroProduct) openProductDetail(heroProduct);
+    else if (focus.section === 'ledger') {
+      setPage('ledger');
+      window.scrollTo({ top: 0 });
+    } else if (focus.section === 'footer') footerRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Runs only when the builder asks for a section.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
+
+  // "Audio" when the catalog has an audio category, otherwise the largest category.
+  const hasAudio = publishedProducts.some((p) => /\baudio\b/i.test(p.generatedCategory));
+  const topCategory = [...categories].sort((a, b) => b.count - a.count)[0]?.name;
+  const navLinks: StorefrontNavLink[] = [
+    {
+      label: 'All Collections',
+      active: page === 'shop' && !search && categoryFilter === 'all',
+      onClick: () => {
+        clearAllFilters();
+        setPage('shop');
+      },
+    },
+  ];
+  if (hasAudio || topCategory) {
+    navLinks.push({
+      label: hasAudio ? 'Audio' : topCategory,
+      active: page === 'shop' && (hasAudio ? /^audio$/i.test(search) : categoryFilter === topCategory),
+      onClick: () => {
+        clearAllFilters();
+        if (hasAudio) setSearch('Audio');
+        else setCategoryFilter(topCategory);
+        setPage('shop');
+      },
+    });
+  }
+  if (design.badges.ledgerSeal) {
+    navLinks.push({ label: 'Ledger', active: page === 'ledger', onClick: () => setPage('ledger') });
+  }
+
   const featuredCollection = publishedProducts.slice(0, 4);
   const newArrivals = [...publishedProducts].reverse().slice(0, 4);
   const bestSellers = [...publishedProducts]
@@ -529,282 +597,92 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     .slice(0, 4);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col astryx-shell">
-      {/* Astryx Top Navigation Bar */}
-      <header className="sticky top-0 z-40 border-b border-[var(--astryx-border)] bg-[var(--astryx-surface)]">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
-          {/* Left Navigation Links + Mobile Menu */}
-          <div className="flex items-center gap-6">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="inline-flex md:hidden h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--astryx-border)] hover:opacity-80"
-            >
-              <Menu className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setPage('home');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="text-base font-bold tracking-tight focus-visible:outline-none"
-            >
-              Catalog Genius
-            </button>
-
-            <nav className="hidden md:flex items-center gap-7 ml-4 text-[11px] font-medium uppercase tracking-[0.18em]">
-              <button
-                type="button"
-                onClick={() => setPage('home')}
-                className={`py-5 border-b-2 transition ${
-                  page === 'home'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#8E8E93] hover:text-white'
-                }`}
-              >
-                HOME
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearAllFilters();
-                  setPage('shop');
-                }}
-                className={`py-5 border-b-2 transition ${
-                  page === 'shop'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#8E8E93] hover:text-white'
-                }`}
-              >
-                SHOP
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPage('home');
-                  window.setTimeout(
-                    () => collectionRef.current?.scrollIntoView({ behavior: 'smooth' }),
-                    50
-                  );
-                }}
-                className="py-5 border-b-2 border-transparent text-[#8E8E93] hover:text-white transition"
-              >
-                COLLECTION
-              </button>
-              <button
-                type="button"
-                onClick={() => setPage('about')}
-                className={`py-5 border-b-2 transition ${
-                  page === 'about'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#8E8E93] hover:text-white'
-                }`}
-              >
-                ABOUT
-              </button>
-            </nav>
-          </div>
-
-          {/* Right Minimalist 1.5px Stroke Icons */}
-          <div className="flex items-center gap-3 sm:gap-4">
-            {/* Search Toggle */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setSearchOpen((o) => !o)}
-                aria-label="Search catalog"
-                className="inline-flex h-9 w-9 items-center justify-center text-white hover:text-[#A1A1AA] transition"
-              >
-                <Search className="h-[18px] w-[18px]" strokeWidth={1.5} />
-              </button>
-
-              {searchOpen && (
-                <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-none border border-[#333333] bg-[#121212] p-3.5 shadow-elevated z-50 space-y-3">
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      recordSearchTerm(search);
-                      setSearchOpen(false);
-                      setPage('shop');
-                    }}
-                    className="flex"
-                  >
-                    <input
-                      type="search"
-                      autoFocus
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="SEARCH ARCHIVE…"
-                      className="flex-1 rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#8E8E93] focus:border-white focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-none border border-l-0 border-white bg-white px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-[#0A0A0A]"
-                    >
-                      GO
-                    </button>
-                  </form>
-
-                  {smartSuggestions.length > 0 && (
-                    <div className="space-y-1 border-t border-[#262626] pt-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
-                        Instant Matches
-                      </p>
-                      {smartSuggestions.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            recordSearchTerm(p.generatedTitle);
-                            setSearchOpen(false);
-                            openProductDetail(p);
-                          }}
-                          className="flex w-full items-center justify-between gap-2 p-1.5 text-left text-xs hover:bg-[#1A1A1A]"
-                        >
-                          <span className="truncate font-medium uppercase tracking-wider text-white">
-                            {p.generatedTitle}
-                          </span>
-                          <span className="font-mono text-[11px] text-[#A1A1AA] shrink-0">
-                            {formatCents(getPriceCents(p))}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {recentSearches.length > 0 && !search.trim() && (
-                    <div className="space-y-1.5 border-t border-[#262626] pt-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
-                        Recent Searches
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {recentSearches.map((term) => (
-                          <button
-                            key={term}
-                            type="button"
-                            onClick={() => {
-                              setSearch(term);
-                              setSearchOpen(false);
-                              setPage('shop');
-                            }}
-                            className="border border-[#333333] bg-[#0A0A0A] px-2.5 py-1 text-[10px] uppercase tracking-wider text-white hover:border-white"
-                          >
-                            {term}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setPage('wishlist')}
-              aria-label={`Wishlist (${wishlistIds.length})`}
-              className="relative hidden sm:inline-flex h-9 w-9 items-center justify-center text-white hover:text-[#A1A1AA] transition"
-            >
-              <Heart className="h-[18px] w-[18px]" strokeWidth={1.5} />
-              {wishlistIds.length > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#0A0A0A]">
-                  {wishlistIds.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPage('account')}
-              aria-label="Account & Orders"
-              className="inline-flex h-9 w-9 items-center justify-center text-white hover:text-[#A1A1AA] transition"
-            >
-              <User className="h-[18px] w-[18px]" strokeWidth={1.5} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsCartOpen(true)}
-              aria-label={`Shopping bag (${cartCount} items)`}
-              className="relative inline-flex h-9 w-9 items-center justify-center text-white hover:text-[#A1A1AA] transition"
-            >
-              <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.5} />
-              <span className="absolute right-0 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white font-mono text-[9px] font-bold text-[#0A0A0A]">
-                {cartCount}
-              </span>
-            </button>
-
-            <ThemeToggle compact />
-
-            {onLogout && (
-              <button
-                type="button"
-                onClick={onLogout}
-                title="Sign Out"
-                aria-label="Sign Out"
-                className="hidden sm:inline-flex h-9 w-9 items-center justify-center text-[#8E8E93] hover:text-white transition"
-              >
-                <LogOut className="h-[17px] w-[17px]" strokeWidth={1.5} />
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
+    <StorefrontDesignProvider value={design}>
+    <div
+      className={`flex min-h-[100dvh] flex-col bg-canvas font-sans text-espresso ${
+        design.palette === 'warm-evening' ? 'dark' : ''
+      }`}
+      style={storefrontStyle(design)}
+    >
+      <StorefrontHeader
+        links={navLinks}
+        cartCount={cartCount}
+        wishlistCount={wishlistIds.length}
+        search={search}
+        suggestions={smartSuggestions}
+        recentSearches={recentSearches}
+        onSearchChange={setSearch}
+        onSearchSubmit={(term) => {
+          setSearch(term);
+          recordSearchTerm(term);
+          setCatalogPage(1);
+          setPage('shop');
+        }}
+        onSelectProduct={(p) => {
+          recordSearchTerm(p.generatedTitle);
+          openProductDetail(p);
+        }}
+        onHome={goHome}
+        onOpenMenu={() => setMobileMenuOpen(true)}
+        onOpenBag={() => setIsCartOpen(true)}
+        onOpenWishlist={() => setPage('wishlist')}
+        onOpenAccount={() => setPage('account')}
+        onLogout={onLogout}
+      />
 
       {/* Mobile Navigation Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 flex md:hidden">
-            <div className="fixed inset-0 bg-black/80" onClick={() => setMobileMenuOpen(false)} />
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div className="fixed inset-0 bg-overlay/50" onClick={() => setMobileMenuOpen(false)} />
             <motion.div
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.2 }}
-              className="relative z-10 flex w-72 max-w-[82vw] flex-col border-r border-[#262626] bg-[#0A0A0A] p-6 space-y-6"
+              className="relative z-10 flex w-72 max-w-[82vw] flex-col border-r border-line bg-canvas p-6 space-y-6"
             >
-              <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-4">
-                <span className="font-display text-2xl tracking-[0.14em] uppercase">
-                  CATALOG GENIUS
-                </span>
+              <div className="flex items-center justify-between border-b border-line pb-4">
+                <span className="font-serif text-2xl font-medium tracking-tight">
+                  {design.wordmark}</span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close menu"
                 >
-                  <X className="h-5 w-5 text-white" />
+                  <X className="h-5 w-5 text-espresso" />
                 </button>
               </div>
-              <nav className="flex flex-col gap-2 text-xs font-medium uppercase tracking-[0.16em]">
+              <nav className="flex flex-col text-sm">
                 {[
-                  { label: 'HOME', action: () => setPage('home') },
+                  { label: 'Home', action: () => setPage('home') },
                   {
-                    label: 'SHOP ALL',
+                    label: 'Shop all',
                     action: () => {
                       clearAllFilters();
                       setPage('shop');
                     },
                   },
                   {
-                    label: 'NEW ARRIVALS',
+                    label: 'New arrivals',
                     action: () => {
                       setSortBy('newest');
                       setPage('shop');
                     },
                   },
                   {
-                    label: 'BEST SELLERS',
+                    label: 'Best sellers',
                     action: () => {
                       setSortBy('popularity');
                       setPage('shop');
                     },
                   },
-                  { label: `WISHLIST (${wishlistIds.length})`, action: () => setPage('wishlist') },
-                  { label: `ACCOUNT & ORDERS (${orders.length})`, action: () => setPage('account') },
-                  { label: 'ABOUT', action: () => setPage('about') },
+                  { label: `Wishlist (${wishlistIds.length})`, action: () => setPage('wishlist') },
+                  { label: `Account & orders (${orders.length})`, action: () => setPage('account') },
+                  ...(design.badges.ledgerSeal
+                    ? [{ label: 'Ledger', action: () => setPage('ledger') }]
+                    : []),
+                  { label: 'About', action: () => setPage('about') },
                 ].map((item) => (
                   <button
                     key={item.label}
@@ -813,14 +691,14 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       item.action();
                       setMobileMenuOpen(false);
                     }}
-                    className="py-3 text-left border-b border-[#1F1F1F] text-white"
+                    className="py-3 text-left border-b border-line text-espresso"
                   >
                     {item.label}
                   </button>
                 ))}
               </nav>
-              <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-3">
-                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8E8E93]">
+              <div className="flex items-center justify-between border-b border-line pb-3">
+                <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
                   Appearance
                 </span>
                 <ThemeToggle />
@@ -829,7 +707,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="mt-auto inline-flex items-center justify-center gap-2 border border-[#333333] py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#A1A1AA]"
+                  className="mt-auto inline-flex items-center justify-center gap-2 rounded-full border border-line py-2.5 text-xs font-medium text-muted"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign Out
@@ -852,81 +730,44 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
           >
         {page === 'home' && (
           <div>
-            {/* 2. Full-Bleed Split Hero Section */}
-            <section className="noire-hero-texture border-b border-[#1F1F1F] overflow-hidden">
-              <div className="mx-auto max-w-7xl px-4 sm:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                {/* Left Column (Staggered Kinetic Entrance) */}
+            <section className="border-b border-line">
+              <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-14 sm:px-8 sm:py-16 lg:grid-cols-12 lg:gap-14 lg:py-20">
                 <motion.div
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                  className="lg:col-span-6 space-y-6"
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className="space-y-6 lg:col-span-6"
                 >
-                  <motion.div
-                    initial={{ opacity: 0, x: -12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.45, delay: 0.08 }}
-                    className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#8E8E93]"
-                  >
-                    <span className="inline-block h-px w-8 bg-[#8E8E93]" />
-                    <span>
-                      {heroSlides[heroIdx % Math.max(1, heroSlides.length)]
-                        ?.generatedCategory.split('>')[0]
-                        ?.trim() || 'FW26 COLLECTION'}
-                    </span>
-                  </motion.div>
-
-                  <motion.h1
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.45, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-                    className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08] text-[var(--astryx-text)]"
-                  >
-                    Curated Products,
-                    <br />
-                    Verified by AI.
-                  </motion.h1>
-
-                  <motion.p
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.45, delay: 0.2 }}
-                    className="text-sm text-[var(--astryx-muted)] max-w-md leading-relaxed"
-                  >
-                    Studio-grade product photography with transparent per-image AI disclosure and verified catalog provenance.
-                  </motion.p>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: 0.28 }}
-                    className="pt-2 flex flex-wrap items-center gap-3"
-                  >
-                    <button
-                      type="button"
+                  <Eyebrow rule>
+                    {heroProduct?.generatedCategory.split('>')[0]?.trim() || 'The collection'} — Curated &amp;
+                    Certified
+                  </Eyebrow>
+                  <h1 className="text-5xl font-normal leading-[1.05] sm:text-6xl lg:text-7xl">
+                    Curated Products, Verified by AI.
+                  </h1>
+                  <p className="max-w-md text-base leading-relaxed text-muted">
+                    Studio-grade product photography, with the origin of every image on record.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <PillButton
+                      variant="primary"
+                      size="lg"
                       onClick={() => {
                         clearAllFilters();
                         setPage('shop');
                       }}
-                      className="inline-flex items-center gap-2.5 rounded-[10px] bg-[var(--astryx-accent)] px-6 py-3 text-xs font-semibold text-[var(--astryx-accent-fg)] transition hover:opacity-90"
                     >
-                      Shop Collection
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        collectionRef.current?.scrollIntoView({ behavior: 'smooth' })
-                      }
-                      className="rounded-[10px] border border-[var(--astryx-border)] bg-[var(--astryx-surface)] px-5 py-3 text-xs font-semibold text-[var(--astryx-text)] transition hover:opacity-85"
+                      Shop Collection →
+                    </PillButton>
+                    <PillButton
+                      size="lg"
+                      onClick={() => collectionRef.current?.scrollIntoView({ behavior: 'smooth' })}
                     >
                       Explore Featured →
-                    </button>
-                  </motion.div>
+                    </PillButton>
+                  </div>
                 </motion.div>
 
-                {/* Right Column: Upgraded Theme-Matched Animated AI Spotlight Card */}
                 <div className="lg:col-span-6">
                   <HeroSpotlightCard
                     slides={heroSlides}
@@ -946,58 +787,50 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               </div>
             </section>
 
-            {/* Editorial Showcase Ticker Feature */}
-            <div className="group border-b border-[#1F1F1F] bg-[#0E0E0E] py-2.5 overflow-hidden select-none">
-              <div className="cg-marquee-track text-[10px] font-semibold uppercase tracking-[0.24em] text-[#8E8E93]">
-                {[0, 1].map((dup) => (
-                  <div key={dup} className="flex items-center gap-10 pr-10">
-                    <span>CANONICAL LIVE PREVIEW</span>
-                    <span>•</span>
-                    <span>CONTENT-VERIFIED IMAGERY</span>
-                    <span>•</span>
-                    <span>360° MULTI-ANGLE TURNTABLE</span>
-                    <span>•</span>
-                    <span>SHOPIFY &amp; WOOCOMMERCE READY</span>
-                    <span>•</span>
-                    <span>AI PRODUCT FIDELITY ASSURED</span>
-                    <span>•</span>
-                  </div>
-                ))}
+            {design.badges.contentVerified && (
+              <div className="border-b border-line bg-surface px-4 py-3.5">
+                <p className="eyebrow flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-center">
+                  <span>Content-verified imagery</span>
+                  <span className="text-gold" aria-hidden="true">•</span>
+                  <span>360° multi-angle turntable</span>
+                  <span className="text-gold" aria-hidden="true">•</span>
+                  <span>Shopify &amp; WooCommerce ready</span>
+                </p>
               </div>
-            </div>
+            )}
 
             {/* 3. Trust & Value Proposition Strip */}
-            <section className="border-b border-[#1F1F1F] bg-[#0A0A0A]">
-              <div className="mx-auto max-w-7xl px-4 sm:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#1F1F1F]">
+            <section className="border-b border-line bg-canvas">
+              <div className="mx-auto max-w-7xl px-4 sm:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
                 {[
                   {
                     Icon: Sparkles,
-                    title: 'PREMIUM QUALITY',
+                    title: 'Premium quality',
                     sub: 'Top-tier materials',
                   },
                   {
                     Icon: Globe,
-                    title: 'WORLDWIDE SHIPPING',
+                    title: 'Worldwide shipping',
                     sub: 'Fast & secure delivery',
                   },
                   {
                     Icon: Lock,
-                    title: 'SECURE PAYMENT',
+                    title: 'Secure payment',
                     sub: '100% protected',
                   },
                   {
                     Icon: RotateCcw,
-                    title: 'EASY RETURNS',
+                    title: 'Easy returns',
                     sub: '14-day returns',
                   },
                 ].map(({ Icon, title, sub }) => (
                   <div key={title} className="flex items-center gap-4 py-7 sm:px-6 first:pl-0">
-                    <Icon className="h-5 w-5 text-white shrink-0" strokeWidth={1.5} />
+                    <Icon className="h-5 w-5 text-espresso shrink-0" strokeWidth={1.5} />
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
+                      <p className="text-sm font-medium text-espresso">
                         {title}
                       </p>
-                      <p className="mt-0.5 text-xs text-[#8E8E93]">{sub}</p>
+                      <p className="mt-0.5 text-xs text-muted">{sub}</p>
                     </div>
                   </div>
                 ))}
@@ -1006,9 +839,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
             {/* 4. FEATURED COLLECTION (4-Column Grid) */}
             <section ref={collectionRef} className="mx-auto max-w-7xl px-4 sm:px-8 py-14 space-y-8">
-              <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-4">
-                <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-white">
-                  FEATURED COLLECTION
+              <div className="flex items-center justify-between border-b border-line pb-4">
+                <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
+                  Featured collection
                 </h2>
                 <button
                   type="button"
@@ -1016,14 +849,14 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     clearAllFilters();
                     setPage('shop');
                   }}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8E8E93] hover:text-white transition"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-espresso transition"
                 >
-                  VIEW ALL <ArrowRight className="h-3.5 w-3.5" />
+                  View all <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
 
               {featuredCollection.length === 0 ? (
-                <div className="border border-dashed border-[#333333] bg-[#121212] py-16 text-center text-xs uppercase tracking-widest text-[#8E8E93]">
+                <div className="rounded-xl border border-dashed border-line bg-surface py-16 text-center text-xs uppercase tracking-widest text-muted">
                   No published products available yet.
                 </div>
               ) : (
@@ -1055,9 +888,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             {/* Additional Existing Discovery Shelves: New Arrivals, Best Sellers, Verified Reviews */}
             {newArrivals.length > 0 && (
               <section className="mx-auto max-w-7xl px-4 sm:px-8 pb-14 space-y-8">
-                <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-4">
-                  <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-white">
-                    NEW ARRIVALS
+                <div className="flex items-center justify-between border-b border-line pb-4">
+                  <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
+                    New arrivals
                   </h2>
                   <button
                     type="button"
@@ -1065,9 +898,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       setSortBy('newest');
                       setPage('shop');
                     }}
-                    className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8E8E93] hover:text-white transition"
+                    className="text-xs font-medium text-muted hover:text-espresso transition"
                   >
-                    BROWSE NEWEST →
+                    Browse newest →
                   </button>
                 </div>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -1097,9 +930,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
             {bestSellers.length > 0 && (
               <section className="mx-auto max-w-7xl px-4 sm:px-8 pb-14 space-y-8">
-                <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-4">
-                  <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-white">
-                    BEST SELLERS
+                <div className="flex items-center justify-between border-b border-line pb-4">
+                  <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
+                    Best sellers
                   </h2>
                   <button
                     type="button"
@@ -1107,9 +940,9 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       setSortBy('popularity');
                       setPage('shop');
                     }}
-                    className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8E8E93] hover:text-white transition"
+                    className="text-xs font-medium text-muted hover:text-espresso transition"
                   >
-                    MOST POPULAR →
+                    Most popular →
                   </button>
                 </div>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -1118,7 +951,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       key={`best-${p.id}`}
                       product={p}
                       reviews={reviewsByProduct[p.id]}
-                      badgeText={(p.stockQty ?? 1) <= 3 && (p.stockQty ?? 1) > 0 ? 'LIMITED' : 'BEST'}
+                      badgeText={(p.stockQty ?? 1) <= 3 && (p.stockQty ?? 1) > 0 ? 'Limited' : 'Best'}
                       isWishlisted={wishlistIds.includes(p.id)}
                       onToggleWishlist={toggleWishlist}
                       onQuickView={setQuickViewProduct}
@@ -1140,16 +973,16 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             {/* Verified Customer Reviews (only real persisted reviews) */}
             {realTestimonials.length > 0 && (
               <section className="mx-auto max-w-7xl px-4 sm:px-8 pb-14 space-y-6">
-                <div className="border-b border-[#1F1F1F] pb-4">
-                  <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-white">
-                    VERIFIED BUYER PERSPECTIVES
+                <div className="border-b border-line pb-4">
+                  <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
+                    What buyers say
                   </h2>
                 </div>
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                   {realTestimonials.map(({ review, productTitle, product }) => (
                     <div
                       key={review.id}
-                      className="border border-[#222222] bg-[#121212] p-5 flex flex-col justify-between space-y-3"
+                      className="rounded-xl border border-line bg-surface p-5 flex flex-col justify-between space-y-3"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center gap-0.5">
@@ -1157,19 +990,19 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                             <Star
                               key={s}
                               className={`h-3 w-3 ${
-                                s <= review.rating ? 'fill-white text-white' : 'text-[#333333]'
+                                s <= review.rating ? 'fill-gold text-gold' : 'text-line-strong'
                               }`}
                             />
                           ))}
                         </div>
-                        <p className="text-xs leading-relaxed text-[#E4E4E7]">“{review.comment}”</p>
+                        <p className="text-xs leading-relaxed text-espresso">“{review.comment}”</p>
                       </div>
-                      <div className="border-t border-[#1F1F1F] pt-3 flex items-center justify-between text-[10px] uppercase tracking-wider">
-                        <span className="font-semibold text-white">{review.displayName}</span>
+                      <div className="border-t border-line pt-3 flex items-center justify-between text-[11px] uppercase tracking-widest">
+                        <span className="font-medium text-espresso">{review.displayName}</span>
                         <button
                           type="button"
                           onClick={() => openProductDetail(product)}
-                          className="truncate max-w-[140px] text-[#8E8E93] hover:text-white"
+                          className="truncate max-w-[140px] text-muted hover:text-espresso"
                         >
                           {productTitle}
                         </button>
@@ -1181,21 +1014,21 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             )}
 
             {/* 5. Newsletter / Callout Strip (JOIN THE INNER CIRCLE) */}
-            <section className="border-t border-[#1F1F1F] bg-[#0A0A0A]">
+            <section className="border-t border-line bg-canvas">
               <div className="mx-auto max-w-7xl px-4 sm:px-8 py-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div>
-                  <h2 className="text-sm sm:text-base font-bold uppercase tracking-[0.18em] text-white">
-                    JOIN THE INNER CIRCLE
+                  <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
+                    Join the inner circle
                   </h2>
-                  <p className="mt-1 text-xs text-[#8E8E93]">
+                  <p className="mt-1 text-xs text-muted">
                     Exclusive drops, early access, and more.
                   </p>
                 </div>
 
                 {newsletterSubscribed ? (
-                  <div className="inline-flex items-center gap-2 border border-[#333333] bg-[#121212] px-5 py-3 text-xs font-semibold uppercase tracking-widest text-[#34D399]">
+                  <div className="rounded-xl inline-flex items-center gap-2 border border-line bg-surface px-5 py-3 text-xs font-medium uppercase tracking-widest text-success">
                     <CheckCircle2 className="h-4 w-4" />
-                    SUBSCRIBED ({newsletterEmail})
+                    Subscribed ({newsletterEmail})
                   </div>
                 ) : (
                   <form
@@ -1213,13 +1046,13 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       value={newsletterEmail}
                       onChange={(e) => setNewsletterEmail(e.target.value)}
                       placeholder="Enter your email"
-                      className="flex-1 min-w-0 rounded-none border border-[#333333] bg-[#121212] px-4 py-3 text-xs text-white placeholder-[#8E8E93] focus:border-white focus:outline-none"
+                      className="flex-1 min-w-0 rounded-lg border border-line bg-paper px-4 py-3 text-xs text-espresso placeholder:text-muted focus:border-espresso focus:outline-none"
                     />
                     <button
                       type="submit"
-                      className="shrink-0 rounded-none border border-l-0 border-[#444444] bg-[#1A1A1A] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-white hover:bg-white hover:text-[#0A0A0A] transition"
+                      className="shrink-0 rounded-full border border-l-0 border-line bg-sandstone px-5 py-3 text-xs font-medium text-espresso hover:bg-terracotta hover:text-white transition"
                     >
-                      SUBSCRIBE →
+                      Subscribe →
                     </button>
                   </form>
                 )}
@@ -1231,13 +1064,13 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         {/* ================= SHOP / FULL CATALOG PAGE ================= */}
         {page === 'shop' && (
           <div className="mx-auto max-w-7xl px-4 sm:px-8 py-10 space-y-6">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#1F1F1F] pb-5">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8E8E93]">
-                  — COMPLETE ARCHIVE
+                <p className="text-[11px] font-medium uppercase tracking-widest text-muted">
+                  The complete collection
                 </p>
-                <h1 className="mt-1 font-display text-4xl sm:text-5xl uppercase tracking-wide text-white">
-                  PRODUCT CATALOG ({filteredCatalog.length})
+                <h1 className="mt-1 font-serif text-4xl sm:text-5xl text-espresso font-medium tracking-tight">
+                  All products ({filteredCatalog.length})
                 </h1>
               </div>
 
@@ -1249,7 +1082,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     setSortBy(e.target.value as SortOption);
                     setCatalogPage(1);
                   }}
-                  className="rounded-none border border-[#333333] bg-[#121212] px-3.5 py-2 text-[11px] font-medium uppercase tracking-wider text-white"
+                  className="rounded-lg border border-line bg-paper px-3.5 py-2 text-xs font-medium text-espresso"
                 >
                   <option value="featured">Sort: Featured</option>
                   <option value="newest">Sort: Newest</option>
@@ -1258,15 +1091,15 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   <option value="price-desc">Price: High to Low</option>
                 </select>
 
-                <div className="inline-flex rounded-none border border-[#333333] bg-[#121212] p-1">
+                <div className="inline-flex rounded-xl border border-line bg-surface p-1">
                   <button
                     type="button"
                     onClick={() => setCatalogView('grid')}
                     aria-label="Grid view"
-                    className={`rounded-none p-1.5 transition ${
+                    className={`rounded-full p-1.5 transition ${
                       catalogView === 'grid'
-                        ? 'bg-white text-[#0A0A0A]'
-                        : 'text-[#8E8E93] hover:text-white'
+                        ? 'bg-sandstone text-espresso'
+                        : 'text-muted hover:text-espresso'
                     }`}
                   >
                     <LayoutGrid className="h-4 w-4" />
@@ -1275,10 +1108,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     type="button"
                     onClick={() => setCatalogView('list')}
                     aria-label="List view"
-                    className={`rounded-none p-1.5 transition ${
+                    className={`rounded-full p-1.5 transition ${
                       catalogView === 'list'
-                        ? 'bg-white text-[#0A0A0A]'
-                        : 'text-[#8E8E93] hover:text-white'
+                        ? 'bg-sandstone text-espresso'
+                        : 'text-muted hover:text-espresso'
                     }`}
                   >
                     <List className="h-4 w-4" />
@@ -1288,10 +1121,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             </div>
 
             {/* Filters Panel */}
-            <div className="rounded-none border border-[#262626] bg-[#121212] p-4 space-y-3">
+            <div className="rounded-xl border border-line bg-surface p-4 space-y-3">
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
                 <div className="relative lg:col-span-2">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E93]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
                   <input
                     type="search"
                     value={search}
@@ -1299,8 +1132,8 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       setSearch(e.target.value);
                       setCatalogPage(1);
                     }}
-                    placeholder="FILTER KEYWORD, TAG, SKU…"
-                    className="w-full rounded-none border border-[#333333] bg-[#0A0A0A] py-2 pl-8 pr-3 text-xs text-white placeholder-[#77736D] focus:border-white focus:outline-none"
+                    placeholder="Keyword, tag or category"
+                    className="w-full rounded-lg border border-line bg-paper py-2 pl-8 pr-3 text-xs text-espresso placeholder:text-muted focus:border-espresso focus:outline-none"
                   />
                 </div>
 
@@ -1311,7 +1144,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     setCategoryFilter(e.target.value);
                     setCatalogPage(1);
                   }}
-                  className="rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-line bg-paper px-3 py-2 text-xs text-espresso"
                 >
                   <option value="all">All Categories</option>
                   {categories.map((c) => (
@@ -1328,7 +1161,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     setPriceBracket(e.target.value as PriceBracket);
                     setCatalogPage(1);
                   }}
-                  className="rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-line bg-paper px-3 py-2 text-xs text-espresso"
                 >
                   <option value="all">All Prices</option>
                   <option value="under-1500">Under ₹1,500</option>
@@ -1343,7 +1176,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     setAvailabilityFilter(e.target.value as AvailabilityFilter);
                     setCatalogPage(1);
                   }}
-                  className="rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-line bg-paper px-3 py-2 text-xs text-espresso"
                 >
                   <option value="all">All Availability</option>
                   <option value="in-stock">In Stock</option>
@@ -1358,7 +1191,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     setDisclosureFilter(e.target.value as 'all' | DisclosureStatusCode);
                     setCatalogPage(1);
                   }}
-                  className="rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-line bg-paper px-3 py-2 text-xs text-espresso"
                 >
                   <option value="all">All Image Origins</option>
                   {DISCLOSURE_OPTIONS.map((opt) => (
@@ -1379,7 +1212,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         setBrandFilter(e.target.value);
                         setCatalogPage(1);
                       }}
-                      className="rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-1.5 text-xs text-white"
+                      className="rounded-lg border border-line bg-paper px-3 py-1.5 text-xs text-espresso"
                     >
                       <option value="all">All Brands / Makers</option>
                       {brands.map((b) => (
@@ -1398,7 +1231,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         setMinRating(Number(e.target.value));
                         setCatalogPage(1);
                       }}
-                      className="rounded-none border border-[#333333] bg-[#0A0A0A] px-3 py-1.5 text-xs text-white"
+                      className="rounded-lg border border-line bg-paper px-3 py-1.5 text-xs text-espresso"
                     >
                       <option value={0}>Any Rating</option>
                       <option value={4}>4+ Stars</option>
@@ -1409,7 +1242,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               )}
 
               {activeFilterChips.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#1F1F1F]">
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line">
                   {activeFilterChips.map((chip) => (
                     <button
                       key={chip.key}
@@ -1418,36 +1251,36 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                         chip.clear();
                         setCatalogPage(1);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-none border border-[#333333] bg-[#1A1A1A] px-3 py-1 text-[10px] font-medium uppercase tracking-wider text-white hover:border-white"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sandstone px-3 py-1 text-xs font-medium text-espresso hover:border-line-strong"
                     >
                       <span>{chip.label}</span>
-                      <X className="h-3 w-3 text-[#8E8E93]" />
+                      <X className="h-3 w-3 text-muted" />
                     </button>
                   ))}
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="text-[10px] font-semibold uppercase tracking-widest text-white hover:underline ml-1"
+                    className="text-xs font-medium text-espresso hover:underline ml-1"
                   >
-                    CLEAR ALL
+                    Clear all
                   </button>
                 </div>
               )}
             </div>
 
             {pagedCatalog.length === 0 ? (
-              <div className="rounded-none border border-dashed border-[#333333] bg-[#121212] py-16 text-center space-y-3">
-                <ShoppingBag className="mx-auto h-7 w-7 text-[#8E8E93]" />
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
-                  No pieces match your current filters
+              <div className="rounded-xl border border-dashed border-line bg-surface py-16 text-center space-y-3">
+                <ShoppingBag className="mx-auto h-7 w-7 text-muted" />
+                <p className="text-xs font-medium uppercase tracking-widest text-espresso">
+                  No products match these filters
                 </p>
                 {activeFilterChips.length > 0 && (
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="rounded-none border border-white bg-white px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0A0A0A]"
+                    className="rounded-full border border-terracotta bg-terracotta px-5 py-2 text-xs font-medium text-white"
                   >
-                    RESET FILTERS
+                    Reset filters
                   </button>
                 )}
               </div>
@@ -1499,26 +1332,26 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             )}
 
             {totalCatalogPages > 1 && (
-              <div className="flex items-center justify-between border border-[#262626] bg-[#121212] px-4 py-3 text-xs text-[#8E8E93]">
-                <span className="font-mono text-[11px]">
-                  PAGE {safeCatalogPage} / {totalCatalogPages} ({filteredCatalog.length} ITEMS)
+              <div className="rounded-xl flex items-center justify-between border border-line bg-surface px-4 py-3 text-xs text-muted">
+                <span className="tabular-nums text-[11px]">
+                  Page {safeCatalogPage} / {totalCatalogPages} ({filteredCatalog.length} items)
                 </span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={safeCatalogPage <= 1}
                     onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
-                    className="rounded-none border border-[#333333] px-3 py-1 text-[11px] uppercase tracking-wider text-white disabled:opacity-40"
+                    className="rounded-full border border-line px-3 py-1 text-xs text-espresso disabled:opacity-40"
                   >
-                    PREV
+                    Previous
                   </button>
                   <button
                     type="button"
                     disabled={safeCatalogPage >= totalCatalogPages}
                     onClick={() => setCatalogPage((p) => Math.min(totalCatalogPages, p + 1))}
-                    className="rounded-none border border-[#333333] px-3 py-1 text-[11px] uppercase tracking-wider text-white disabled:opacity-40"
+                    className="rounded-full border border-line px-3 py-1 text-xs text-espresso disabled:opacity-40"
                   >
-                    NEXT
+                    Next
                   </button>
                 </div>
               </div>
@@ -1578,25 +1411,39 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
           </div>
         )}
 
+        {page === 'ledger' && (
+          <ProvenanceLedgerView
+            products={publishedProducts}
+            onOpenProduct={openProductDetail}
+            onOpenDisclosure={(prod, img) =>
+              setDisclosureTarget({
+                productId: prod.id,
+                productTitle: prod.generatedTitle,
+                image: img,
+              })
+            }
+          />
+        )}
+
         {/* ================= ABOUT ================= */}
         {page === 'about' && (
           <div className="mx-auto max-w-3xl px-4 sm:px-8 py-12">
-            <div className="border border-[#262626] bg-[#121212] p-8 sm:p-12 space-y-6">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8E8E93]">
-                — PHILOSOPHY
+            <div className="rounded-xl border border-line bg-surface p-8 sm:p-12 space-y-6">
+              <p className="text-[11px] font-medium uppercase tracking-widest text-muted">
+                Our philosophy
               </p>
-              <h1 className="font-display text-4xl sm:text-5xl uppercase tracking-wide text-white">
-                RADICAL TRANSPARENCY IN EVERY FRAME
+              <h1 className="font-serif text-4xl sm:text-5xl text-espresso font-medium tracking-tight">
+                Radical transparency in every frame
               </h1>
-              <p className="text-sm leading-relaxed text-[#A1A1AA]">
-                Catalog Genius pairs stark monochrome brutalist presentation with per-image AI transparency disclosures. Inspect the exact origin of every studio photograph before purchasing.
+              <p className="text-sm leading-relaxed text-muted">
+                Every photograph in this store carries its own disclosure. Check where an image came from before you buy.
               </p>
               <button
                 type="button"
                 onClick={() => setPage('shop')}
-                className="rounded-none border border-white bg-white px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0A0A0A] hover:bg-transparent hover:text-white transition"
+                className="rounded-full border border-terracotta bg-terracotta px-6 py-3 text-xs font-medium text-white hover:bg-terracotta-hover hover:border-terracotta-hover transition"
               >
-                SHOP ARCHIVE →
+                Shop collection →
               </button>
             </div>
           </div>
@@ -1605,26 +1452,28 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         </AnimatePresence>
       </main>
 
-      {/* Dark Brutalist Footer Links */}
-      <footer className="border-t border-[#1F1F1F] bg-[#0A0A0A] text-[#8E8E93]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-[11px] uppercase tracking-[0.14em]">
+      <footer ref={footerRef} className="border-t border-line bg-canvas text-muted">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-[13px]">
           <div className="flex flex-wrap items-center gap-6">
-            <span className="font-display text-lg text-white tracking-[0.14em]">CATALOG GENIUS</span>
-            <button type="button" onClick={() => setPage('account')} className="hover:text-white">
+            <span className="font-serif text-lg text-espresso font-medium tracking-tight">{design.wordmark}</span>
+            <button type="button" onClick={() => setPage('about')} className="hover:text-espresso">
+              About
+            </button>
+            <button type="button" onClick={() => setPage('account')} className="hover:text-espresso">
               Track Order
             </button>
-            <button type="button" onClick={() => setPolicyModal('shipping')} className="hover:text-white">
+            <button type="button" onClick={() => setPolicyModal('shipping')} className="hover:text-espresso">
               Shipping &amp; Returns
             </button>
-            <button type="button" onClick={() => setPolicyModal('privacy')} className="hover:text-white">
+            <button type="button" onClick={() => setPolicyModal('privacy')} className="hover:text-espresso">
               Privacy
             </button>
-            <button type="button" onClick={() => setPolicyModal('terms')} className="hover:text-white">
+            <button type="button" onClick={() => setPolicyModal('terms')} className="hover:text-espresso">
               Terms
             </button>
           </div>
-          <p className="font-mono text-[10px]">
-            © {new Date().getFullYear()} CATALOG GENIUS · NOIRÉ EDITION
+          <p className="tabular-nums text-[10px]">
+            © {new Date().getFullYear()} {design.wordmark}
           </p>
         </div>
       </footer>
@@ -1632,16 +1481,16 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       {/* Quick View Modal */}
       {quickViewProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           onClick={() => setQuickViewProduct(null)}
         >
           <div
-            className="w-full max-w-2xl overflow-hidden rounded-none border border-[#333333] bg-[#0A0A0A] shadow-elevated grid grid-cols-1 sm:grid-cols-12"
+            className="w-full max-w-2xl overflow-hidden rounded-xl border border-line bg-canvas shadow-lift grid grid-cols-1 sm:grid-cols-12"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sm:col-span-5 bg-[#2A2A2A] p-6 flex items-center justify-center">
+            <div className="sm:col-span-5 bg-sandstone p-6 flex items-center justify-center">
               {quickViewProduct.images[0] ? (
                 <img
                   src={quickViewProduct.images[0].url}
@@ -1649,12 +1498,12 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   className="max-h-56 w-full object-contain"
                 />
               ) : (
-                <span className="text-xs text-[#8E8E93]">NO PHOTO</span>
+                <span className="text-xs text-muted">No photo</span>
               )}
             </div>
-            <div className="sm:col-span-7 bg-[#0E0E0E] p-6 space-y-4">
+            <div className="sm:col-span-7 bg-surface p-6 space-y-4">
               <div className="flex justify-between items-start gap-2">
-                <h3 className="font-display text-2xl uppercase tracking-wide text-white">
+                <h3 className="font-serif text-2xl text-espresso font-medium tracking-tight">
                   {quickViewProduct.generatedTitle}
                 </h3>
                 <button
@@ -1662,13 +1511,13 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   onClick={() => setQuickViewProduct(null)}
                   aria-label="Close quick view"
                 >
-                  <X className="h-4 w-4 text-[#8E8E93] hover:text-white" />
+                  <X className="h-4 w-4 text-muted hover:text-espresso" />
                 </button>
               </div>
-              <p className="font-mono text-base font-semibold text-white">
+              <p className="tabular-nums text-base font-medium text-espresso">
                 {formatCents(getPriceCents(quickViewProduct))}
               </p>
-              <p className="line-clamp-3 text-xs leading-relaxed text-[#8E8E93]">
+              <p className="line-clamp-3 text-xs leading-relaxed text-muted">
                 {quickViewProduct.generatedDescription}
               </p>
               <div className="flex gap-2.5 pt-2">
@@ -1679,16 +1528,16 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                     addToCart(quickViewProduct, 1, undefined, true);
                     setQuickViewProduct(null);
                   }}
-                  className="flex-1 rounded-none border border-white bg-white py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0A0A0A] disabled:opacity-40"
+                  className="flex-1 rounded-full border border-line-strong bg-sandstone py-2.5 text-xs font-medium text-espresso disabled:opacity-40"
                 >
-                  ADD TO BAG
+                  Add to bag
                 </button>
                 <button
                   type="button"
                   onClick={() => openProductDetail(quickViewProduct)}
-                  className="rounded-none border border-[#444444] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:border-white"
+                  className="rounded-full border border-line px-4 py-2.5 text-xs font-medium text-espresso hover:border-line-strong"
                 >
-                  DETAILS
+                  Details
                 </button>
               </div>
             </div>
@@ -1699,17 +1548,17 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       {/* Policy Modal */}
       {policyModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setPolicyModal(null)}
         >
           <div
-            className="w-full max-w-md rounded-none border border-[#333333] bg-[#121212] p-6 space-y-3 shadow-elevated"
+            className="w-full max-w-md rounded-xl border border-line bg-surface p-6 space-y-3 shadow-lift"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#262626] pb-3">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-white">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">
                 {policyModal === 'shipping'
                   ? 'Shipping & Returns'
                   : policyModal === 'privacy'
@@ -1717,10 +1566,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                   : 'Terms & Conditions'}
               </h3>
               <button type="button" onClick={() => setPolicyModal(null)} aria-label="Close policy">
-                <X className="h-4 w-4 text-[#8E8E93]" />
+                <X className="h-4 w-4 text-muted" />
               </button>
             </div>
-            <p className="text-xs leading-relaxed text-[#A1A1AA]">
+            <p className="text-xs leading-relaxed text-muted">
               {policyModal === 'shipping'
                 ? 'Orders dispatch within 24–48 business hours. Complimentary standard shipping applies on orders over ₹2,999. Unused items in original packaging are eligible for 14-day returns.'
                 : policyModal === 'privacy'
@@ -1777,5 +1626,6 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         }}
       />
     </div>
+    </StorefrontDesignProvider>
   );
 };

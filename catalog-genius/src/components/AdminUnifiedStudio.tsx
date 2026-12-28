@@ -336,15 +336,15 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
   return (
     <div className="space-y-5">
       {/* Unified Header Bar */}
-      <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card space-y-4">
+      <div className="rounded-xl border border-line bg-surface p-4 shadow-soft space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B4332] text-white shrink-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sandstone text-espresso shrink-0">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#1C1917]">AI Studio — Product Creation</h2>
-              <p className="text-xs text-[#78716C]">
+              <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">AI Studio — Product Creation</h2>
+              <p className="text-xs text-muted">
                 Unified workflow: Product Input → AI Images &amp; Enhancement → Fidelity Verification → Grounded Listing → Storefront &amp; Shopify Export.
               </p>
             </div>
@@ -354,10 +354,10 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
             <button
               type="button"
               onClick={() => setBatchOpen((b) => !b)}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition ${
+              className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition ${
                 batchOpen
-                  ? 'border-white bg-white text-[#0A0A0A]'
-                  : 'border-[#D6D3CD] bg-[#FAF9F6] text-[#1C1917]'
+                  ? 'border-line-strong bg-sandstone text-espresso'
+                  : 'border-line bg-canvas text-espresso'
               }`}
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -368,7 +368,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                 aria-label="Active workspace product"
                 value={activeListing?.id || ''}
                 onChange={(e) => onSelectProduct(e.target.value)}
-                className="border border-[#D6D3CD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1C1917]"
+                className="rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-espresso"
               >
                 {products.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -381,7 +381,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
         </div>
 
         {/* 5-Step Guided Pipeline */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 border-t border-[#E5E2DC] pt-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 border-t border-line pt-3">
           {STEPS.map((s) => {
             const active = step === s.id;
             return (
@@ -389,14 +389,14 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                 key={s.id}
                 type="button"
                 onClick={() => setStep(s.id)}
-                className={`text-left border p-2.5 transition ${
+                className={`rounded-lg text-left border p-2.5 transition ${
                   active
-                    ? 'border-white bg-white text-[#0A0A0A]'
-                    : 'border-[#262626] bg-[#121212] text-[#A1A1AA] hover:text-white'
+                    ? 'border-line-strong bg-sandstone text-espresso'
+                    : 'border-line bg-surface text-muted hover:text-espresso'
                 }`}
               >
-                <div className="text-[11px] font-semibold uppercase tracking-wider">{s.label}</div>
-                <div className={`text-[10px] mt-0.5 ${active ? 'opacity-80' : 'text-[#8E8E93]'}`}>
+                <div className="text-[11px] font-medium uppercase tracking-widest">{s.label}</div>
+                <div className={`text-[10px] mt-0.5 ${active ? 'opacity-80' : 'text-muted'}`}>
                   {s.subtitle}
                 </div>
               </button>
@@ -407,15 +407,15 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
 
       {/* Optional Batch CSV Drawer */}
       {batchOpen && (
-        <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+        <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-[#1C1917]">Batch CSV Catalog Processing</h3>
-              <p className="text-xs text-[#78716C]">
+              <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">Batch CSV Catalog Processing</h3>
+              <p className="text-xs text-muted">
                 Upload a CSV (`name, description, category, brand, price, sku, stock, imageUrl`) for 50+ products. Processed sequentially with failed-row reporting.
               </p>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 border border-[#D6D3CD] bg-[#FAF9F6] px-3 py-2 text-xs font-semibold">
+            <label className="rounded-full inline-flex cursor-pointer items-center gap-1.5 border border-line bg-canvas px-3 py-2 text-xs font-medium">
               <Upload className="h-3.5 w-3.5" />
               Upload Product CSV
               <input
@@ -445,19 +445,19 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                   type="button"
                   disabled={batchRunning}
                   onClick={handleRunBatch}
-                  className="inline-flex items-center gap-1.5 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] disabled:opacity-50"
+                  className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
                 >
                   {batchRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                   {batchRunning ? 'Processing Batch…' : 'Generate Batch Listings'}
                 </button>
               </div>
               {batchResult && (
-                <div className="border border-[#262626] bg-[#0A0A0A] p-3 text-xs space-y-2">
-                  <p className="text-[#34D399] font-semibold">
+                <div className="rounded-xl border border-line bg-canvas p-3 text-xs space-y-2">
+                  <p className="text-success font-medium">
                     Processed {batchResult.processedCount} product(s) • Failed: {batchResult.failedCount}
                   </p>
                   {batchResult.failedRows.length > 0 && (
-                    <div className="text-[#FCA5A5] space-y-1">
+                    <div className="text-danger space-y-1">
                       {batchResult.failedRows.map((f, i) => (
                         <p key={i}>
                           Row {f.index} ({f.name}): {f.error}
@@ -473,15 +473,15 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
       )}
 
       {!activeListing ? (
-        <div className="mx-auto max-w-lg rounded-xl border border-dashed border-[#D6D3CD] bg-white p-10 text-center">
-          <h2 className="text-base font-bold text-[#1C1917]">No active product selected</h2>
-          <p className="mt-1 text-xs text-[#78716C]">
+        <div className="mx-auto max-w-lg rounded-xl border border-dashed border-line bg-surface p-10 text-center">
+          <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">No active product selected</h2>
+          <p className="mt-1 text-xs text-muted">
             Create a product from a text prompt or reference photo to launch AI Studio.
           </p>
           <button
             type="button"
             onClick={onCreateProduct}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white"
           >
             Create New Product
           </button>
@@ -491,13 +491,13 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
           {/* STEP 1 — PRODUCT INPUT */}
           {step === 1 && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card">
+              <div className="rounded-xl border border-line bg-surface p-4 shadow-soft">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#1C1917] flex items-center gap-1.5">
-                      <Globe className="h-3.5 w-3.5 text-[#A85D35]" /> Import from Product URL (Web Scraper)
+                    <h3 className="font-serif text-lg text-espresso flex items-center gap-1.5 font-medium tracking-tight">
+                      <Globe className="h-3.5 w-3.5 text-terracotta-deep" /> Import from Product URL (Web Scraper)
                     </h3>
-                    <p className="text-[11px] text-[#78716C]">
+                    <p className="text-[11px] text-muted">
                       Paste an existing public store/supplier product URL to auto-fill title, price, specs, and product images.
                     </p>
                   </div>
@@ -508,13 +508,13 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     value={importUrl}
                     onChange={(e) => setImportUrl(e.target.value)}
                     placeholder="https://example.com/products/leather-wallet"
-                    className="flex-1 border border-[#D6D3CD] px-3 py-2 text-xs"
+                    className="rounded-lg flex-1 border border-line px-3 py-2 text-xs"
                   />
                   <button
                     type="button"
                     disabled={importingUrl || !importUrl.trim()}
                     onClick={handleImportFromUrl}
-                    className="inline-flex items-center justify-center gap-1.5 border border-[#1C1917] bg-[#1C1917] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-white disabled:opacity-50"
+                    className="rounded-full inline-flex items-center justify-center gap-1.5 border border-terracotta bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
                   >
                     {importingUrl ? (
                       <>
@@ -527,18 +527,18 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+              <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-[#1C1917]">Canonical Product Input &amp; Variants</h3>
-                    <p className="text-xs text-[#78716C]">
+                    <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">Canonical Product Input &amp; Variants</h3>
+                    <p className="text-xs text-muted">
                       Changes here automatically feed AI Image Generation, Storefront Preview, Shopify CSV, and WooCommerce Export.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex items-center gap-1.5 border border-white bg-white px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A]"
+                    className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-3.5 py-2 text-xs font-medium text-white"
                   >
                     Next: AI Image Generation <ChevronRight className="h-3.5 w-3.5" />
                   </button>
@@ -546,27 +546,27 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
                   <label className="block">
-                    <span className="mb-1 block font-semibold">Vendor / Brand</span>
+                    <span className="mb-1 block font-medium">Vendor / Brand</span>
                     <input
                       type="text"
                       value={activeListing.vendor || ''}
                       onChange={(e) => onChangeField('vendor', e.target.value)}
-                      placeholder="e.g., NOIRÉ Studio"
-                      className="w-full border border-[#D6D3CD] px-3 py-2 text-xs"
+                      placeholder="e.g., Aura Studio"
+                      className="rounded-lg w-full border border-line px-3 py-2 text-xs"
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block font-semibold">Canonical SKU</span>
+                    <span className="mb-1 block font-medium">Canonical SKU</span>
                     <input
                       type="text"
                       value={activeListing.sku || ''}
                       onChange={(e) => onChangeField('sku', e.target.value)}
                       placeholder="e.g., CG-SKU-01"
-                      className="w-full border border-[#D6D3CD] px-3 py-2 text-xs font-mono"
+                      className="rounded-lg w-full border border-line px-3 py-2 text-xs font-mono"
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block font-semibold">Weight (grams)</span>
+                    <span className="mb-1 block font-medium">Weight (grams)</span>
                     <input
                       type="number"
                       min={0}
@@ -575,11 +575,11 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                         onChangeField('weightGrams', Math.max(0, Number(e.target.value) || 0))
                       }
                       placeholder="e.g., 450"
-                      className="w-full border border-[#D6D3CD] px-3 py-2 text-xs font-mono"
+                      className="rounded-lg w-full border border-line px-3 py-2 text-xs font-mono"
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block font-semibold">Compare-at MRP (INR)</span>
+                    <span className="mb-1 block font-medium">Compare-at MRP (INR)</span>
                     <input
                       type="number"
                       min={0}
@@ -594,14 +594,14 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                         onChangeField('compareAtPriceCents', val > 0 ? val * 100 : undefined);
                       }}
                       placeholder="Optional strikethrough MRP"
-                      className="w-full border border-[#D6D3CD] px-3 py-2 text-xs font-mono"
+                      className="rounded-lg w-full border border-line px-3 py-2 text-xs font-mono"
                     />
                   </label>
                 </div>
 
                 {/* Variants Editor */}
-                <div className="border-t border-[#E5E2DC] pt-3 space-y-2.5 text-xs">
-                  <div className="font-semibold text-[#1C1917]">
+                <div className="border-t border-line pt-3 space-y-2.5 text-xs">
+                  <div className="font-medium text-espresso">
                     Shopify / WooCommerce Variants ({activeListing.variants?.length || 0})
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -610,26 +610,26 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                       value={newVariantOpt}
                       onChange={(e) => setNewVariantOpt(e.target.value)}
                       placeholder="Variant value (e.g., Medium / Obsidian)"
-                      className="border border-[#D6D3CD] px-2.5 py-1.5 text-xs"
+                      className="rounded-lg border border-line px-2.5 py-1.5 text-xs"
                     />
                     <input
                       type="text"
                       value={newVariantSku}
                       onChange={(e) => setNewVariantSku(e.target.value)}
                       placeholder="Variant SKU (optional)"
-                      className="border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-mono"
+                      className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-mono"
                     />
                     <input
                       type="text"
                       value={newVariantPrice}
                       onChange={(e) => setNewVariantPrice(e.target.value)}
                       placeholder="Price ₹ (optional)"
-                      className="w-28 border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-mono"
+                      className="rounded-lg w-28 border border-line px-2.5 py-1.5 text-xs font-mono"
                     />
                     <button
                       type="button"
                       onClick={handleAddVariant}
-                      className="border border-white bg-white px-3 py-1.5 text-[11px] font-semibold uppercase text-[#0A0A0A]"
+                      className="rounded-full border border-terracotta bg-terracotta px-3 py-1.5 text-xs font-medium text-white"
                     >
                       Add Variant
                     </button>
@@ -639,7 +639,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                       {(activeListing.variants || []).map((v) => (
                         <span
                           key={v.id}
-                          className="inline-flex items-center gap-2 border border-[#333333] bg-[#0A0A0A] px-2.5 py-1 text-[11px] text-white"
+                          className="rounded-full inline-flex items-center gap-2 border border-line bg-canvas px-2.5 py-1 text-[11px] text-espresso"
                         >
                           {v.option1Value} ({v.sku})
                           <button
@@ -650,7 +650,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                                 (activeListing.variants || []).filter((x) => x.id !== v.id)
                               )
                             }
-                            className="text-[#8E8E93] hover:text-white"
+                            className="text-muted hover:text-espresso"
                           >
                             ×
                           </button>
@@ -678,15 +678,15 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
           {/* STEP 2 — AI IMAGE GENERATION & ENHANCEMENT */}
           {step === 2 && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-white px-4 py-3 shadow-card">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-soft">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setMediaTool('generate')}
-                    className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                    className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium ${
                       mediaTool === 'generate'
-                        ? 'border-white bg-white text-[#0A0A0A]'
-                        : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA]'
+                        ? 'border-line-strong bg-sandstone text-espresso'
+                        : 'border-line bg-canvas text-muted'
                     }`}
                   >
                     <Camera className="h-3.5 w-3.5" />
@@ -695,10 +695,10 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => setMediaTool('enhance')}
-                    className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                    className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium ${
                       mediaTool === 'enhance'
-                        ? 'border-white bg-white text-[#0A0A0A]'
-                        : 'border-[#333333] bg-[#0A0A0A] text-[#A1A1AA]'
+                        ? 'border-line-strong bg-sandstone text-espresso'
+                        : 'border-line bg-canvas text-muted'
                     }`}
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -711,7 +711,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     type="button"
                     onClick={handleCheckGuidelines}
                     disabled={checkingGuidelines}
-                    className="inline-flex items-center gap-1.5 border border-[#D6D3CD] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider"
+                    className="rounded-full inline-flex items-center gap-1.5 border border-line px-3 py-1.5 text-xs font-medium"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     {checkingGuidelines ? 'Checking…' : 'Marketplace Guidelines'}
@@ -719,7 +719,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => setStep(3)}
-                    className="inline-flex items-center gap-1.5 border border-white bg-white px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A]"
+                    className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-3.5 py-1.5 text-xs font-medium text-white"
                   >
                     Next: Fidelity Verification <ChevronRight className="h-3.5 w-3.5" />
                   </button>
@@ -727,9 +727,9 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
               </div>
 
               {guidelines && (
-                <div className="rounded-xl border border-[#E5E2DC] bg-white p-4 shadow-card space-y-2.5">
+                <div className="rounded-xl border border-line bg-surface p-4 shadow-soft space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#1C1917]">
+                    <span className="font-medium text-espresso">
                       Marketplace Compliance Checker — Score: {guidelines.score}% (
                       {guidelines.enforcedPassed ? 'Enforced Rules Passed' : 'Enforced Fixes Needed'})
                     </span>
@@ -738,23 +738,23 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     {guidelines.rules.map((r) => (
                       <div
                         key={r.id}
-                        className="border border-[#262626] bg-[#0A0A0A] p-2.5 space-y-1"
+                        className="rounded-xl border border-line bg-canvas p-2.5 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-white">{r.label}</span>
+                          <span className="font-medium text-espresso">{r.label}</span>
                           <span
-                            className={`text-[10px] uppercase font-bold ${
+                            className={`text-[11px] uppercase font-medium ${
                               r.passed
-                                ? 'text-[#34D399]'
+                                ? 'text-success'
                                 : r.level === 'enforced'
-                                ? 'text-[#EF4444]'
-                                : 'text-[#FBBF24]'
+                                ? 'text-danger'
+                                : 'text-warning'
                             }`}
                           >
                             {r.passed ? 'Pass' : r.level === 'enforced' ? 'Enforced Fail' : 'Warning'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#8E8E93]">{r.detail}</p>
+                        <p className="text-[11px] text-muted">{r.detail}</p>
                       </div>
                     ))}
                   </div>
@@ -782,13 +782,13 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
           {/* STEP 3 — PRODUCT FIDELITY VERIFICATION */}
           {step === 3 && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+              <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-[#1C1917]">
+                    <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">
                       Product Identity &amp; Visual Fidelity Verification
                     </h3>
-                    <p className="text-xs text-[#78716C]">
+                    <p className="text-xs text-muted">
                       Compare supplied reference photographs against AI-generated views. Flag outputs with altered branding, text, colour, or shape before publishing.
                     </p>
                   </div>
@@ -796,14 +796,14 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="border border-[#D6D3CD] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider"
+                      className="rounded-full border border-line px-3 py-1.5 text-xs font-medium"
                     >
                       Back to Image Studio
                     </button>
                     <button
                       type="button"
                       onClick={() => setStep(4)}
-                      className="inline-flex items-center gap-1.5 border border-white bg-white px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A]"
+                      className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-3.5 py-1.5 text-xs font-medium text-white"
                     >
                       Next: Generate Listing <ChevronRight className="h-3.5 w-3.5" />
                     </button>
@@ -811,20 +811,20 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+                  <div className="rounded-xl border border-line bg-canvas p-4 space-y-2">
+                    <p className="text-[11px] font-medium uppercase tracking-widest text-muted">
                       Supplied Reference Photos ({referencePhotos.length})
                     </p>
                     {referencePhotos.length === 0 ? (
-                      <p className="text-xs text-[#8E8E93]">
+                      <p className="text-xs text-muted">
                         No camera reference photos uploaded yet. Upload references in Step 1 or Step 2 to enable visual fidelity comparison.
                       </p>
                     ) : (
                       <div className="grid grid-cols-2 gap-2">
                         {referencePhotos.map((img) => (
-                          <div key={img.id} className="border border-[#262626] bg-[#121212] p-2">
+                          <div key={img.id} className="rounded-xl border border-line bg-surface p-2">
                             <img src={img.url} alt={img.angleLabel} className="h-28 w-full object-contain" />
-                            <p className="mt-1 text-[10px] text-[#A1A1AA] truncate">
+                            <p className="mt-1 text-[10px] text-muted truncate">
                               {img.angleLabel} • {img.disclosure?.customerLabel || 'Reference'}
                             </p>
                           </div>
@@ -833,21 +833,21 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     )}
                   </div>
 
-                  <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+                  <div className="rounded-xl border border-line bg-canvas p-4 space-y-2">
+                    <p className="text-[11px] font-medium uppercase tracking-widest text-muted">
                       AI-Generated Product Views ({aiPhotos.length})
                     </p>
                     {aiPhotos.length === 0 ? (
-                      <p className="text-xs text-[#8E8E93]">
+                      <p className="text-xs text-muted">
                         No AI-generated gallery views saved yet. Use Step 2 (AI Photo Generation) to create white-background and lifestyle angles.
                       </p>
                     ) : (
                       <div className="grid grid-cols-2 gap-2">
                         {aiPhotos.map((img) => (
-                          <div key={img.id} className="border border-[#262626] bg-[#121212] p-2 space-y-1">
+                          <div key={img.id} className="rounded-xl border border-line bg-surface p-2 space-y-1">
                             <img src={img.url} alt={img.angleLabel} className="h-28 w-full object-contain" />
-                            <p className="text-[10px] text-white truncate">{img.angleLabel}</p>
-                            <p className="text-[10px] text-[#8E8E93] line-clamp-2">
+                            <p className="text-[10px] text-espresso truncate">{img.angleLabel}</p>
+                            <p className="text-[10px] text-muted line-clamp-2">
                               {img.originReason || 'AI-generated asset — inspect logos & shape manually.'}
                             </p>
                           </div>
@@ -857,9 +857,9 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E2DC] pt-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs">
                   <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-[#FBBF24]" />
+                    <ShieldAlert className="h-4 w-4 text-warning" />
                     <span>
                       Current Authenticity Screening: <strong>{activeListing.authenticity.status}</strong>
                     </span>
@@ -871,7 +871,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                         onChangeField('approvalStatus', 'needs_review');
                         onToast('Marked product as Needs Manual Review.');
                       }}
-                      className="border border-[#4D3B1A] bg-[#1A150E] px-3 py-1.5 text-[11px] font-semibold uppercase text-[#FBBF24]"
+                      className="rounded-full border border-gold bg-gold-tint px-3 py-1.5 text-xs font-medium text-warning"
                     >
                       Flag for Manual Review
                     </button>
@@ -881,7 +881,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                         onChangeField('approvalStatus', 'approved');
                         onToast('Fidelity verified and listing approved.');
                       }}
-                      className="border border-[#166534] bg-[#EFF6F2] px-3 py-1.5 text-[11px] font-semibold uppercase text-[#34D399]"
+                      className="rounded-full border border-success-line bg-success-tint px-3 py-1.5 text-xs font-medium text-success"
                     >
                       Approve Visual Fidelity
                     </button>
@@ -894,24 +894,24 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
           {/* STEP 4 — GENERATE LISTING & MULTILINGUAL TRANSLATIONS */}
           {step === 4 && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[#E5E2DC] bg-white p-5 shadow-card space-y-4">
+              <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-[#1C1917]">
+                    <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">
                       Grounded Listing, SEO &amp; Multilingual Generator
                     </h3>
-                    <p className="text-xs text-[#78716C]">
+                    <p className="text-xs text-muted">
                       Generates grounded product copy, highlights, SEO tags, and Hindi/Kannada translations without inventing unverified claims.
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-xs border border-[#D6D3CD] px-2.5 py-1.5">
+                    <label className="rounded-xl inline-flex items-center gap-1.5 text-xs border border-line px-2.5 py-1.5">
                       <Languages className="h-3.5 w-3.5" />
                       <select
                         value={targetLang}
                         onChange={(e) => setTargetLang(e.target.value as 'en' | 'hi' | 'kn')}
-                        className="bg-transparent text-xs font-semibold focus:outline-none"
+                        className="bg-transparent text-xs font-medium focus:outline-none"
                       >
                         <option value="en">English (Primary)</option>
                         <option value="hi">Hindi (हिन्दी)</option>
@@ -922,7 +922,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                       type="button"
                       disabled={isGeneratingGrounded}
                       onClick={() => handleRunGroundedListing()}
-                      className="inline-flex items-center gap-1.5 border border-white bg-white px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] disabled:opacity-50"
+                      className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-3.5 py-2 text-xs font-medium text-white disabled:opacity-50"
                     >
                       {isGeneratingGrounded ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -934,7 +934,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => setStep(5)}
-                      className="inline-flex items-center gap-1.5 border border-[#D6D3CD] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider"
+                      className="rounded-full inline-flex items-center gap-1.5 border border-line px-3 py-2 text-xs font-medium"
                     >
                       Step 5: Final Review <ChevronRight className="h-3.5 w-3.5" />
                     </button>
@@ -943,7 +943,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
 
                 {/* Section-level quick regeneration */}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-[11px] text-[#78716C]">Regenerate Section Only:</span>
+                  <span className="text-[11px] text-muted">Regenerate Section Only:</span>
                   {[
                     { key: 'title', label: 'Title' },
                     { key: 'description', label: 'Description' },
@@ -955,7 +955,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                       type="button"
                       disabled={isGeneratingGrounded}
                       onClick={() => handleRunGroundedListing([sec.key])}
-                      className="inline-flex items-center gap-1 border border-[#333333] bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white hover:border-white disabled:opacity-50"
+                      className="rounded-full inline-flex items-center gap-1 border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-espresso hover:border-line-strong disabled:opacity-50"
                     >
                       <RefreshCw className="h-3 w-3" /> {sec.label}
                     </button>
@@ -965,8 +965,8 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                 {/* Grounding & Missing Claims Alerts */}
                 {activeListing.listingConfidenceNotes &&
                   activeListing.listingConfidenceNotes.length > 0 && (
-                    <div className="border border-[#4D3B1A] bg-[#1A150E] p-3 text-xs text-[#FBBF24] space-y-1">
-                      <p className="font-semibold uppercase tracking-wider text-[10px]">
+                    <div className="rounded-xl border border-gold bg-gold-tint p-3 text-xs text-warning space-y-1">
+                      <p className="font-medium uppercase tracking-widest text-[11px]">
                         Seller Confirmation Needed (Unspecified Attributes Never Invented):
                       </p>
                       {activeListing.listingConfidenceNotes.map((note, idx) => (
@@ -980,47 +980,47 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                 {/* Grounded Fields + Highlights + SEO Editor */}
                 <div className="grid gap-3 md:grid-cols-2 text-xs">
                   <label className="block">
-                    <span className="mb-1 block font-semibold">Short Description</span>
+                    <span className="mb-1 block font-medium">Short Description</span>
                     <input
                       type="text"
                       value={activeListing.shortDescription || ''}
                       onChange={(e) => onChangeField('shortDescription', e.target.value)}
                       placeholder="Concise 1–2 sentence storefront & WooCommerce summary"
-                      className="w-full border border-[#D6D3CD] px-3 py-2 text-xs"
+                      className="rounded-lg w-full border border-line px-3 py-2 text-xs"
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block font-semibold">SEO Meta Title (≤70 chars)</span>
+                    <span className="mb-1 block font-medium">SEO Meta Title (≤70 chars)</span>
                     <input
                       type="text"
                       maxLength={70}
                       value={activeListing.seoTitle || ''}
                       onChange={(e) => onChangeField('seoTitle', e.target.value)}
                       placeholder="Search engine title"
-                      className="w-full border border-[#D6D3CD] px-3 py-2 text-xs"
+                      className="rounded-lg w-full border border-line px-3 py-2 text-xs"
                     />
                   </label>
                 </div>
 
                 <label className="block text-xs">
-                  <span className="mb-1 block font-semibold">SEO Meta Description (≤160 chars)</span>
+                  <span className="mb-1 block font-medium">SEO Meta Description (≤160 chars)</span>
                   <input
                     type="text"
                     maxLength={160}
                     value={activeListing.seoDescription || ''}
                     onChange={(e) => onChangeField('seoDescription', e.target.value)}
                     placeholder="Concise search engine snippet for Shopify & WooCommerce"
-                    className="w-full border border-[#D6D3CD] px-3 py-2 text-xs"
+                    className="rounded-lg w-full border border-line px-3 py-2 text-xs"
                   />
                 </label>
 
                 {activeListing.highlights && activeListing.highlights.length > 0 && (
-                  <div className="border border-[#262626] bg-[#0A0A0A] p-3 text-xs space-y-1">
-                    <p className="font-semibold uppercase tracking-wider text-[10px] text-[#8E8E93]">
+                  <div className="rounded-xl border border-line bg-canvas p-3 text-xs space-y-1">
+                    <p className="font-medium uppercase tracking-widest text-[11px] text-muted">
                       Key Selling Points / Grounded Highlights
                     </p>
                     {activeListing.highlights.map((h, i) => (
-                      <p key={i} className="text-[#E4E4E7]">
+                      <p key={i} className="text-espresso">
                         • {h}
                       </p>
                     ))}
@@ -1029,29 +1029,29 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
 
                 {/* Translation Output Card */}
                 {(activeListing.translations?.hi || activeListing.translations?.kn) && (
-                  <div className="grid gap-3 md:grid-cols-2 border-t border-[#E5E2DC] pt-3 text-xs">
+                  <div className="grid gap-3 md:grid-cols-2 border-t border-line pt-3 text-xs">
                     {activeListing.translations?.hi && (
-                      <div className="border border-[#262626] bg-[#0A0A0A] p-3 space-y-1">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#34D399]">
+                      <div className="rounded-xl border border-line bg-canvas p-3 space-y-1">
+                        <p className="text-[11px] font-medium uppercase tracking-widest text-success">
                           Hindi Listing Translation (हिन्दी)
                         </p>
-                        <p className="font-semibold text-white">
+                        <p className="font-medium text-espresso">
                           {activeListing.translations.hi.title}
                         </p>
-                        <p className="text-[11px] text-[#A1A1AA]">
+                        <p className="text-[11px] text-muted">
                           {activeListing.translations.hi.shortDescription}
                         </p>
                       </div>
                     )}
                     {activeListing.translations?.kn && (
-                      <div className="border border-[#262626] bg-[#0A0A0A] p-3 space-y-1">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#34D399]">
+                      <div className="rounded-xl border border-line bg-canvas p-3 space-y-1">
+                        <p className="text-[11px] font-medium uppercase tracking-widest text-success">
                           Kannada Listing Translation (ಕನ್ನಡ)
                         </p>
-                        <p className="font-semibold text-white">
+                        <p className="font-medium text-espresso">
                           {activeListing.translations.kn.title}
                         </p>
-                        <p className="text-[11px] text-[#A1A1AA]">
+                        <p className="text-[11px] text-muted">
                           {activeListing.translations.kn.shortDescription}
                         </p>
                       </div>
@@ -1060,9 +1060,9 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                 )}
 
                 {/* Platform Preview Toggle (Shopify vs WooCommerce) */}
-                <div className="border border-[#262626] bg-[#0A0A0A] p-3 text-xs space-y-2">
+                <div className="rounded-xl border border-line bg-canvas p-3 text-xs space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold uppercase tracking-wider text-[10px] text-[#8E8E93]">
+                    <span className="font-medium uppercase tracking-widest text-[11px] text-muted">
                       Marketplace Mapping Preview
                     </span>
                     <div className="flex gap-1.5">
@@ -1071,10 +1071,10 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                           key={plat}
                           type="button"
                           onClick={() => setPreviewPlatform(plat)}
-                          className={`border px-2.5 py-1 text-[10px] font-semibold uppercase ${
+                          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
                             previewPlatform === plat
-                              ? 'border-white bg-white text-[#0A0A0A]'
-                              : 'border-[#333333] text-[#8E8E93]'
+                              ? 'border-line-strong bg-sandstone text-espresso'
+                              : 'border-line text-muted'
                           }`}
                         >
                           {plat}
@@ -1083,7 +1083,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     </div>
                   </div>
                   {previewPlatform === 'shopify' ? (
-                    <p className="font-mono text-[11px] text-[#E4E4E7]">
+                    <p className="font-mono text-[11px] text-espresso">
                       Shopify Product • Title: {activeListing.generatedTitle} • Vendor:{' '}
                       {activeListing.vendor || 'Catalog Genius'} • Type:{' '}
                       {activeListing.productType || activeListing.generatedCategory} • Images:{' '}
@@ -1091,7 +1091,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                       {activeListing.isPublished ? 'active' : 'draft'}
                     </p>
                   ) : (
-                    <p className="font-mono text-[11px] text-[#E4E4E7]">
+                    <p className="font-mono text-[11px] text-espresso">
                       WooCommerce Product • Type:{' '}
                       {activeListing.variants?.length ? 'variable' : 'simple'} • SKU:{' '}
                       {activeListing.sku || activeListing.id} • Regular Price:{' '}
@@ -1117,13 +1117,13 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
 
           {/* STEP 5 — FINAL CANONICAL REVIEW, SAVE & EXPORT */}
           {step === 5 && (
-            <div className="rounded-xl border border-[#E5E2DC] bg-white p-6 shadow-card space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] pb-4">
+            <div className="rounded-xl border border-line bg-surface p-6 shadow-soft space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                 <div>
-                  <h3 className="text-base font-bold text-[#1C1917]">
+                  <h3 className="font-serif text-lg text-espresso font-medium tracking-tight">
                     Final Canonical Review &amp; Launch Readiness
                   </h3>
-                  <p className="text-xs text-[#78716C]">
+                  <p className="text-xs text-muted">
                     Single source of truth shared between AI Studio, Storefront Preview, Shopify CSV, and WooCommerce Export.
                   </p>
                 </div>
@@ -1135,7 +1135,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     onChange={(e) =>
                       onChangeField('approvalStatus', e.target.value as CanonicalApprovalStatus)
                     }
-                    className="border border-[#D6D3CD] px-2.5 py-1.5 text-xs font-semibold"
+                    className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium"
                   >
                     <option value="generated">Status: Generated</option>
                     <option value="edited">Status: Edited</option>
@@ -1146,7 +1146,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     type="button"
                     disabled={isSaving}
                     onClick={() => onSaveBuilder(true)}
-                    className="inline-flex items-center gap-1.5 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A] disabled:opacity-50"
+                    className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
                   >
                     <Globe className="h-3.5 w-3.5" />
                     {isSaving ? 'Saving…' : 'Save & Approve Product'}
@@ -1157,17 +1157,17 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
               <div className="grid gap-6 md:grid-cols-12">
                 <div className="md:col-span-5 grid grid-cols-2 gap-2.5">
                   {activeListing.images.length === 0 ? (
-                    <div className="col-span-2 border border-dashed border-[#333333] p-8 text-center text-xs text-[#8E8E93]">
+                    <div className="rounded-xl col-span-2 border border-dashed border-line p-8 text-center text-xs text-muted">
                       No product images attached.
                     </div>
                   ) : (
                     activeListing.images.map((img) => (
-                      <div key={img.id} className="border border-[#262626] bg-[#0A0A0A] p-2">
+                      <div key={img.id} className="rounded-xl border border-line bg-canvas p-2">
                         <img src={img.url} alt={img.angleLabel} className="h-28 w-full object-contain" />
-                        <p className="mt-1 text-[10px] font-semibold text-white truncate">
+                        <p className="mt-1 text-[10px] font-medium text-espresso truncate">
                           {img.angleLabel}
                         </p>
-                        <p className="text-[10px] text-[#8E8E93] truncate">
+                        <p className="text-[10px] text-muted truncate">
                           {img.disclosure?.customerLabel || 'Unverified'}
                         </p>
                       </div>
@@ -1176,23 +1176,23 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                 </div>
 
                 <div className="md:col-span-7 space-y-3 text-xs">
-                  <h4 className="text-lg font-bold text-[#1C1917]">{activeListing.generatedTitle}</h4>
-                  <p className="font-mono text-sm font-semibold">
+                  <h4 className="text-lg font-medium text-espresso">{activeListing.generatedTitle}</h4>
+                  <p className="font-mono text-sm font-medium">
                     {formatCents(activeListing.priceCents ?? 0)} • SKU:{' '}
                     {activeListing.sku || activeListing.id} • {activeListing.generatedCategory}
                   </p>
                   {activeListing.shortDescription && (
-                    <p className="font-medium text-[#57534E]">{activeListing.shortDescription}</p>
+                    <p className="font-medium text-muted">{activeListing.shortDescription}</p>
                   )}
-                  <p className="whitespace-pre-line text-[#78716C]">
+                  <p className="whitespace-pre-line text-muted">
                     {activeListing.generatedDescription}
                   </p>
 
-                  <div className="flex flex-wrap gap-2 pt-3 border-t border-[#E5E2DC]">
+                  <div className="flex flex-wrap gap-2 pt-3 border-t border-line">
                     <button
                       type="button"
                       onClick={onOpenStorefrontPreview}
-                      className="inline-flex items-center gap-1.5 border border-[#D6D3CD] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider"
+                      className="rounded-full inline-flex items-center gap-1.5 border border-line px-3.5 py-2 text-xs font-medium"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       Open Storefront Preview
@@ -1200,7 +1200,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     <button
                       type="button"
                       onClick={onOpenShopifyExport}
-                      className="inline-flex items-center gap-1.5 border border-white bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#0A0A0A]"
+                      className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-4 py-2 text-xs font-medium text-white"
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5" />
                       Proceed to Shopify CSV Export
