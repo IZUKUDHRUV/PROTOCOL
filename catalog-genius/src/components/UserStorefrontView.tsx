@@ -843,6 +843,14 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
 
       {/* Main Content */}
       <main className="flex-1">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${page}-${selectedProductId || ''}`}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          >
         {page === 'home' && (
           <div>
             {/* 2. Full-Bleed Split Hero Section */}
@@ -1690,6 +1698,8 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             </div>
           </div>
         )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Dark Brutalist Footer Links */}

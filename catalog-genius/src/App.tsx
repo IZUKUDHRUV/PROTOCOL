@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MotionConfig } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck } from 'lucide-react';
 import { api } from './api/client';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
@@ -159,7 +159,12 @@ export function App() {
   if (user.role !== 'admin') {
     return (
       <MotionConfig reducedMotion="user">
-        <div className="min-h-[100dvh] astryx-shell">
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="min-h-[100dvh] astryx-shell"
+        >
           {loadError ? (
             <div className="mx-auto max-w-3xl px-4 py-16">
               <div
@@ -222,7 +227,7 @@ export function App() {
               <span>{toast}</span>
             </div>
           )}
-        </div>
+        </motion.div>
       </MotionConfig>
     );
   }
@@ -551,7 +556,12 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] astryx-shell pb-6">
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="min-h-[100dvh] astryx-shell pb-6"
+      >
         <header className="sticky top-0 z-30 border-b border-[var(--astryx-border)] bg-[var(--astryx-surface)]">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-2.5">
             <div className="flex items-center gap-3 min-w-0">
@@ -672,7 +682,7 @@ export function App() {
           <span>{toast}</span>
         </div>
       )}
-      </div>
+      </motion.div>
     </MotionConfig>
   );
 }
