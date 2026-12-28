@@ -259,7 +259,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {/* Astryx Left SideNav (Desktop) */}
       <aside
         aria-label="Astryx workspace navigation"
-        className={`hidden lg:flex flex-col shrink-0 rounded-xl border astryx-sidebar p-3 transition-all ${
+        className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-20 lg:self-start rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 shadow-sm transition-all ${
           sidebarCollapsed ? 'w-[68px]' : 'w-60'
         }`}
       >
@@ -363,7 +363,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {activeTab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4">
+            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
                 <span>Canonical Products</span>
                 <Package className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />
@@ -376,7 +376,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               </p>
             </div>
 
-            <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4">
+            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
                 <span>Authenticity Alerts</span>
                 <AlertTriangle className="h-4 w-4 text-[var(--cg-warning)]" aria-hidden="true" />
@@ -385,7 +385,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Needs review or flagged photos</p>
             </div>
 
-            <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4">
+            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
                 <span>Images Tracked</span>
                 <ShieldCheck className="h-4 w-4 text-[var(--cg-success)]" aria-hidden="true" />
@@ -396,7 +396,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               <p className="mt-1 text-xs text-[var(--cg-text-muted)]">Individual image disclosures</p>
             </div>
 
-            <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4">
+            <div className="cg-btn rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 hover:border-[var(--cg-accent)]">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--cg-text-muted)]">
                 <span>Catalog Value</span>
                 <IndianRupee className="h-4 w-4 text-[var(--cg-accent)]" aria-hidden="true" />

@@ -160,6 +160,63 @@ html.light {
   background-color: var(--cg-surface-subtle);
 }
 
+/* Unified semantic contrast for /admin and Login (AuthScreen) across Light & Dark */
+.noire-admin-scope .bg-\[\#0A0A0A\],
+.noire-admin-scope .bg-\[\#121212\],
+.noire-admin-scope .bg-\[\#171717\] {
+  background-color: var(--cg-surface) !important;
+  color: var(--cg-text) !important;
+}
+
+.noire-admin-scope .border-\[\#262626\],
+.noire-admin-scope .border-\[\#333333\],
+.noire-admin-scope .border-\[\#1F1F1F\] {
+  border-color: var(--cg-border) !important;
+}
+
+.noire-admin-scope .text-\[\#8E8E93\],
+.noire-admin-scope .text-\[\#A1A1AA\],
+.noire-admin-scope .text-\[\#D4D4D8\] {
+  color: var(--cg-text-muted) !important;
+}
+
+.noire-admin-scope .text-emerald-400,
+.noire-admin-scope .text-emerald-500,
+.cg-auth-scope .text-emerald-400,
+.cg-auth-scope .text-emerald-500 {
+  color: var(--cg-success) !important;
+}
+
+.noire-admin-scope .text-amber-300,
+.noire-admin-scope .text-amber-400,
+.cg-auth-scope .text-amber-300,
+.cg-auth-scope .text-amber-400 {
+  color: var(--cg-warning) !important;
+}
+
+.noire-admin-scope .text-red-400,
+.noire-admin-scope .text-red-500,
+.cg-auth-scope .text-red-400,
+.cg-auth-scope .text-red-500 {
+  color: var(--cg-error) !important;
+}
+
+.cg-auth-scope .keep-dark-pill .text-emerald-400 {
+  color: #6ee7b7 !important;
+}
+
+.cg-auth-scope .keep-dark-pill .text-white {
+  color: #ffffff !important;
+}
+
+.cg-auth-scope .keep-dark-pill .text-white\/95 {
+  color: rgba(255, 255, 255, 0.95) !important;
+}
+
+.cg-auth-scope .keep-dark-pill .text-white\/75 {
+  color: rgba(255, 255, 255, 0.8) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cg-shimmer,
   .cg-row-arrive,

@@ -219,7 +219,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const slide = SHOWCASE_SLIDES[slideIdx];
 
   return (
-    <div className="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 astryx-ambient-bg text-[var(--astryx-text)]">
+    <div className="cg-auth-scope min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 astryx-ambient-bg text-[var(--cg-text)]">
       {/* LEFT PANEL — Animated Form Panel */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -244,7 +244,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <ThemeToggle />
         </div>
 
-        <div className="mx-auto w-full max-w-md py-8 space-y-6">
+        <div className="mx-auto w-full max-w-md py-6 my-4 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 sm:p-8 shadow-sm space-y-6">
           <div className="space-y-1.5">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
               {portal === 'admin'
@@ -498,7 +498,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <span className="w-full border-t border-[var(--astryx-border)]" />
               </div>
               <div className="relative flex justify-center text-[10px] font-semibold uppercase tracking-wider">
-                <span className="bg-[var(--astryx-bg)] px-2 text-[var(--astryx-muted)]">
+                <span className="bg-[var(--cg-surface)] px-2 text-[var(--cg-text-muted)]">
                   External Sign-In
                 </span>
               </div>
