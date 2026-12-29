@@ -40,7 +40,7 @@ import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
 import { handleStudioRoute } from '../server/studioRoutes.mjs';
 import { getSerpApiKey } from '../server/services/serpApiImages.mjs';
-import { createVercelApi } from '../server/api/vercelApi.mjs';
+import { checkQueue, createVercelApi } from '../server/api/vercelApi.mjs';
 import { handlePlatformAdminRoute } from '../server/platformRoutes.mjs';
 import {
   createStateStorefrontDesignStore,
@@ -233,6 +233,15 @@ export default async function handler(req, res) {
       photoSearchConfigured: Boolean(getSerpApiKey()),
       geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
     });
+  }
+
+  if (method === 'GET' && pathName === '/api/health/jobs') {
+    try {
+      return sendJson(res, 200, await checkQueue());
+    } catch (err) {
+      console.error('api.queue check failed:', err instanceof Error ? err.message : err);
+      return sendJson(res, 503, { error: 'The job queue could not be checked.' });
+    }
   }
 
   try {

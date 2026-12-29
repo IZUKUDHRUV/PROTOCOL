@@ -14,6 +14,41 @@ async function sendToQueue({ workspaceId, jobId, attempt }) {
   await send(JOBS_TOPIC, { workspaceId, jobId }, { idempotencyKey: `${jobId}:${attempt}:${Math.floor(Date.now() / 20_000)}` });
 }
 
+const openQueueCheck = () => createDocuments().open('api-queue-check', () => ({ sentAt: null, ranAt: null }));
+
+/** Sends an empty message through the real queue, at most once a minute, and says when the worker last ran one. */
+export async function checkQueue() {
+  if (!process.env.VERCEL) return { runner: 'in-process' };
+  const doc = openQueueCheck();
+  const { state } = await doc.openState();
+  let error = null;
+  if (!state.sentAt || Date.now() - Date.parse(state.sentAt) > 60_000) {
+    await doc.transaction((latest) => {
+      latest.sentAt = new Date().toISOString();
+    });
+    try {
+      const { send } = await import('@vercel/queue');
+      await send(JOBS_TOPIC, { check: true });
+    } catch (err) {
+      console.error('api.queue check failed:', err instanceof Error ? err.message : err);
+      error = 'The queue did not accept a message.';
+    }
+  }
+  const latest = (await doc.openState()).state;
+  return { runner: 'vercel-queues', lastCheckSentAt: latest.sentAt, lastCheckRanAt: latest.ranAt, error };
+}
+
+/** What the worker does with one message. */
+export async function handleQueueMessage(message) {
+  if (message?.check) {
+    await openQueueCheck().transaction((latest) => {
+      latest.ranAt = new Date().toISOString();
+    });
+    return;
+  }
+  await createVercelApi().runJob(message);
+}
+
 /** The public API on the Vercel backend, for the website function and for the queue worker. */
 export function createVercelApi({ getSessionUser, ...options } = {}) {
   const command = getRedisCommand();

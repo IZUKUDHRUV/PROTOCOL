@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { AdminUserRecord, AuthUser, GmailSettingsState, StudioConfig } from '../types/catalog';
+import type { McpServerInfo } from '../types/developer';
 import { ThemePreference, useThemeMode } from './ThemeToggle';
 
 interface IntegrationsProps {
@@ -50,12 +51,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
   const [recipientDraft, setRecipientDraft] = useState('');
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [copiedMcp, setCopiedMcp] = useState(false);
-  const [mcpInfo, setMcpInfo] = useState<{
-    name: string;
-    protocolVersion: string;
-    endpoint: string;
-    tools: Array<{ name: string; description: string }>;
-  } | null>(null);
+  const [mcpInfo, setMcpInfo] = useState<McpServerInfo | null>(null);
   const [connectors, setConnectors] = useState<
     Array<{
       id: string;
@@ -463,7 +459,8 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
               <Globe className="h-4 w-4 text-terracotta-deep" /> Catalog Genius MCP Server (Streamable HTTP)
             </h3>
             <p className="text-xs text-muted mt-0.5">
-              Connect external AI agents (Claude, Cursor, Antigravity) to list products, import URLs, check image authenticity, and export Shopify CSVs.
+              Connect AI assistants such as Claude or Cursor with an API key. Create keys for yourself and your clients under{' '}
+              <a href="/developers" className="text-terracotta-deep underline">API Access</a>.
             </p>
           </div>
           <button
@@ -478,7 +475,7 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                     'catalog-genius': {
                       type: 'http',
                       url: endpoint,
-                      headers: { Authorization: 'Bearer <YOUR_ADMIN_TOKEN>' },
+                      headers: { Authorization: 'Bearer <YOUR_API_KEY>' },
                     },
                   },
                 },
@@ -497,16 +494,11 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
         </div>
 
         <div className="rounded-xl border border-line bg-canvas px-3 py-2 text-[11px] font-mono text-muted">
-          Endpoint: {mcpInfo?.endpoint || '/api/mcp'} • Protocol: {mcpInfo?.protocolVersion || '2024-11-05'}
+          Endpoint: {mcpInfo?.endpoint || '/api/mcp'} • Protocol: {mcpInfo?.protocolVersions.join(', ') || 'not loaded'}
         </div>
 
         <div className="grid gap-2 sm:grid-cols-2 text-xs">
-          {(mcpInfo?.tools || [
-            { name: 'list_catalog_products', description: 'List products & per-image disclosure statuses' },
-            { name: 'import_product_from_url', description: 'Extract product metadata from a public URL' },
-            { name: 'check_image_authenticity', description: 'Run pixel forensics & C2PA disclosure check' },
-            { name: 'export_shopify_csv', description: 'Generate Shopify-ready product import CSV' },
-          ]).map((t) => (
+          {(mcpInfo?.tools || []).map((t) => (
             <div key={t.name} className="rounded-xl border border-line bg-canvas p-2.5">
               <p className="font-mono text-[11px] font-medium text-espresso">{t.name}</p>
               <p className="text-[11px] text-muted mt-0.5">{t.description}</p>
