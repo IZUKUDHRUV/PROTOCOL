@@ -7,12 +7,16 @@ import { HttpError } from '../httpError.mjs';
 import { generateGroundedProductListing } from '../listingGenerator.mjs';
 import { readRightsConfirmation } from './imageRights.mjs';
 
-const TEXT_FIELDS = ['name', 'description', 'category', 'vendor', 'price', 'stock', 'sku', 'imageUrl', 'sourceUrl'];
+const TEXT_FIELDS = [
+  'name', 'description', 'category', 'vendor', 'price', 'compareAtPrice', 'stock', 'sku', 'imageUrl', 'sourceUrl', 'title', 'colour', 'size',
+  'material', 'specs', 'options', 'variants', 'tags', 'seoTitle', 'seoDescription', 'instructions', 'sheet',
+];
+const MAX_TEXT = 20_000;
 const isUploadedPhoto = (url) => /^data:/i.test(url);
 
-function readRow(raw) {
+export function readRow(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  const row = Object.fromEntries(TEXT_FIELDS.map((key) => [key, String(source[key] ?? '').trim()]));
+  const row = Object.fromEntries(TEXT_FIELDS.map((key) => [key, String(source[key] ?? '').trim().slice(0, isUploadedPhoto(source[key]) ? undefined : MAX_TEXT)]));
   row.name ||= String(source.productNameInput ?? '').trim();
   row.price ||= String(source.askingPrice ?? '').trim();
   row.description ||= String(source.sellerNotes ?? '').trim();
@@ -182,7 +186,7 @@ function countJob(job) {
   job.creditsConsumed = job.items.reduce((sum, i) => sum + (i.credits || 0), 0);
 }
 
-function chargeCredits(platform, credits, reason) {
+export function chargeCredits(platform, credits, reason) {
   if (credits <= 0) return;
   const { billing } = platform;
   billing.remainingCredits = Math.max(0, billing.remainingCredits - credits);

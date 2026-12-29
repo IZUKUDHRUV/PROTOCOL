@@ -90,13 +90,15 @@ export function scopeStudioStore(store, user) {
     async findMediaRecordById(id) {
       const image = await store.getImage(id);
       const item = image || (await store.getReference(id));
-      if (item && !image?.savedToProduct && (await isHidden(item.sessionId))) return null;
+      // A photo that was put on a product follows the rules of that product.
+      const isPrivate = item && !image?.savedToProduct && (await isHidden(item.sessionId));
+      if (isPrivate && !(await store.isMediaUrlOnProduct(item.publicUrl))) return null;
       return store.findMediaRecordById(id);
     },
   });
 }
 
-function enforceRateLimit(user, bucket) {
+export function enforceRateLimit(user, bucket) {
   const rate = checkStudioRateLimit(user.id, bucket);
   if (!rate.allowed) {
     throw new HttpError(429, `Rate limit exceeded. Try again in ${rate.retryAfterSec}s.`, {
@@ -124,40 +126,38 @@ function readSettings(raw = {}) {
   };
 }
 
-/** Streams the run's real state. Closing the page does not stop the run; cancel does. */
-async function streamRun({ res, workflowId, services, user }) {
+/**
+ * Streams the real state of a run. `run` gets a `send(event, data)` function; what it returns is the end event.
+ * Closing the page does not stop the run; cancel does.
+ */
+export async function streamProgress({ res, name, run }) {
   let started = false;
   let open = true;
   res.on('close', () => {
     open = false;
   });
-  const send = (event, data) => {
+  const write = (event, data) => {
     if (open) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  const send = (event, data) => {
+    if (!started) {
+      started = true;
+      // Sent only once the run has really started, so refusals keep their HTTP status.
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-store, no-transform',
+        'X-Accel-Buffering': 'no',
+      });
+    }
+    write(event, data);
   };
   const heartbeat = setInterval(() => started && open && res.write(': keep-alive\n\n'), HEARTBEAT_MS);
   try {
-    const workflow = await runWorkflow({
-      workflowId,
-      services,
-      user,
-      onUpdate(update) {
-        if (!started) {
-          started = true;
-          // Sent only once the run has really started, so refusals keep their HTTP status.
-          res.writeHead(200, {
-            'Content-Type': 'text/event-stream; charset=utf-8',
-            'Cache-Control': 'no-store, no-transform',
-            'X-Accel-Buffering': 'no',
-          });
-        }
-        send('workflow', update);
-      },
-    });
-    send('end', { status: workflow.status });
+    send('end', await run(send));
   } catch (err) {
     if (!started) throw err;
-    console.error('workflow.stream', workflowId, err);
-    send('error', { error: err instanceof HttpError ? err.message : 'The connection to the run was lost.' });
+    console.error('stream', name, err);
+    write('error', { error: err instanceof HttpError ? err.message : 'The connection to the run was lost.' });
   } finally {
     clearInterval(heartbeat);
     if (started) res.end();
@@ -236,7 +236,14 @@ export async function handleStudioWorkflowRoute({ method, pathName, req, res, us
 
   if (action === 'run') {
     enforceRateLimit(user, 'studio_generate');
-    await streamRun({ res, workflowId: workflow.id, services, user });
+    await streamProgress({
+      res,
+      name: workflow.id,
+      run: async (send) => {
+        const { status } = await runWorkflow({ workflowId: workflow.id, services, user, onUpdate: (update) => send('workflow', update) });
+        return { status };
+      },
+    });
     return true;
   }
 

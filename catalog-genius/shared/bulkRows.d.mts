@@ -1,11 +1,14 @@
 export type DuplicateAction = 'skip' | 'update' | 'create';
-export type BulkRowField = 'name' | 'price' | 'stock';
+export type BulkRowField = 'name' | 'price' | 'stock' | 'compareAtPrice' | 'variants';
+export type BulkMode = 'images' | 'listings' | 'import';
 export interface BulkRowInput {
   name?: string;
   description?: string;
   category?: string;
   vendor?: string;
   price?: string;
+  compareAtPrice?: string;
+  variants?: string;
   stock?: string;
   sku?: string;
   rowNumber?: number;
@@ -16,6 +19,7 @@ export interface BulkRowCheck {
   problems: Array<{ field: BulkRowField; message: string }>;
   pricePaise: number;
   priceNeeded: boolean;
+  compareAtPaise: number;
   stockQty: number;
   stockBlank: boolean;
 }
@@ -26,6 +30,15 @@ export interface BulkRowRepeat {
 }
 export const MAX_BULK_ROWS: number;
 export const CREDITS_PER_LISTING: number;
+export const CREDITS_PER_IMAGE: number;
+export const BULK_MODES: BulkMode[];
+export const MAX_IMAGE_PRODUCTS: number;
+export const MAX_IMAGES_PER_PRODUCT: number;
+export const MAX_PHOTOS_PER_ROW: number;
+export const MAX_RUNNING: number;
+export const STYLE_TEMPLATES: Array<{ id: string; label: string; view: string; scene?: string }>;
+export function splitImageLinks(value: unknown): string[];
+export function splitList(value: unknown, kind?: 'tags' | 'size'): string[];
 export const DUPLICATE_ACTIONS: DuplicateAction[];
 export type ParsedStock =
   | { ok: true; qty: number; blank: boolean; error: null }

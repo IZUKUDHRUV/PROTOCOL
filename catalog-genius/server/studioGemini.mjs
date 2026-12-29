@@ -144,6 +144,10 @@ export function getGeminiImageModel() {
   return String(process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image').trim();
 }
 
+export const getActiveImageModel = () => (getActiveImageProvider() === 'qwen' ? getQwenImageModel() : getGeminiImageModel());
+export const isImageModelConfigured = () =>
+  Boolean(getActiveImageProvider() === 'qwen' ? getDashScopeApiKey() : String(process.env.GEMINI_API_KEY || '').trim());
+
 export function getGeminiImageSize(modelId = getGeminiImageModel()) {
   const caps = getImageModelCapabilities(modelId);
   if (!caps.supportsImageSize) return undefined;

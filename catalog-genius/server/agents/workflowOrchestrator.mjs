@@ -42,7 +42,7 @@ const TOOL_TIME = {
   generate_listing_copy: [60_000, 20_000],
 };
 // Waiting or retrying cannot fix these during a run.
-const STOPS_GENERATION = new Set([
+export const STOPS_GENERATION = new Set([
   'GEMINI_NOT_CONFIGURED', 'DASHSCOPE_NOT_CONFIGURED', 'GEMINI_AUTH_ERROR', 'DASHSCOPE_AUTH_ERROR',
   'MODEL_UNAVAILABLE', 'QUOTA_EXHAUSTED',
 ]);
@@ -60,7 +60,7 @@ class RunStopped extends Error {
   }
 }
 
-export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, productInfo, instructions, settings, intendedUse }) {
+export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, productInfo, instructions, settings, intendedUse, batch = null }) {
   return {
     id,
     ownerUserId,
@@ -87,6 +87,10 @@ export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, pr
     copyrightReport: null,
     warnings: [],
     error: null,
+    errorCode: null,
+    providerCalls: [],
+    // Set for a Bulk AI Studio product: its unapproved images are not cleaned up.
+    batch,
     approval: null,
     history: [{ at: now(), event: 'created', version: 1 }],
     lease: null,
@@ -169,6 +173,7 @@ export async function runWorkflow({ workflowId, services, user, onUpdate = () =>
       }
       latest.status = 'running';
       latest.error = null;
+      latest.errorCode = null;
       latest.cancelRequested = false;
       latest.lease = { runId, expiresAt: new Date(deadline + LEASE_MARGIN_MS).toISOString() };
       for (const stage of latest.stages) {
@@ -253,6 +258,7 @@ export async function runWorkflow({ workflowId, services, user, onUpdate = () =>
       const known = err instanceof AgentToolError || err instanceof HttpError;
       if (!known) console.error('workflow.error', workflowId, err);
       workflow.status = 'failed';
+      workflow.errorCode = err.code || null;
       workflow.error = known ? err.message : 'The run stopped because of a server error. Try again.';
       if (stage) Object.assign(stage, { status: 'failed', detail: workflow.error, finishedAt: now() });
     }
@@ -440,6 +446,7 @@ function createSteps({ run, studio, copyright, save, emit }) {
         if (position < missingPlanIndexes.length - 1) await save();
       }
       const made = new Set(current().map((o) => o.planIndex)).size;
+      workflow.errorCode = failures.at(-1)?.code || null;
       if (made === 0) {
         workflow.error = failures[0]?.message || 'The image model returned no images.';
         return { status: 'failed', detail: workflow.error };

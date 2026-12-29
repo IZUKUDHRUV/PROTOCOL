@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { HttpError } from '../httpError.mjs';
 import { evaluateImageQuality } from '../platformEngine.mjs';
-import { VIEW_TYPE_LABELS } from '../studioGemini.mjs';
+import { getActiveImageModel, VIEW_TYPE_LABELS } from '../studioGemini.mjs';
 import { differenceHash, enhanceImage, inspectImage, previewJpeg } from '../services/imageProcessing.mjs';
 import { assertRightsForPublishing, mergeRights, rightsFromReference, rightsFromUpload, rightsOfOutput } from '../services/imageRights.mjs';
 import { isReferenceEligible } from '../services/licensing.mjs';
@@ -60,6 +60,27 @@ async function withProviderCancel(run, requestId, signal, work) {
     return await work();
   } finally {
     signal?.removeEventListener('abort', cancel);
+  }
+}
+
+const NEVER_CALLED = new Set(['GEMINI_NOT_CONFIGURED', 'DASHSCOPE_NOT_CONFIGURED']);
+
+/** Keeps what really happened with the image model. A request that was never sent is not a call. */
+async function recordCall(run, fields, work) {
+  const call = { at: new Date().toISOString(), ...fields, ok: null, model: getActiveImageModel(), images: 0, code: null, message: null };
+  const started = Date.now();
+  const calls = (run.workflow.providerCalls ||= []);
+  calls.push(call);
+  try {
+    const result = await work();
+    Object.assign(call, { ok: true, model: result.model, images: result.images.length });
+    return result;
+  } catch (err) {
+    Object.assign(call, { ok: false, code: err?.code || 'ERROR', message: String(err?.message || '').slice(0, 300) });
+    if (NEVER_CALLED.has(err?.code)) calls.splice(calls.indexOf(call), 1);
+    throw err;
+  } finally {
+    call.ms = Date.now() - started;
   }
 }
 
@@ -287,8 +308,8 @@ export const STUDIO_TOOLS = [
         ...external.map(rightsFromReference),
         parentSources && rightsOfOutput(workflow, parentSources),
       ]);
-      const result = await withProviderCancel(run, requestId, signal, () =>
-        generateStudioView({
+      const result = await recordCall(run, { planIndex, viewType: item.viewType, references: references.length }, () =>
+        withProviderCancel(run, requestId, signal, () => generateStudioView({
           store: services.studioStore,
           mediaStorage: services.mediaStorage,
           geminiService: services.geminiService,
@@ -306,7 +327,7 @@ export const STUDIO_TOOLS = [
           totalOutputs: workflow.plan.length,
           requestId,
           review: false, // Validation runs on the final image, after enhancement.
-        })
+        }))
       );
       workflow.references.forEach((ref) => {
         if (ids.has(ref.id)) ref.usedInGeneration = true;
@@ -459,6 +480,7 @@ export const STUDIO_TOOLS = [
         vendor: info.brand,
         sku: info.model,
         targetLanguage: workflow.settings.language,
+        instructions: workflow.instructions,
       });
       signal?.throwIfAborted();
       workflow.listing = listing;

@@ -1,14 +1,11 @@
 import crypto from 'node:crypto';
 import { verifyExportMediaSignature } from './orderAutomation.mjs';
 import {
-  assertSourceAllowed,
-  confirmRights,
   mergeRights,
-  readRightsConfirmation,
   rightsFromStudioImage,
   rightsFromUpload,
 } from './services/imageRights.mjs';
-import { downloadReference } from './services/references.mjs';
+import { addStudioReferences } from './services/studioReferences.mjs';
 import {
   generateStudioView,
   loadReferenceBuffers,
@@ -16,14 +13,12 @@ import {
 } from './services/studioGeneration.mjs';
 import {
   getGeminiImageModel,
-  getImageModelCapabilities,
   VIEW_TYPE_LABELS,
 } from './studioGemini.mjs';
 import {
   checkStudioRateLimit,
   MAX_OUTPUTS_PER_REQUEST,
   sanitizeUntrustedText,
-  validateImageUpload,
 } from './studioSecurity.mjs';
 import {
   createWorkflowServices,
@@ -105,25 +100,6 @@ export async function handleStudioRoute({
       return true;
     }
     throw err;
-  }
-}
-
-/** A saved product photo reused as a reference keeps its recorded rights, so its bytes come from here and not from the browser. */
-async function readProductPhoto({ store, mediaStorage, network, from }) {
-  const product = await store.getProduct(String(from.productId || ''));
-  const photo = product?.images?.find((img) => img.id === String(from.imageId || ''));
-  if (!photo) return null;
-  const found = { rights: photo.rights, url: photo.url };
-  if (/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(photo.url)) return { ...found, dataUrl: photo.url };
-  try {
-    const mediaId = /^\/api\/studio\/media\/([^/?#]+)$/.exec(photo.url)?.[1];
-    const media = mediaId && (await store.findMediaRecordById(decodeURIComponent(mediaId)));
-    const file = media
-      ? await mediaStorage.readImage(media)
-      : /^https?:/i.test(photo.url) && (await downloadReference({ imageUrl: photo.url }, network || {}));
-    return file ? { ...found, dataUrl: `data:${file.mimeType};base64,${file.buffer.toString('base64')}` } : found;
-  } catch {
-    return found; // Without the file its rights cannot be passed on, so the person is asked.
   }
 }
 
@@ -376,67 +352,9 @@ async function handleStudioRouteInner({
       return true;
     }
 
-    const existingRefs = await store.listReferences(sessionId);
-    const maxRefs = Math.max(getImageModelCapabilities().maxReferenceImages, 6);
-    if (existingRefs.length + items.length > maxRefs) {
-      sendJson(res, 400, {
-        error: `A session supports up to ${maxRefs} reference images. Remove an existing reference first.`,
-      });
-      return true;
-    }
-
-    // Rights first, then the files themselves: nothing is saved unless every photo passes.
-    const ready = [];
-    for (const item of items) {
-      const network = workflowServices?.network;
-      const own = item.fromProduct && (await readProductPhoto({ store, mediaStorage, network, from: item.fromProduct }));
-      let rights = own?.rights;
-      if (!own?.dataUrl || !rights || rights.basis === 'UNCONFIRMED') {
-        rights = confirmRights(own?.rights, readRightsConfirmation(item.rights || body.rights, user));
-        await assertSourceAllowed({ sourceUrl: rights.sourceUrl, imageUrl: own?.url, title: item.fileName }, network);
-      }
-      ready.push({
-        rights,
-        validated: validateImageUpload({
-          dataUrl: own?.dataUrl || item.dataUrl,
-          mimeType: own ? undefined : item.mimeType,
-          fileName: item.fileName,
-        }),
-      });
-    }
-
-    const createdRefs = [];
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      const { rights, validated } = ready[i];
-
-      const saved = await mediaStorage.saveImage({
-        kind: 'reference',
-        buffer: validated.buffer,
-        mimeType: validated.mimeType,
-        fileName: validated.safeFileName,
-      });
-
-      const shouldBePrimary =
-        Boolean(item.isPrimary) || (existingRefs.length === 0 && createdRefs.length === 0);
-
-      const record = await store.addReference({
-        id: saved.mediaId,
-        sessionId,
-        productId: session.productId,
-        originalFilename: validated.safeFileName,
-        mimeType: saved.mimeType,
-        byteSize: saved.byteSize,
-        storagePath: saved.storagePath,
-        publicUrl: saved.publicUrl,
-        isPrimary: shouldBePrimary,
-        rights,
-        createdAt: new Date().toISOString(),
-      });
-      createdRefs.push(record);
-    }
-
-    await store.updateSession(sessionId, { updatedAt: new Date().toISOString() });
+    const createdRefs = await addStudioReferences({
+      store, mediaStorage, session, items, rights: body.rights, user, network: workflowServices?.network,
+    });
     const allRefs = await store.listReferences(sessionId);
     sendJson(res, 201, { added: createdRefs, references: allRefs });
     return true;

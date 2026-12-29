@@ -2,6 +2,7 @@ import http from 'node:http';
 import vercelHandler from '../../api/index.mjs';
 import { createRequestHandler } from '../app.mjs';
 import { createDatabase, hashPassword } from '../db.mjs';
+import { createSqliteBatchStore, createStateBatchStore } from '../services/batchStore.mjs';
 import { transaction } from '../stateStore.mjs';
 
 /** Starts either backend for a test, with the admins owner_admin and other_admin (password123). */
@@ -23,6 +24,7 @@ export const BACKENDS = {
       server: await listen(createRequestHandler(db)),
       toUrl: (p) => p,
       login: ['owner_admin', 'other_admin'],
+      editBatch: (id, change) => createSqliteBatchStore(db).update(id, change),
       addOldProduct: ({ id, images, generatedTitle }) =>
         db.prepare(
           `INSERT INTO products (id, product_name_input, seller_notes, asking_price, price_cents, stock_qty, marketplace, tone,
@@ -36,6 +38,7 @@ export const BACKENDS = {
     server: await listen(vercelHandler),
     toUrl: (p) => `/api/index?route=${p.replace('/api/', '').replace('?', '&')}`,
     login: ['owner_admin', 'other_admin'],
+    editBatch: (id, change) => createStateBatchStore().update(id, change),
     addOldProduct: ({ id, images, generatedTitle }) =>
       transaction((latest) => {
         latest.products.push({

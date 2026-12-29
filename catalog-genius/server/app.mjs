@@ -51,6 +51,8 @@ import {
 import { checkStudioRateLimit } from './studioSecurity.mjs';
 import { createSqliteStudioStore } from './studioStore.mjs';
 import { createSqliteWorkflowStore } from './services/workflowStore.mjs';
+import { createSqliteBatchStore } from './services/batchStore.mjs';
+import { handleBulkBatchRoute } from './bulkBatchRoutes.mjs';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const COOKIE_NAME = 'cg_session';
@@ -151,6 +153,7 @@ function createSessionCookie(token, clear = false, req = null) {
 export function createRequestHandler(db, options = {}) {
   const studioStore = createSqliteStudioStore(db);
   const workflowStore = createSqliteWorkflowStore(db);
+  const batchStore = createSqliteBatchStore(db);
   const disclosureStore = createSqliteDisclosureStore(db);
   const gmailStore = createSqliteGmailStore(db);
   const studioMediaStorage = options.studioMediaStorage || createStudioMediaStorage();
@@ -562,6 +565,30 @@ export function createRequestHandler(db, options = {}) {
         store: createSqliteStorefrontDesignStore(db),
       });
       if (designHandled) return;
+
+      const bulkHandled = await handleBulkBatchRoute({
+        method,
+        pathName: path,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        sendJson,
+        services: {
+          batchStore,
+          workflowStore,
+          studioStore,
+          mediaStorage: studioMediaStorage,
+          geminiService: studioGeminiService,
+          disclosureStore,
+          customDetector,
+          listProducts: async () => db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
+          createProduct: (input) => createProduct(input, user, { leaveOutRestricted: true }),
+          updateProduct: (id, patch) => updateProduct(id, patch, user, { leaveOutRestricted: true }),
+          ...options.workflowServices,
+        },
+      });
+      if (bulkHandled) return;
 
       const platformState = {
         platform: (() => {

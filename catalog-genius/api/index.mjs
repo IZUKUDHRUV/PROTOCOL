@@ -54,6 +54,8 @@ import {
 } from '../server/googleAuth.mjs';
 import { createStateStudioStore } from '../server/studioStore.mjs';
 import { createStateWorkflowStore } from '../server/services/workflowStore.mjs';
+import { createStateBatchStore } from '../server/services/batchStore.mjs';
+import { handleBulkBatchRoute } from '../server/bulkBatchRoutes.mjs';
 
 const COOKIE_NAME = 'cg_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -584,6 +586,31 @@ export default async function handler(req, res) {
       });
       return leftOut.length ? { ...hydrated, photosLeftOut: leftOut } : hydrated;
     };
+
+    if (pathName.startsWith('/api/admin/bulk-batches')) {
+      await handleBulkBatchRoute({
+        method,
+        pathName,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        sendJson,
+        services: {
+          batchStore: createStateBatchStore(),
+          workflowStore: createStateWorkflowStore(state),
+          studioStore: createStateStudioStore(state, commit),
+          mediaStorage: studioMediaStorage,
+          geminiService: createStudioGeminiService(),
+          disclosureStore,
+          // A run can take minutes, so products are read again and not from this request's copy.
+          listProducts: async () => [...(await openState()).state.products].reverse(),
+          createProduct: (input) => createProduct(input, { leaveOutRestricted: true }),
+          updateProduct: (id, patch) => updateProduct(id, patch, { leaveOutRestricted: true }),
+        },
+      });
+      return;
+    }
 
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
     if (pathName.startsWith('/api/studio/')) {

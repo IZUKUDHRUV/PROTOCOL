@@ -48,15 +48,16 @@ export function installWorld() {
     listing: 'ok',
     enhance: 'ok',
     failViews: 0,
+    refuse: null, // The image model refuses every request that mentions this text.
     reviews: [], // Answers for the next image checks, merged over a perfect one.
     imageSize: { width: 1024, height: 1024 },
     imageDelayMs: 0,
-    calls: { search: [], image: [], review: [], fetched: [] },
+    calls: { search: [], image: [], listing: [], review: [], fetched: [] },
     reset() {
       Object.assign(world, {
         results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
-        search: 'ok', images: 'ok', listing: 'ok', enhance: 'ok', failViews: 0, reviews: [], imageDelayMs: 0,
-        imageSize: { width: 1024, height: 1024 }, calls: { search: [], image: [], review: [], fetched: [] },
+        search: 'ok', images: 'ok', listing: 'ok', enhance: 'ok', failViews: 0, refuse: null, reviews: [], imageDelayMs: 0,
+        imageSize: { width: 1024, height: 1024 }, calls: { search: [], image: [], listing: [], review: [], fetched: [] },
       });
     },
     restore() {
@@ -95,6 +96,8 @@ export function installWorld() {
       });
     }
     if (!(body.generationConfig?.responseModalities || []).includes('IMAGE')) {
+      world.calls.listing.push(body);
+      if (world.listing === 'quota') return json({ error: { code: 429, message: 'You exceeded your current quota.', status: 'RESOURCE_EXHAUSTED' } }, 429);
       return world.listing === 'fail' ? json({ error: { code: 400, message: 'no' } }, 400) : answer({ generatedTitle: 'Acme Aero X1 Running Shoe', generatedDescription: 'A running shoe.', generatedTags: ['shoe'] });
     }
     world.calls.image.push(body);
@@ -106,6 +109,10 @@ export function installWorld() {
           reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
         });
       });
+    }
+    if (world.images === 'quota') return json({ error: { code: 429, message: 'You exceeded your current quota.', status: 'RESOURCE_EXHAUSTED' } }, 429);
+    if (world.refuse && init.body.includes(world.refuse)) {
+      return json({ error: { code: 400, message: 'The image was refused.', status: 'INVALID_ARGUMENT' } }, 400);
     }
     if (world.failViews > 0 || world.images === 'fail') {
       world.failViews -= 1;

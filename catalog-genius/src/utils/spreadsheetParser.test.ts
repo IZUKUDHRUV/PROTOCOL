@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCsvText, suggestColumnMapping } from './spreadsheetParser';
+import { parseCsvText, suggestColumnMapping } from '../../shared/spreadsheet.mjs';
 
 describe('spreadsheetParser', () => {
   it('parses CSV rows and suggests flexible column mappings', () => {
@@ -8,7 +8,7 @@ describe('spreadsheetParser', () => {
       '"Leather Tote Bag","NOIRÉ","BAG-01","1999","Black","https://example.com/bag.jpg"',
     ].join('\n');
 
-    const parsed = parseCsvText(csv, 'catalog.csv');
+    const [parsed] = parseCsvText(csv, 'catalog.csv').sheets;
     expect(parsed.headers).toHaveLength(6);
     expect(parsed.rows).toHaveLength(1);
     expect(parsed.rows[0][0]).toBe('Leather Tote Bag');

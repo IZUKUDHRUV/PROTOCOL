@@ -108,6 +108,11 @@ export function createSqliteStudioStore(db) {
       return false;
     },
 
+    async isMediaUrlOnProduct(publicUrl) {
+      return db.prepare('SELECT images_json FROM products').all()
+        .some((r) => JSON.parse(r.images_json || '[]').some((img) => img?.url === publicUrl));
+    },
+
     async listSessions({ productId } = {}) {
       const rows = productId
         ? db
@@ -424,6 +429,10 @@ export function createStateStudioStore(state, persistFn) {
           Array.isArray(p.images) &&
           p.images.some((img) => img && img.url === publicUrl)
       );
+    },
+
+    async isMediaUrlOnProduct(publicUrl) {
+      return state.products.some((p) => (p.images || []).some((img) => img?.url === publicUrl));
     },
 
     async listSessions({ productId } = {}) {

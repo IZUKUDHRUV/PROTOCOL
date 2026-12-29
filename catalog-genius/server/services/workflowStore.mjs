@@ -1,5 +1,5 @@
 import { HttpError } from '../httpError.mjs';
-import { transaction } from '../stateStore.mjs';
+import { transaction as saveNow } from '../stateStore.mjs';
 
 /**
  * Stores one record per AI Studio workflow. `update` runs a synchronous change on the
@@ -8,6 +8,9 @@ import { transaction } from '../stateStore.mjs';
  */
 const STATE_LIMIT = 40; // The Vercel backend keeps everything in one document.
 const FINISHED = new Set(['completed', 'failed', 'cancelled']);
+
+/** Bulk images that nobody has approved or turned down yet must survive the clean-up. */
+const isDisposable = (w) => FINISHED.has(w.status) && !(w.batch && w.status === 'completed' && !w.approval && !w.batch.released);
 
 const SEARCH_DATA_TTL_MS = 60 * 60 * 1000;
 
@@ -109,7 +112,7 @@ export function createSqliteWorkflowStore(db) {
   };
 }
 
-export function createStateWorkflowStore(state) {
+export function createStateWorkflowStore(state, transaction = saveNow) {
   const list = (doc) => (Array.isArray(doc.studioWorkflows) ? doc.studioWorkflows : []);
   return {
     create: (record) =>
@@ -118,7 +121,7 @@ export function createStateWorkflowStore(state) {
         const all = [record, ...list(latest)];
         // Drop the oldest finished runs first. Their saved images and products are kept elsewhere.
         while (all.length > STATE_LIMIT) {
-          const index = all.findLastIndex((w) => FINISHED.has(w.status));
+          const index = all.findLastIndex(isDisposable);
           if (index <= 0) break;
           all.splice(index, 1);
         }

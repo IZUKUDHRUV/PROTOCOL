@@ -50,7 +50,7 @@ export function buildProductRecord(input = {}) {
     images: Array.isArray(p.images) ? p.images : [],
     generatedTitle: String(p.generatedTitle || 'New Product Listing'),
     generatedDescription: String(p.generatedDescription || ''),
-    generatedCategory: String(p.generatedCategory || 'Featured Catalog'),
+    generatedCategory: String(p.generatedCategory ?? 'Featured Catalog'),
     generatedTags: Array.isArray(p.generatedTags) ? p.generatedTags : [],
     attributes: Array.isArray(p.attributes) ? p.attributes : [],
     suggestedPriceRange: String(p.suggestedPriceRange || '₹3,800 – ₹7,999'),
