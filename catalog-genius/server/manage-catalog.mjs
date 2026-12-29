@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parsePrice } from '../shared/price.mjs';
 import { createDatabase, rowToOrder, rowToProduct } from './db.mjs';
+import { publishingBlock } from './services/imageRights.mjs';
 
 const [, , cmd, ...args] = process.argv;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -97,6 +98,12 @@ if (cmd === 'list') {
 } else if (cmd === 'publish' || cmd === 'unpublish') {
   const [id] = args;
   const isPub = cmd === 'publish' ? 1 : 0;
+  const row = isPub && db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+  const problem = row ? publishingBlock(rowToProduct(row)) : null;
+  if (problem) {
+    console.error(`Error: ${problem}`);
+    process.exit(1);
+  }
   const res = db
     .prepare('UPDATE products SET is_published = ?, draft_status = ? WHERE id = ?')
     .run(isPub, isPub ? 'published' : 'draft', id);

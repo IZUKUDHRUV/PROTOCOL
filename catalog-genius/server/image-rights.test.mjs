@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { mergeRights, prepareProductImages, publishingBlock, toShopperProduct } from './services/imageRights.mjs';
+import { createDatabase } from './db.mjs';
 import { resetStudioRateLimitsForTest } from './studioSecurity.mjs';
 import { clearSearchCacheForTest } from './services/serpApiImages.mjs';
 import { buildShopifyCsv } from './shopifyExport.mjs';
@@ -405,5 +407,25 @@ describe('Combining and showing rights', () => {
     const csv = buildShopifyCsv([product]);
     assert.ok(csv.includes('&lt;script&gt;x&lt;/script&gt;') && !csv.includes('<script>'));
     assert.deepEqual(toShopperProduct(product).images[0], { id: 'a', url: 'https://a.example/a.jpg', credit: '<script>x</script>' });
+  });
+});
+
+describe('The catalog command line tool', () => {
+  it('refuses to publish an unconfirmed photo and still publishes older products', () => {
+    const file = path.join(mediaDir, 'cli.db');
+    const db = createDatabase(file);
+    const [blocked, older] = db.prepare('SELECT id FROM products LIMIT 2').all().map((r) => r.id);
+    db.prepare('UPDATE products SET is_published = 0').run();
+    db.prepare('UPDATE products SET images_json = ? WHERE id = ?').run(JSON.stringify([{ id: 'a', name: 'front.jpg', url: 'x', rights: { basis: 'UNCONFIRMED' } }]), blocked);
+    const publish = (id) =>
+      spawnSync(process.execPath, ['server/manage-catalog.mjs', 'publish', id], { env: { ...process.env, CATALOG_DB_PATH: file }, encoding: 'utf8' });
+    const isPublished = (id) => db.prepare('SELECT is_published FROM products WHERE id = ?').get(id).is_published;
+    const refused = publish(blocked);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /front\.jpg/);
+    assert.equal(isPublished(blocked), 0);
+    assert.equal(publish(older).status, 0);
+    assert.equal(isPublished(older), 1);
+    db.close();
   });
 });
