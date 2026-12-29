@@ -73,7 +73,7 @@ async function createDraft(row, check, { productId, styleTemplate, createProduct
     productNameInput: row.name,
     sellerNotes: row.description,
     askingPrice: check.priceNeeded ? '' : formatPaise(check.pricePaise),
-    stockQty: check.stockQty,
+    stockQty: check.stockBlank ? null : check.stockQty,
     sku: row.sku,
     marketplace: 'shopify',
     tone: 'luxury',
@@ -158,7 +158,7 @@ async function runRow({ row, index, repeat, jobId, attempt = 1, styleTemplate, l
     }
 
     const { saved, listing, credits, notes = [] } = result;
-    if (action === 'created' && check.stockBlank) notes.push('No stock count was given, so stock is 0.');
+    if (action === 'created' && check.stockBlank) notes.push('No stock count was given, so stock is empty. Add one before you sell this product.');
     return {
       ...item,
       name: listing?.generatedTitle || item.name,

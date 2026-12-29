@@ -564,7 +564,7 @@ export const STUDIO_TOOLS = [
           sku: info.model,
           askingPrice: workflow.approvedCopy?.price || '',
           ...(variants.length && { variants }),
-          stockQty: 0,
+          stockQty: null, // nobody gave a count
           isPublished: false,
           draftStatus: 'draft',
           approvalStatus: 'needs_review',

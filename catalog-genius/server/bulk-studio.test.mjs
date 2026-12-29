@@ -114,15 +114,15 @@ for (const [name, start] of Object.entries(BACKENDS)) {
       }
     });
 
-    it('keeps stock 0 as 0, fills blank with 0 and says so, and refuses bad counts', async () => {
+    it('keeps stock 0 as 0, leaves blank empty and says so, and refuses bad counts', async () => {
       const job = await run(
         { name: 'Zero', price: '9', stock: '0' }, { name: 'Blank', price: '9' }, { name: 'Twelve', price: '9', stock: '12' },
         { name: 'Negative', price: '9', stock: '-3' }, { name: 'Text', price: '9', stock: 'many' }
       );
       const stock = await Promise.all(job.items.slice(0, 3).map(async (i) => (await product(i.productId)).stockQty));
-      assert.deepEqual(stock, [0, 0, 12]);
+      assert.deepEqual(stock, [0, null, 12]);
       assert.deepEqual(job.items[0].notes, []);
-      assert.match(job.items[1].notes[0], /stock is 0/);
+      assert.match(job.items[1].notes[0], /stock is empty/);
       assert.deepEqual(job.items.slice(3).map((i) => [i.status, i.field]), [['failed', 'stock'], ['failed', 'stock']]);
     });
 

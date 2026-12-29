@@ -451,7 +451,7 @@ async function saveRow({ batch, item, listing, target, links, uploads, services 
     return { saved: await services.updateProduct(target.id, patch), notes, action: 'updated' };
   }
 
-  if (check.stockBlank) notes.push('No stock count was given, so stock is 0.');
+  if (check.stockBlank) notes.push('No stock count was given, so stock is empty. Add one before you sell this product.');
   const existing = await services.studioStore.getProduct(item.draftId);
   // The ID comes from the row, so a run that was cut off after saving never makes a second product.
   if (existing) return { saved: existing, notes, action: 'created' };
@@ -460,7 +460,7 @@ async function saveRow({ batch, item, listing, target, links, uploads, services 
     productNameInput: row.name,
     sellerNotes: row.description,
     askingPrice: '',
-    stockQty: check.stockQty,
+    stockQty: check.stockBlank ? null : check.stockQty,
     sku: row.sku,
     vendor: '',
     marketplace: 'shopify',

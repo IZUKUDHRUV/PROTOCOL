@@ -327,9 +327,9 @@ for (const [name, start] of Object.entries(BACKENDS)) {
       assert.deepEqual([saved.priceCents, saved.vendor, saved.sku, saved.stockQty, saved.sellerNotes], [2000, 'Acme', sku, 4, 'Made in Jaipur.']);
       const free = (await run(batch, 1)).item;
       assert.equal(free.priceNeeded, true);
-      assert.match(free.notes.join(' '), /stock is 0/);
+      assert.match(free.notes.join(' '), /stock is empty/);
       const unpriced = await product(free.productId);
-      assert.deepEqual([unpriced.askingPrice, unpriced.priceCents, unpriced.stockQty, unpriced.vendor], ['', 0, 0, '']);
+      assert.deepEqual([unpriced.askingPrice, unpriced.priceCents, unpriced.stockQty, unpriced.vendor], ['', 0, null, '']);
       assert.equal((await call(`/api/products/${unpriced.id}`, { isPublished: true }, { method: 'PUT' })).status, 400);
     });
 
