@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
-import {
-  buildCompactProductImageDisclosure,
-  evaluateImageDisclosure,
-} from './disclosureService.mjs';
 import { verifyExportMediaSignature } from './orderAutomation.mjs';
+import {
+  generateStudioView,
+  loadReferenceBuffers,
+  saveImageToProduct,
+} from './services/studioGeneration.mjs';
 import {
   getGeminiImageModel,
   getImageModelCapabilities,
@@ -15,6 +16,12 @@ import {
   sanitizeUntrustedText,
   validateImageUpload,
 } from './studioSecurity.mjs';
+import {
+  createWorkflowServices,
+  handleStudioWorkflowRoute,
+  sanitizeProductInfoInput,
+  scopeStudioStore,
+} from './studioWorkflowRoutes.mjs';
 
 const VALID_APPROVAL_STATUSES = new Set(['pending', 'approved', 'rejected']);
 
@@ -26,19 +33,6 @@ function sendJson(res, status, data, extraHeaders = {}) {
     ...extraHeaders,
   });
   res.end(body);
-}
-
-function sanitizeProductInfoInput(raw = {}) {
-  return {
-    name: sanitizeUntrustedText(raw.name, 140),
-    category: sanitizeUntrustedText(raw.category, 120),
-    brand: sanitizeUntrustedText(raw.brand, 100),
-    description: sanitizeUntrustedText(raw.description, 1500),
-    colour: sanitizeUntrustedText(raw.colour, 80),
-    material: sanitizeUntrustedText(raw.material, 120),
-    dimensions: sanitizeUntrustedText(raw.dimensions, 120),
-    specifications: sanitizeUntrustedText(raw.specifications, 800),
-  };
 }
 
 function buildHydratedSession(session, store) {
@@ -67,6 +61,7 @@ export async function handleStudioRoute({
   geminiService,
   disclosureStore = null,
   customDetector,
+  workflowServices = null,
 }) {
   try {
     return await handleStudioRouteInner({
@@ -77,11 +72,12 @@ export async function handleStudioRoute({
       res,
       user,
       readBody,
-      store,
+      store: scopeStudioStore(store, user),
       mediaStorage,
       geminiService,
       disclosureStore,
       customDetector,
+      workflowServices,
     });
   } catch (err) {
     if (err instanceof Error && err.message === 'INVALID_JSON') {
@@ -96,7 +92,7 @@ export async function handleStudioRoute({
       sendJson(res, Number(err.statusCode) || 400, {
         error: err instanceof Error ? err.message : 'Studio request failed.',
         ...(err.code ? { code: err.code } : {}),
-      });
+      }, err.headers);
       return true;
     }
     throw err;
@@ -116,6 +112,7 @@ async function handleStudioRouteInner({
   geminiService,
   disclosureStore,
   customDetector,
+  workflowServices,
 }) {
   // Public-ish binary media reader with strict authorization check
   if (method === 'GET' && pathName.startsWith('/api/studio/media/')) {
@@ -193,6 +190,27 @@ async function handleStudioRouteInner({
       },
     });
     return true;
+  }
+
+  // ---- AUTOMATIC WORKFLOW (two agents, one orchestrator) ----
+  if (workflowServices && pathName.startsWith('/api/studio/workflows')) {
+    return handleStudioWorkflowRoute({
+      method,
+      pathName,
+      req,
+      res,
+      user,
+      readBody,
+      sendJson,
+      services: createWorkflowServices({
+        studioStore: store,
+        mediaStorage,
+        geminiService,
+        disclosureStore,
+        customDetector,
+        ...workflowServices,
+      }),
+    });
   }
 
   // ---- SESSIONS LIST / CREATE ----
@@ -482,25 +500,11 @@ async function handleStudioRouteInner({
     const targetImageId = body.targetImageId ? String(body.targetImageId) : null;
 
     // Load session references in primary-first order
-    const refs = (await store.listReferences(sessionId)).sort(
-      (a, b) => Number(b.isPrimary) - Number(a.isPrimary)
-    );
-    const referenceBuffers = [];
-    for (const ref of refs) {
-      const loaded = await mediaStorage.readImage({
-        mediaId: ref.id,
-        storagePath: ref.storagePath,
-        mimeType: ref.mimeType,
-      });
-      if (loaded) {
-        referenceBuffers.push({
-          ...loaded,
-          id: ref.id,
-          storagePath: ref.storagePath,
-          isPrimary: ref.isPrimary,
-        });
-      }
-    }
+    const { references: refs, buffers: referenceBuffers } = await loadReferenceBuffers({
+      store,
+      mediaStorage,
+      sessionId,
+    });
 
     let previousGenerated = null;
     if (targetImageId) {
@@ -538,62 +542,26 @@ async function handleStudioRouteInner({
 
     try {
       for (let i = 0; i < expandedViews.length; i++) {
-        const viewType = expandedViews[i];
-        const genRes = await geminiService.generateStudioImage({
-          prompt: cleanPrompt,
+        const generated = await generateStudioView({
+          store,
+          mediaStorage,
+          geminiService,
+          session,
           productInfo,
-          viewType,
+          prompt: cleanPrompt,
+          viewType: expandedViews[i],
           aspectRatio,
           referenceBuffers,
+          referencePaths: refs.map((r) => r.storagePath),
           previousGenerated,
+          parentImageId: targetImageId,
           conversationHistory,
           outputIndex: i,
           totalOutputs: expandedViews.length,
           requestId: `${clientRequestId}:${i}`,
         });
-
-        if (genRes.replyText) {
-          replyNotes.push(genRes.replyText);
-        }
-
-        for (const outImg of genRes.images) {
-          const savedFile = await mediaStorage.saveImage({
-            kind: 'generated',
-            buffer: outImg.buffer,
-            mimeType: outImg.mimeType,
-            fileName: `${viewType}.png`,
-          });
-
-          const fidelityReview = await geminiService.reviewProductFidelity({
-            referenceBuffers,
-            generatedBuffer: outImg.buffer,
-            generatedMimeType: outImg.mimeType,
-            productInfo,
-            viewType,
-          });
-
-          const imgRecord = await store.addImage({
-            id: savedFile.mediaId,
-            sessionId,
-            productId: session.productId,
-            referencePaths: refs.map((r) => r.storagePath),
-            generatedPath: savedFile.storagePath,
-            publicUrl: savedFile.publicUrl,
-            mimeType: savedFile.mimeType,
-            byteSize: savedFile.byteSize,
-            prompt: cleanPrompt,
-            modelUsed: genRes.model,
-            viewType,
-            fidelityReview,
-            approvalStatus: 'pending', // Always server-controlled
-            generationStatus: 'completed',
-            parentImageId: targetImageId,
-            savedToProduct: false,
-            createdAt: new Date().toISOString(),
-          });
-
-          createdImages.push(imgRecord);
-        }
+        if (generated.replyText) replyNotes.push(generated.replyText);
+        createdImages.push(...generated.images);
       }
 
       const assistantMsg = await store.addMessage({
@@ -764,73 +732,18 @@ async function handleStudioRouteInner({
       return true;
     }
 
-    const product = await store.getProduct(targetProductId);
-    if (!product) {
-      sendJson(res, 404, { error: 'Target product not found.' });
-      return true;
-    }
-
-    const existingImages = Array.isArray(product.images) ? product.images : [];
-    const alreadySaved = existingImages.some((entry) => entry.url === img.publicUrl);
-    const angleLabel = VIEW_TYPE_LABELS[img.viewType] || 'AI Studio View';
-    const galleryImageId = `studio-gallery-${img.id}`;
-
-    let compactDisclosure;
-    if (disclosureStore) {
-      const genBin = await mediaStorage
-        .readImage({
-          mediaId: img.id,
-          storagePath: img.generatedPath,
-          mimeType: img.mimeType,
-        })
-        .catch(() => null);
-      const discRecord = await evaluateImageDisclosure({
-        store: disclosureStore,
-        productId: targetProductId,
-        imageId: galleryImageId,
-        buffer: genBin?.buffer,
-        mimeType: genBin?.mimeType || img.mimeType,
-        imageUrl: img.publicUrl,
-        fileName: `${img.viewType}-${img.id}.png`,
-        generationRecord: img,
-        modificationRecord: body.fromOriginalPhoto ? { fromOriginalPhoto: true } : null,
-        actorUserId: user.id,
-        actorRole: user.role,
-        customDetector,
-      });
-      compactDisclosure = buildCompactProductImageDisclosure(discRecord);
-    }
-
-    const nextImages = alreadySaved
-      ? existingImages
-      : [
-          ...existingImages,
-          {
-            id: galleryImageId,
-            name: `${img.viewType}-${img.id}.png`,
-            url: img.publicUrl,
-            angleLabel,
-            isPrimary: existingImages.length === 0,
-            originType: 'ai-generated',
-            originConfidence: 'Gemini Studio',
-            originReason: img.fidelityReview?.explanation || 'Generated in AI Product Studio.',
-            isWatermarked: Boolean(body.watermarkedUrl),
-            ...(compactDisclosure ? { disclosure: compactDisclosure } : {}),
-          },
-        ];
-
-    const updatedProduct = await store.updateProductImages(
-      targetProductId,
-      nextImages,
-      'Just now'
-    );
-    const updatedImage = await store.updateImage(imageId, {
+    const saved = await saveImageToProduct({
+      store,
+      mediaStorage,
+      disclosureStore,
+      image: img,
       productId: targetProductId,
-      savedToProduct: true,
-      approvalStatus: img.approvalStatus === 'pending' ? 'approved' : img.approvalStatus,
+      user,
+      customDetector,
+      fromOriginalPhoto: Boolean(body.fromOriginalPhoto),
+      isWatermarked: Boolean(body.watermarkedUrl),
     });
-
-    sendJson(res, 200, { product: updatedProduct, image: updatedImage });
+    sendJson(res, 200, saved);
     return true;
   }
 

@@ -48,6 +48,7 @@ import {
 } from './googleAuth.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
 import { createSqliteStudioStore } from './studioStore.mjs';
+import { createSqliteWorkflowStore } from './services/workflowStore.mjs';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const COOKIE_NAME = 'cg_session';
@@ -147,6 +148,7 @@ function createSessionCookie(token, clear = false, req = null) {
 
 export function createRequestHandler(db, options = {}) {
   const studioStore = createSqliteStudioStore(db);
+  const workflowStore = createSqliteWorkflowStore(db);
   const disclosureStore = createSqliteDisclosureStore(db);
   const gmailStore = createSqliteGmailStore(db);
   const studioMediaStorage = options.studioMediaStorage || createStudioMediaStorage();
@@ -246,6 +248,13 @@ export function createRequestHandler(db, options = {}) {
     }
     saveProduct(product, true);
     return readSavedProduct(product.id, user);
+  }
+
+  async function updateProduct(productId, patch, user) {
+    const current = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+    if (!current) throw new HttpError(404, 'Product not found.');
+    saveProduct(applyProductPatch(rowToProduct(current), patch), false);
+    return readSavedProduct(productId, user);
   }
 
   return async function handleRequest(req, res) {
@@ -575,6 +584,12 @@ export function createRequestHandler(db, options = {}) {
           geminiService: studioGeminiService,
           disclosureStore,
           customDetector,
+          workflowServices: {
+            workflowStore,
+            createProduct: (input) => createProduct(input, user),
+            updateProduct: (id, patch) => updateProduct(id, patch, user),
+            ...options.workflowServices,
+          },
         });
         if (handled) return;
       }
@@ -875,11 +890,8 @@ export function createRequestHandler(db, options = {}) {
 
         if (method === 'PUT') {
           const patch = await readJsonBody(req);
-          // Re-read after the await: an order may have changed the stock meanwhile.
-          const current = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
-          if (!current) return sendJson(res, 404, { error: 'Product not found.' });
-          saveProduct(applyProductPatch(rowToProduct(current), patch), false);
-          return sendJson(res, 200, { product: await readSavedProduct(productId, user) });
+          // updateProduct re-reads after the await: an order may have changed the stock meanwhile.
+          return sendJson(res, 200, { product: await updateProduct(productId, patch, user) });
         }
 
         if (method === 'DELETE') {

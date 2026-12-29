@@ -90,7 +90,7 @@ export async function validatePublicHttpUrl(rawUrl, options = {}) {
   return parsed;
 }
 
-function decodeHtmlEntities(str) {
+export function decodeHtmlEntities(str) {
   return String(str || '')
     .replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"')
@@ -114,7 +114,7 @@ function stripTags(html) {
   return decodeHtmlEntities(String(html || '').replace(/<[^>]+>/g, ' '));
 }
 
-function parseAttributes(tagStr) {
+export function parseAttributes(tagStr) {
   const attrs = {};
   const re = /([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
   let m;
@@ -298,7 +298,8 @@ export function extractProductFromHtml(html, pageUrl) {
   };
 }
 
-export async function scrapeProductFromUrl(rawUrl, options = {}) {
+/** Fetches one public HTML page with the SSRF, size, type and time limits applied. */
+export async function fetchPublicHtml(rawUrl, options = {}) {
   const parsed = await validatePublicHttpUrl(rawUrl, options);
   const fetchFn = options.fetchFn || globalThis.fetch;
   if (typeof fetchFn !== 'function') {
@@ -307,9 +308,12 @@ export async function scrapeProductFromUrl(rawUrl, options = {}) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const signal = options.signal
+    ? AbortSignal.any([controller.signal, options.signal])
+    : controller.signal;
 
   try {
-    const { response, url } = await fetchPublicPage(parsed, { ...options, fetchFn }, controller.signal);
+    const { response, url } = await fetchPublicPage(parsed, { ...options, fetchFn }, signal);
     if (!response.ok) {
       await response.body?.cancel();
       throw new Error(`Target page returned HTTP ${response.status}.`);
@@ -325,7 +329,7 @@ export async function scrapeProductFromUrl(rawUrl, options = {}) {
       throw new Error(`Unsupported content type (${contentType}). Expected an HTML product page.`);
     }
 
-    return extractProductFromHtml(await readLimitedText(response), url.href);
+    return { html: await readLimitedText(response), url: url.href };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       throw new Error('Timed out while fetching the product URL.');
@@ -336,17 +340,22 @@ export async function scrapeProductFromUrl(rawUrl, options = {}) {
   }
 }
 
+export async function scrapeProductFromUrl(rawUrl, options = {}) {
+  const { html, url } = await fetchPublicHtml(rawUrl, options);
+  return extractProductFromHtml(html, url);
+}
+
 /** Follows redirects one at a time, validating each target before contacting it. */
-async function fetchPublicPage(startUrl, options, signal) {
+export async function fetchPublicPage(startUrl, options, signal) {
   let url = startUrl;
   for (let redirects = 0; ; redirects++) {
-    const response = await options.fetchFn(url.href, {
+    const response = await (options.fetchFn || globalThis.fetch)(url.href, {
       method: 'GET',
       redirect: 'manual',
       signal,
       headers: {
         'User-Agent': 'CatalogGeniusBot/1.0 (+https://catalog-genius.vercel.app)',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        Accept: options.accept || 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
     });
     if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url };
@@ -366,12 +375,21 @@ async function fetchPublicPage(startUrl, options, signal) {
 }
 
 async function readLimitedText(response) {
-  const tooLarge = () => new Error('Target page exceeded the 1.5 MB size limit.');
-  if (Number(response.headers.get('content-length')) > MAX_HTML_BYTES) {
+  const bytes = await readLimitedBytes(
+    response,
+    MAX_HTML_BYTES,
+    'Target page exceeded the 1.5 MB size limit.'
+  );
+  return bytes.toString('utf8');
+}
+
+/** Reads a body and stops as soon as it passes maxBytes. */
+export async function readLimitedBytes(response, maxBytes, message = 'Response is too large.') {
+  if (Number(response.headers.get('content-length')) > maxBytes) {
     await response.body?.cancel();
-    throw tooLarge();
+    throw new Error(message);
   }
-  if (!response.body) return '';
+  if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
   const chunks = [];
   let size = 0;
@@ -379,11 +397,11 @@ async function readLimitedText(response) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_HTML_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
-      throw tooLarge();
+      throw new Error(message);
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }

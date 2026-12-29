@@ -1,0 +1,138 @@
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import { mock } from 'node:test';
+import sharp from 'sharp';
+
+/**
+ * Test double for the outside world: Brave Search, Gemini, source websites and DNS.
+ * Both backends run their real code on top of it. Nothing here is used by the app.
+ */
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+
+/** A distinct picture per seed, so duplicate detection has something real to compare. */
+export async function picture(seed, { width = 1024, height = 1024, format = 'jpeg' } = {}) {
+  const cells = Buffer.from(Array.from({ length: 8 * 8 * 3 }, (_, i) => crypto.createHash('md5').update(`${seed}:${i}`).digest()[0]));
+  return sharp(cells, { raw: { width: 8, height: 8, channels: 3 } })
+    .resize(width, height, { kernel: 'nearest', fit: 'fill' })
+    .toFormat(format)
+    .toBuffer();
+}
+
+const SOURCES = {
+  official: { page: 'https://www.acme.com/p/aero-x1', image: 'https://cdn.acme.com/aero-x1.jpg', title: 'Acme Aero X1 blue', seed: 1, html: '<p>© Acme Inc.</p>' },
+  duplicate: { page: 'https://blog.example.org/aero', image: 'https://blog.example.org/copy.jpg', title: 'Aero X1', seed: 1, html: '<p>hello</p>' },
+  attribution: {
+    page: 'https://photos.example.net/aero-x1', image: 'https://photos.example.net/aero-x1.jpg', title: 'Acme Aero X1 blue photo', seed: 2,
+    html: '<script type="application/ld+json">{"@type":"ImageObject","contentUrl":"https://photos.example.net/aero-x1.jpg","license":"https://creativecommons.org/licenses/by/4.0/","creator":{"name":"Asha Rao"}}</script>',
+  },
+  permitted: { page: 'https://www.pexels.com/photo/aero-123/', image: 'https://images.pexels.com/photos/123/aero.jpg', title: 'Acme Aero X1', seed: 3, html: '' },
+  restricted: { page: 'https://www.shutterstock.com/image-photo/aero-9', image: 'https://image.shutterstock.com/aero-9.jpg', title: 'Acme Aero X1 blue shoe', seed: 4, html: '' },
+  noncommercial: {
+    page: 'https://nc.example.net/aero-x1', image: 'https://nc.example.net/aero-x1.jpg', title: 'Acme Aero X1 blue', seed: 6,
+    html: '<script type="application/ld+json">{"@type":"ImageObject","contentUrl":"https://nc.example.net/aero-x1.jpg","license":"https://creativecommons.org/licenses/by-nc/4.0/"}</script>',
+  },
+  unknown: { page: 'https://forum.example.com/aero-x1', image: 'https://forum.example.com/aero-x1.jpg', title: 'Aero X1 blue shoe', seed: 5, html: '<p>nice shoes</p>' },
+};
+
+export function installWorld() {
+  const realFetch = globalThis.fetch;
+  const world = {
+    results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
+    brave: 'ok',
+    images: 'ok',
+    listing: 'ok',
+    enhance: 'ok',
+    failViews: 0,
+    imageSize: { width: 1024, height: 1024 },
+    imageDelayMs: 0,
+    calls: { brave: [], image: [], fetched: [] },
+    reset() {
+      Object.assign(world, {
+        results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
+        brave: 'ok', images: 'ok', listing: 'ok', enhance: 'ok', failViews: 0, imageDelayMs: 0,
+        imageSize: { width: 1024, height: 1024 }, calls: { brave: [], image: [], fetched: [] },
+      });
+    },
+    restore() {
+      globalThis.fetch = realFetch;
+      mock.restoreAll();
+    },
+  };
+  mock.method(dns, 'lookup', async () => [{ address: '93.184.216.34', family: 4 }]);
+
+  async function gemini(init) {
+    const body = JSON.parse(init.body);
+    const schema = body.generationConfig?.responseSchema?.properties || {};
+    const answer = (data) => json({ candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] });
+    if (schema.mismatches) {
+      return answer({
+        product: { shape: 'low-top shoe', colours: ['blue'], materials: ['mesh'], branding: 'Acme wordmark on the heel', distinctiveFeatures: ['white sole'] },
+        presentation: { cameraAngle: 'side', lighting: 'soft', background: 'white' },
+        mismatches: [],
+      });
+    }
+    if (schema.shapeConsistency) {
+      return answer({
+        shapeConsistency: 96, colorConsistency: 95, brandingConsistency: 94, textConsistency: 93, materialConsistency: 95,
+        detectedDifferences: [], requiresManualReview: false, explanation: 'The product matches the reference photos.',
+      });
+    }
+    if (schema.qualityScore) {
+      if (world.enhance === 'fail') return json({ error: { code: 400, message: 'bad image' } }, 400);
+      return answer({
+        qualityScore: 88, readinessStatus: 'ready', lightingAssessment: 'Even', backgroundAssessment: 'Clean', sharpnessAssessment: 'Sharp', framingAssessment: 'Centred',
+        recommendedAdjustments: { brightness: 106, contrast: 104, saturation: 100, padToSquareWhite: false, targetWidth: 1200 },
+        suggestedAltText: 'Blue Acme Aero X1 running shoe, side view', warnings: [], marketplaceTips: [],
+      });
+    }
+    if (!(body.generationConfig?.responseModalities || []).includes('IMAGE')) {
+      return world.listing === 'fail' ? json({ error: { code: 400, message: 'no' } }, 400) : answer({ generatedTitle: 'Acme Aero X1 Running Shoe', generatedDescription: 'A running shoe.', generatedTags: ['shoe'] });
+    }
+    world.calls.image.push(body);
+    if (world.imageDelayMs) {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, world.imageDelayMs);
+        init.signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        });
+      });
+    }
+    if (world.failViews > 0 || world.images === 'fail') {
+      world.failViews -= 1;
+      return json({ error: { code: 400, message: 'The image was refused.', status: 'INVALID_ARGUMENT' } }, 400);
+    }
+    const data = (await picture(20 + world.calls.image.length, { ...world.imageSize, format: 'png' })).toString('base64');
+    return json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data } }] } }] });
+  }
+
+  globalThis.fetch = async (input, init = {}) => {
+    const request = input instanceof Request ? input : null;
+    const url = new URL(request ? request.url : String(input));
+    if (url.hostname === '127.0.0.1') return realFetch(input, init);
+    if (url.hostname === 'api.search.brave.com') {
+      world.calls.brave.push({ url, headers: init.headers });
+      if (world.brave === 'quota') return json({ error: { code: 'QUOTA_LIMITED' } }, 429);
+      const results = world.brave === 'empty' ? [] : world.results.map((name) => {
+        const s = SOURCES[name];
+        return {
+          title: s.title, url: s.page, source: new URL(s.page).hostname, confidence: 'high',
+          thumbnail: { src: `https://imgs.search.brave.com/${name}` }, properties: { url: s.image, width: 1024, height: 1024 },
+        };
+      });
+      return json({ type: 'images', results });
+    }
+    if (url.hostname === 'generativelanguage.googleapis.com') return gemini(init);
+    world.calls.fetched.push(url.href);
+    if (url.hostname === 'imgs.search.brave.com') {
+      return new Response(await picture(SOURCES[url.pathname.slice(1)].seed, { width: 200, height: 200 }), { headers: { 'Content-Type': 'image/jpeg' } });
+    }
+    for (const s of Object.values(SOURCES)) {
+      if (s.image === url.href) return new Response(await picture(s.seed), { headers: { 'Content-Type': 'image/jpeg' } });
+      if (s.page === url.href) return new Response(`<html><body>${s.html}</body></html>`, { headers: { 'Content-Type': 'text/html' } });
+    }
+    return new Response('not found', { status: 404 });
+  };
+  return world;
+}

@@ -51,6 +51,7 @@ import {
   getGoogleRedirectUri,
 } from '../server/googleAuth.mjs';
 import { createStateStudioStore } from '../server/studioStore.mjs';
+import { createStateWorkflowStore } from '../server/services/workflowStore.mjs';
 
 const COOKIE_NAME = 'cg_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -531,6 +532,37 @@ export default async function handler(req, res) {
     });
     if (designHandled) return;
 
+    const createProduct = async (input) => {
+      const product = buildProductRecord(input);
+      if (state.products.some((p) => p.id === product.id)) {
+        throw new HttpError(409, 'A product with this ID already exists.');
+      }
+      state.products.push(product);
+      await commit();
+      const [hydrated] = await syncProductDisclosures({
+        store: disclosureStore,
+        products: [product],
+        actorUser: user,
+        mediaStorage: studioMediaStorage,
+      });
+      return hydrated;
+    };
+
+    const updateProduct = async (productId, patch) => {
+      const idx = state.products.findIndex((p) => p.id === productId);
+      if (idx === -1) throw new HttpError(404, 'Product not found.');
+      const updated = applyProductPatch(state.products[idx], patch);
+      state.products[idx] = updated;
+      await commit();
+      const [hydrated] = await syncProductDisclosures({
+        store: disclosureStore,
+        products: [updated],
+        actorUser: user,
+        mediaStorage: studioMediaStorage,
+      });
+      return hydrated;
+    };
+
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
     if (pathName.startsWith('/api/studio/')) {
       const studioStore = createStateStudioStore(state, commit);
@@ -548,25 +580,14 @@ export default async function handler(req, res) {
         mediaStorage: studioMediaStorage,
         geminiService: studioGeminiService,
         disclosureStore,
+        workflowServices: {
+          workflowStore: createStateWorkflowStore(state),
+          createProduct,
+          updateProduct,
+        },
       });
       if (handled) return;
     }
-
-    const createProduct = async (input) => {
-      const product = buildProductRecord(input);
-      if (state.products.some((p) => p.id === product.id)) {
-        throw new HttpError(409, 'A product with this ID already exists.');
-      }
-      state.products.push(product);
-      await commit();
-      const [hydrated] = await syncProductDisclosures({
-        store: disclosureStore,
-        products: [product],
-        actorUser: user,
-        mediaStorage: studioMediaStorage,
-      });
-      return hydrated;
-    };
 
     const overhaulHandled = await handleAuthenticatedOverhaulRoute({
       method,
@@ -873,16 +894,7 @@ export default async function handler(req, res) {
       }
 
       if (method === 'PUT') {
-        const updated = applyProductPatch(state.products[idx], await readJsonBody(req));
-        state.products[idx] = updated;
-        await commit();
-        const [hydratedUpdated] = await syncProductDisclosures({
-          store: disclosureStore,
-          products: [updated],
-          actorUser: user,
-          mediaStorage: studioMediaStorage,
-        });
-        return sendJson(res, 200, { product: hydratedUpdated });
+        return sendJson(res, 200, { product: await updateProduct(productId, await readJsonBody(req)) });
       }
 
       if (method === 'DELETE') {

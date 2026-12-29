@@ -152,6 +152,18 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS studio_workflows (
+      id TEXT PRIMARY KEY,
+      owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_id TEXT,
+      status TEXT NOT NULL,
+      record_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_studio_workflows_owner
+      ON studio_workflows (owner_user_id, created_at);
+
     CREATE TABLE IF NOT EXISTS image_disclosures (
       id TEXT PRIMARY KEY,
       product_id TEXT NOT NULL,
