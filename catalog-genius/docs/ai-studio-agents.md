@@ -27,7 +27,7 @@ The agents are task-specific code with tools, not free-running chat models. The 
 
 ## How the agents communicate
 
-Each agent has its own MCP server, built with the official TypeScript SDK (v2). Messages go through the SDK's HTTP handler inside the server process, so no port is opened. Tools exchange IDs and typed results, not image data. An agent cannot see or call a tool that is not on its list. `/api/mcp`, the public MCP endpoint, is separate and unchanged.
+Each agent has its own MCP server, built with the official TypeScript SDK (v2). Messages go through the SDK's HTTP handler inside the server process, so no port is opened. Tools exchange IDs and typed results, not image data. An agent cannot see or call a tool that is not on its list. The public MCP endpoint at `/api/mcp` is separate and is described in `public-api.md`; its image jobs run this same workflow.
 
 | Agent | Tools |
 | --- | --- |

@@ -27,8 +27,8 @@ import {
 } from '../server/loginLimiter.mjs';
 import { getAuthSecret, hasAuthSecret } from '../server/runtimeEnv.mjs';
 import { prepareOrder } from '../server/services/orders.mjs';
-import { prepareProductImages, toShopperProduct } from '../server/services/imageRights.mjs';
-import { applyProductPatch, buildProductRecord } from '../server/services/products.mjs';
+import { toShopperProduct } from '../server/services/imageRights.mjs';
+import { createStateCatalog } from '../server/services/stateCatalog.mjs';
 import {
   getRedisCommand,
   getStorageStatus,
@@ -40,7 +40,7 @@ import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
 import { handleStudioRoute } from '../server/studioRoutes.mjs';
 import { getSerpApiKey } from '../server/services/serpApiImages.mjs';
-import { getMcpDiscoveryMetadata, handleMcpJsonRpc } from '../server/mcpServer.mjs';
+import { checkQueue, createVercelApi } from '../server/api/vercelApi.mjs';
 import { handlePlatformAdminRoute } from '../server/platformRoutes.mjs';
 import {
   createStateStorefrontDesignStore,
@@ -235,8 +235,29 @@ export default async function handler(req, res) {
     });
   }
 
+  if (method === 'GET' && pathName === '/api/health/jobs') {
+    try {
+      return sendJson(res, 200, await checkQueue());
+    } catch (err) {
+      console.error('api.queue check failed:', err instanceof Error ? err.message : err);
+      return sendJson(res, 503, { error: 'The job queue could not be checked.' });
+    }
+  }
+
   try {
     getAuthSecret(); // Fails here, before any data is read, when production has no secret.
+    const findUser = async (token) => {
+      const claims = verifyToken(token);
+      const found = claims && (await openState()).state.users.find((u) => u.id === claims.uid);
+      return found ? sanitizeUser(found) : null;
+    };
+    const handledByApi = await createVercelApi({ getSessionUser: findUser }).handle(req, res, {
+      pathName,
+      searchParams: new URL(req.url || '/', 'http://127.0.0.1').searchParams,
+      getWebsiteUser: () => findUser(getSessionToken(req)),
+    });
+    if (handledByApi) return;
+
     const { state, commit } = await openState();
     const storageMode = getStorageStatus().mode;
 
@@ -278,24 +299,6 @@ export default async function handler(req, res) {
       const found = state.users.find((u) => u.id === claims.uid);
       return found ? sanitizeUser(found) : null;
     };
-
-    // ---- CATALOG GENIUS MCP SERVER (Streamable HTTP / JSON-RPC 2.0) ----
-    if (pathName === '/api/mcp') {
-      if (method === 'GET') {
-        const proto = String(req.headers?.['x-forwarded-proto'] || 'https').split(',')[0].trim();
-        const host = String(req.headers?.['x-forwarded-host'] || req.headers?.host || '').split(',')[0].trim();
-        return sendJson(res, 200, getMcpDiscoveryMetadata(host ? `${proto}://${host}` : ''));
-      }
-      if (method === 'POST') {
-        const mcpUser = getAuthUser();
-        const rpcPayload = await readJsonBody(req);
-        const rpcRes = await handleMcpJsonRpc(rpcPayload, {
-          user: mcpUser,
-          listAllProducts: async () => [...state.products].reverse(),
-        });
-        return sendJson(res, rpcRes.status, rpcRes.body);
-      }
-    }
 
     // ---- GOOGLE OAUTH 2.0 SIGN-IN ----
     if (method === 'GET' && pathName === '/api/auth/google/status') {
@@ -536,54 +539,13 @@ export default async function handler(req, res) {
     });
     if (designHandled) return;
 
-    const settleImages = (args) =>
-      prepareProductImages({ ...args, user, studioStore: createStateStudioStore(state, commit), products: state.products });
-
-    const createProduct = async (input, { leaveOutRestricted = false } = {}) => {
-      const incoming = Array.isArray(input?.images) ? input.images : [];
-      const { images, leftOut } = await settleImages({ incoming, leaveOutRestricted });
-      const product = buildProductRecord({ ...input, images });
-      if (state.products.some((p) => p.id === product.id)) {
-        throw new HttpError(409, 'A product with this ID already exists.');
-      }
-      state.products.push(product);
-      await commit();
-      const [hydrated] = await syncProductDisclosures({
-        store: disclosureStore,
-        products: [product],
-        actorUser: user,
-        mediaStorage: studioMediaStorage,
-      });
-      return leftOut.length ? { ...hydrated, photosLeftOut: leftOut } : hydrated;
-    };
-
-    const updateProduct = async (productId, patch, { leaveOutRestricted = false } = {}) => {
-      const find = () => {
-        const index = state.products.findIndex((p) => p.id === productId);
-        if (index === -1) throw new HttpError(404, 'Product not found.');
-        return index;
-      };
-      const { images: incoming, ...fields } = patch || {};
-      let leftOut = [];
-      if (Array.isArray(incoming)) {
-        ({ images: fields.images, leftOut } = await settleImages({
-          existing: state.products[find()].images,
-          incoming,
-          leaveOutRestricted,
-        }));
-      }
-      const idx = find();
-      const updated = applyProductPatch(state.products[idx], fields);
-      state.products[idx] = updated;
-      await commit();
-      const [hydrated] = await syncProductDisclosures({
-        store: disclosureStore,
-        products: [updated],
-        actorUser: user,
-        mediaStorage: studioMediaStorage,
-      });
-      return leftOut.length ? { ...hydrated, photosLeftOut: leftOut } : hydrated;
-    };
+    const { createProduct, updateProduct } = createStateCatalog({
+      state,
+      commit,
+      user,
+      disclosureStore,
+      mediaStorage: studioMediaStorage,
+    });
 
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
     if (pathName.startsWith('/api/studio/')) {

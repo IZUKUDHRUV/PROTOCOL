@@ -135,7 +135,7 @@ function decodeURIComponentSafe(value) {
   }
 }
 
-async function fetchImage(url, { fetchFn, signal, maxBytes, timeoutMs, allowLocalHttp }) {
+export async function fetchImage(url, { fetchFn, signal, maxBytes, timeoutMs, allowLocalHttp }) {
   const timeout = AbortSignal.timeout(timeoutMs);
   const { response } = await fetchPublicPage(
     await validatePublicHttpUrl(url, { allowLocalHttp }),

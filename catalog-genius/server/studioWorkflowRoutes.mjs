@@ -125,6 +125,43 @@ function readSettings(raw = {}) {
   };
 }
 
+/** Creates a run and its session. Used by the studio screen and by the public API. */
+export async function createStudioWorkflow({ input, services, user }) {
+  const { studioStore, workflowStore } = services;
+  const productInfo = sanitizeProductInfoInput(input.productInfo);
+  if (!productInfo.name) throw new HttpError(400, 'Enter the product name.');
+  const approvedCopy = readApprovedCopy(input.copy, productInfo);
+  // One photo shows one colour. The others are kept for the variants.
+  if (approvedCopy?.colours.length > 1) productInfo.colour = approvedCopy.colours[0];
+  const productId = input.productId ? String(input.productId) : null;
+  if (productId && !(await studioStore.getProduct(productId))) throw new HttpError(404, 'That product does not exist.');
+  const suffix = crypto.randomUUID().replaceAll('-', '').slice(0, 16);
+  const createdAt = new Date().toISOString();
+  const session = await studioStore.createSession({
+    id: `${SESSION_PREFIX}${suffix}`,
+    productId,
+    adminUserId: user.id,
+    productInfo,
+    modelUsed: getGeminiImageModel(),
+    status: 'idle',
+    createdAt,
+    updatedAt: createdAt,
+  });
+  return workflowStore.create(
+    createWorkflowRecord({
+      id: `wf_${suffix}`,
+      ownerUserId: user.id,
+      sessionId: session.id,
+      productId,
+      productInfo,
+      approvedCopy,
+      instructions: sanitizeUntrustedText(input.instructions, MAX_INSTRUCTIONS),
+      settings: readSettings(input.settings),
+      intendedUse: DEFAULT_INTENDED_USE,
+    })
+  );
+}
+
 /** Streams the run's real state. Closing the page does not stop the run; cancel does. */
 async function streamRun({ res, workflowId, services, user }) {
   let started = false;
@@ -185,39 +222,7 @@ export async function handleStudioWorkflowRoute({ method, pathName, req, res, us
 
   if (pathName === BASE && method === 'POST') {
     enforceRateLimit(user, 'studio_workflow');
-    const body = await readBody(req);
-    const productInfo = sanitizeProductInfoInput(body.productInfo);
-    if (!productInfo.name) throw new HttpError(400, 'Enter the product name.');
-    const approvedCopy = readApprovedCopy(body.copy, productInfo);
-    // One photo shows one colour. The others are kept for the variants.
-    if (approvedCopy?.colours.length > 1) productInfo.colour = approvedCopy.colours[0];
-    const productId = body.productId ? String(body.productId) : null;
-    if (productId && !(await studioStore.getProduct(productId))) throw new HttpError(404, 'That product does not exist.');
-    const suffix = crypto.randomUUID().replaceAll('-', '').slice(0, 16);
-    const createdAt = new Date().toISOString();
-    const session = await studioStore.createSession({
-      id: `${SESSION_PREFIX}${suffix}`,
-      productId,
-      adminUserId: user.id,
-      productInfo,
-      modelUsed: getGeminiImageModel(),
-      status: 'idle',
-      createdAt,
-      updatedAt: createdAt,
-    });
-    const workflow = await workflowStore.create(
-      createWorkflowRecord({
-        id: `wf_${suffix}`,
-        ownerUserId: user.id,
-        sessionId: session.id,
-        productId,
-        productInfo,
-        approvedCopy,
-        instructions: sanitizeUntrustedText(body.instructions, MAX_INSTRUCTIONS),
-        settings: readSettings(body.settings),
-        intendedUse: DEFAULT_INTENDED_USE,
-      })
-    );
+    const workflow = await createStudioWorkflow({ input: await readBody(req), services, user });
     sendJson(res, 201, { workflow: toPublicWorkflow(workflow) });
     return true;
   }
