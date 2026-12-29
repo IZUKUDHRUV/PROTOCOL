@@ -76,7 +76,7 @@ export function buildShopifyCsv(products = []) {
     const title = String(product?.generatedTitle || product?.productNameInput || 'Untitled Product').trim();
     const handle = toHandle(title || product?.id);
     const body = bodyHtml(product?.generatedDescription || product?.sellerNotes || '', product);
-    const vendor = String(product?.vendor || 'Catalog Genius').trim();
+    const vendor = String(product?.vendor || '').trim();
     const category = String(product?.generatedCategory || '').trim();
     const tags = Array.isArray(product?.generatedTags) ? product.generatedTags.join(', ') : '';
     // A product without a price stays a draft in Shopify, even if it was published here.
@@ -209,7 +209,7 @@ export async function exportProductsToShopify({
         product: {
           title: product.generatedTitle || product.productNameInput,
           body_html: bodyHtml(product.generatedDescription, product),
-          vendor: brandAttr || 'Catalog Genius',
+          vendor: brandAttr || '',
           product_type:
             String(product.generatedCategory || '').split('>').pop()?.trim() || 'General',
           tags: Array.isArray(product.generatedTags)

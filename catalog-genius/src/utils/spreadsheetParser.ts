@@ -9,6 +9,7 @@ export type CatalogColumnField =
   | 'material'
   | 'sku'
   | 'price'
+  | 'stock'
   | 'variants'
   | 'imageUrl'
   | 'instructions';
@@ -18,49 +19,44 @@ export interface ParsedSpreadsheet {
   format: 'csv' | 'xlsx';
   headers: string[];
   rows: string[][];
+  /** Line of each row in the file, counting the header as line 1. */
+  rowNumbers: number[];
   suggestedMapping: Record<number, CatalogColumnField>;
 }
 
-const HEADER_MATCHERS: Array<{ field: CatalogColumnField; pattern: RegExp }> = [
-  { field: 'name', pattern: /^(product\s*)?(name|title)$/i },
-  { field: 'brand', pattern: /^(brand|vendor|manufacturer)$/i },
-  { field: 'category', pattern: /^(category|product\s*type|type)$/i },
-  { field: 'description', pattern: /^(description|body|details|notes)$/i },
+/** The first rule that fits wins, so specific headers come before the general name rule. */
+const HEADER_RULES: Array<{ field: CatalogColumnField; pattern: RegExp }> = [
+  // Known columns that look like another field, for example in a Shopify export.
+  { field: 'ignore', pattern: /\b(seo|meta|alt|compare|supplier|customer|tracker|policy|status|minimum|reorder)\b/i },
+  { field: 'sku', pattern: /\bsku\b|stock\s*keeping|item\s*code/i },
+  { field: 'imageUrl', pattern: /image|photo|picture/i },
+  { field: 'brand', pattern: /\b(brand|vendor|manufacturer)\b/i },
+  { field: 'category', pattern: /categor(y|ies)|product\s*type|^type$/i },
+  { field: 'price', pattern: /\bprice\b|\bmrp\b|^cost$/i },
+  { field: 'stock', pattern: /\b(stock|inventory|qty|quantity)\b/i },
+  { field: 'colour', pattern: /^colou?r(\s*name)?$/i },
+  { field: 'material', pattern: /^(material|fabric)(\s*name)?$/i },
+  { field: 'variants', pattern: /^(variants?|options?|size)(\s*name)?$/i },
+  { field: 'description', pattern: /description|^(body|details|notes)\b/i },
   { field: 'specs', pattern: /^(spec(ification)?s?|attributes|features)$/i },
-  { field: 'colour', pattern: /^(colou?r)$/i },
-  { field: 'material', pattern: /^(material|fabric)$/i },
-  { field: 'sku', pattern: /^(sku|variant\s*sku|item\s*code)$/i },
-  { field: 'price', pattern: /^(price|variant\s*price|mrp|cost)$/i },
-  { field: 'variants', pattern: /^(variants?|options?|size)$/i },
-  { field: 'imageUrl', pattern: /^(image(\s*src|\s*url)?|reference\s*image(\s*url)?)$/i },
-  { field: 'instructions', pattern: /^(instructions?|prompt|notes)$/i },
+  { field: 'instructions', pattern: /^(instructions?|prompt)$/i },
+  { field: 'name', pattern: /\b(name|title)\b|^product$/i },
 ];
 
 export function suggestColumnMapping(headers: string[]): Record<number, CatalogColumnField> {
-  const mapping: Record<number, CatalogColumnField> = {};
-  headers.forEach((h, idx) => {
-    const clean = h.trim();
-    const matched = HEADER_MATCHERS.find((m) => m.pattern.test(clean));
-    if (matched) {
-      mapping[idx] = matched.field;
-    } else if (/name|title/i.test(clean)) {
-      mapping[idx] = 'name';
-    } else if (/price/i.test(clean)) {
-      mapping[idx] = 'price';
-    } else if (/image|photo/i.test(clean)) {
-      mapping[idx] = 'imageUrl';
-    } else {
-      mapping[idx] = 'ignore';
-    }
-  });
-  return mapping;
+  return Object.fromEntries(
+    headers.map((header, idx) => {
+      const clean = header.replace(/_+/g, ' ').trim();
+      return [idx, HEADER_RULES.find((rule) => rule.pattern.test(clean))?.field ?? 'ignore'];
+    })
+  );
 }
 
 export function parseCsvText(csvText: string, fileName = 'upload.csv'): ParsedSpreadsheet {
   const lines = csvText
     .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+    .map((text, i) => ({ text: text.trim(), number: i + 1 }))
+    .filter((line) => Boolean(line.text));
   if (lines.length < 2) {
     throw new Error('Spreadsheet must include a header row and at least one data row.');
   }
@@ -87,13 +83,14 @@ export function parseCsvText(csvText: string, fileName = 'upload.csv'): ParsedSp
     return out;
   };
 
-  const headers = parseLine(lines[0]);
-  const rows = lines.slice(1).map(parseLine);
+  const headers = parseLine(lines[0].text);
+  const rows = lines.slice(1).map((line) => parseLine(line.text));
   return {
     fileName,
     format: 'csv',
     headers,
     rows,
+    rowNumbers: lines.slice(1).map((line) => line.number),
     suggestedMapping: suggestColumnMapping(headers),
   };
 }
@@ -166,7 +163,8 @@ export async function parseXlsxFile(file: File): Promise<ParsedSpreadsheet> {
 
   const sheetDoc = new DOMParser().parseFromString(sheetXml, 'application/xml');
   const parsedRows: string[][] = [];
-  sheetDoc.querySelectorAll('row').forEach((rowEl) => {
+  const lineNumbers: number[] = [];
+  sheetDoc.querySelectorAll('row').forEach((rowEl, position) => {
     const rowArr: string[] = [];
     rowEl.querySelectorAll('c').forEach((cell) => {
       const ref = cell.getAttribute('r') || '';
@@ -180,6 +178,7 @@ export async function parseXlsxFile(file: File): Promise<ParsedSpreadsheet> {
     });
     if (rowArr.some((cell) => Boolean(cell))) {
       parsedRows.push(rowArr);
+      lineNumbers.push(Number(rowEl.getAttribute('r')) || position + 1);
     }
   });
 
@@ -194,6 +193,7 @@ export async function parseXlsxFile(file: File): Promise<ParsedSpreadsheet> {
     format: 'xlsx',
     headers,
     rows,
+    rowNumbers: lineNumbers.slice(1),
     suggestedMapping: suggestColumnMapping(headers),
   };
 }

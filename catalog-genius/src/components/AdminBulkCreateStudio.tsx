@@ -1,20 +1,22 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
   Download,
   FileSpreadsheet,
   Globe,
   Layers,
   Loader2,
-  RefreshCw,
   Search,
   Sparkles,
   Upload,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { checkBulkRow, CREDITS_PER_LISTING, findRepeats, MAX_BULK_ROWS } from '../../shared/bulkRows.mjs';
+import type { BulkDraftItem, BulkJob, BulkJobItem, BulkRowPayload } from '../types/bulk';
 import { ProductListing } from '../types/catalog';
+import { columnWarnings, rowFromProduct, rowsFromSpreadsheet } from '../utils/bulkRows';
 import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
+import { BulkJobRow } from './bulk/BulkJobRow';
+import { BulkQueueChecks } from './bulk/BulkQueueChecks';
 import { ImageRightsForm } from './ImageRightsForm';
 import {
   CatalogColumnField,
@@ -25,19 +27,8 @@ import {
 
 interface BulkCreateStudioProps {
   products: ProductListing[];
-  onRefreshProducts?: () => void;
+  onProductUpdated: (product: ProductListing) => void;
   onToast: (msg: string) => void;
-}
-
-interface BulkDraftItem {
-  name: string;
-  description: string;
-  category: string;
-  vendor: string;
-  price: string;
-  sku: string;
-  imageUrl?: string;
-  approved?: boolean;
 }
 
 const STYLE_TEMPLATES = [
@@ -58,6 +49,7 @@ const COLUMN_FIELD_OPTIONS: Array<{ value: CatalogColumnField; label: string }> 
   { value: 'material', label: 'Material' },
   { value: 'sku', label: 'SKU' },
   { value: 'price', label: 'Price' },
+  { value: 'stock', label: 'Stock' },
   { value: 'variants', label: 'Variants' },
   { value: 'imageUrl', label: 'Reference Image URL' },
   { value: 'instructions', label: 'Additional Instructions' },
@@ -65,6 +57,7 @@ const COLUMN_FIELD_OPTIONS: Array<{ value: CatalogColumnField; label: string }> 
 
 export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
   products,
+  onProductUpdated,
   onToast,
 }) => {
   const [draftItems, setDraftItems] = useState<BulkDraftItem[]>([]);
@@ -81,7 +74,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
   const [rights, setRights] = useState(EMPTY_RIGHTS);
 
   // Uploaded files need an answer. Links are checked by the server, and saved photos keep their own record.
-  const isUpload = (item: BulkDraftItem) =>
+  const isUpload = (item: { imageUrl?: string }) =>
     Boolean(item.imageUrl?.startsWith('data:')) &&
     !products.some((p) =>
       p.images.some((img) => img.url === item.imageUrl && img.rights && img.rights.basis !== 'UNCONFIRMED')
@@ -107,27 +100,10 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
   >([]);
   const [refNotice, setRefNotice] = useState<string | null>(null);
 
-  const [jobs, setJobs] = useState<
-    Array<{
-      id: string;
-      createdAt: string;
-      styleTemplate: string;
-      totalCount: number;
-      succeededCount: number;
-      failedCount: number;
-      creditsConsumed: number;
-      items: Array<{
-        index: number;
-        productId?: string;
-        name: string;
-        status: 'completed' | 'failed';
-        error?: string;
-        seoTitle?: string;
-        tags?: string[];
-        photoNote?: string;
-      }>;
-    }>
-  >([]);
+  const [jobs, setJobs] = useState<BulkJob[]>([]);
+  const [retrying, setRetrying] = useState<number | null>(null);
+  // Uploaded photos are too large for the saved job, so a retry in this visit takes them from here.
+  const sentUploads = useRef(new Map<string, BulkRowPayload>());
 
   const loadJobs = useCallback(async () => {
     try {
@@ -158,18 +134,23 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
       const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
       next.push({
         name: cleanName || 'New Product',
-        description: `Uploaded via Bulk AI Catalog Studio (${file.name})`,
-        category: 'General',
-        vendor: 'Catalog Genius',
-        price: '₹999',
-        sku: `BULK-${Date.now().toString().slice(-4)}-${next.length + 1}`,
+        description: '',
+        category: '',
+        vendor: '',
+        price: '',
+        stock: '',
+        sku: '',
         imageUrl: dataUrl,
-        approved: true,
+        duplicateAction: 'skip',
       });
     }
     setDraftItems((prev) => [...prev, ...next]);
     if (next.length > 0) setRights(EMPTY_RIGHTS); // New photos need their own answer.
-    onToast(`Queued ${next.length} image(s) for bulk creation.`);
+    onToast(
+      files.length > 30
+        ? `Queued ${next.length} image(s). Only the first 30 of ${files.length} files were read. Add the others separately.`
+        : `Queued ${next.length} image(s) for bulk creation.`
+    );
   };
 
   const handleSpreadsheetUpload = async (file?: File | null) => {
@@ -188,34 +169,11 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
 
   const applyMappedSpreadsheet = () => {
     if (!parsedSheet) return;
-    const mapped: BulkDraftItem[] = parsedSheet.rows
-      .map((row, idx) => {
-        const record: Record<string, string> = {};
-        row.forEach((val, colIdx) => {
-          const field = columnMapping[colIdx];
-          if (field && field !== 'ignore' && val) {
-            record[field] = record[field] ? `${record[field]} · ${val}` : val;
-          }
-        });
-        const extraSpecs = [record.specs, record.colour, record.material, record.variants, record.instructions]
-          .filter(Boolean)
-          .join(' | ');
-        return {
-          name: record.name || '',
-          description: [record.description, extraSpecs].filter(Boolean).join('\n'),
-          category: record.category || 'General',
-          vendor: record.brand || 'Catalog Genius',
-          price: record.price || '₹999',
-          sku: record.sku || `SHEET-${idx + 1}`,
-          imageUrl: record.imageUrl || '',
-          approved: true,
-        };
-      })
-      .filter((item) => Boolean(item.name));
-
+    const mapped = rowsFromSpreadsheet(parsedSheet, columnMapping);
+    const unnamed = mapped.filter((item) => !item.name).length;
     setDraftItems((prev) => [...prev, ...mapped]);
     setParsedSheet(null);
-    onToast(`Mapped and queued ${mapped.length} product(s) from spreadsheet.`);
+    onToast(`Queued ${mapped.length} row(s) from the spreadsheet.${unnamed ? ` ${unnamed} without a product name.` : ''}`);
   };
 
   const handleDiscoverReferences = async () => {
@@ -246,26 +204,26 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
   };
 
   const handleLoadExistingProducts = () => {
-    const mapped: BulkDraftItem[] = products.slice(0, 10).map((p) => ({
-      name: p.generatedTitle || p.productNameInput || 'Untitled',
-      description: p.generatedDescription || p.sellerNotes || '',
-      category: p.generatedCategory || 'General',
-      vendor: p.vendor || 'Catalog Genius',
-      price: p.askingPrice || '₹999',
-      sku: p.sku || p.id,
-      imageUrl: p.images?.[0]?.url || '',
-      approved: true,
-    }));
-    setDraftItems(mapped);
-    onToast(`Loaded ${mapped.length} existing catalog item(s) into Bulk Studio.`);
+    const queued = new Set(draftItems.map((item) => item.productId));
+    const mapped = products.filter((p) => !queued.has(p.id)).slice(0, 10).map(rowFromProduct);
+    setDraftItems((prev) => [...prev, ...mapped]);
+    onToast(`Queued ${mapped.length} of your ${products.length} catalog products.${mapped.length ? ' Choose what to do with them below.' : ''}`);
   };
 
-  const handleRunBulk = async (itemsToRun = draftItems) => {
-    if (itemsToRun.length === 0 || running || (itemsToRun.some(isUpload) && !confirmation)) return;
+  /** The product list belongs to the page, so it has to hear about what the server saved. */
+  const refreshSaved = async (items: BulkJobItem[]) => {
+    const ids = new Set(items.flatMap((item) => (item.productId ? [item.productId] : [])));
+    if (ids.size === 0) return;
+    const latest = await api.listProducts();
+    latest.filter((p) => ids.has(p.id)).reverse().forEach(onProductUpdated);
+  };
+
+  const handleRunBulk = async () => {
+    if (!canRun) return;
     setRunning(true);
     try {
       const selectedRef = discoveredRefs.find((r) => r.selected);
-      const enriched = itemsToRun.map((item) => ({
+      const enriched: BulkRowPayload[] = draftItems.map((item) => ({
         ...item,
         imageUrl: item.imageUrl || selectedRef?.imageUrl || undefined,
         sourceUrl: item.imageUrl ? undefined : selectedRef?.sourceUrl,
@@ -281,10 +239,17 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
         setRemainingCredits(res.remainingCredits);
       }
       if (res.job) {
-        setJobs((prev) => [res.job!, ...prev]);
+        const { job } = res;
+        sentUploads.current.clear();
+        enriched.forEach((item, i) => {
+          if (isUpload(item)) sentUploads.current.set(`${job.id}:${i}`, item);
+        });
+        setJobs((prev) => [job, ...prev]);
+        setDraftItems([]); // Running the same queue twice would make the products twice.
         onToast(
-          `Bulk Orchestrator finished: ${res.job.succeededCount}/${res.job.totalCount} succeeded (${res.job.creditsConsumed} credits used).`
+          `Saved ${job.succeededCount} of ${job.totalCount} as drafts or updates. Skipped ${job.skippedCount ?? 0}, failed ${job.failedCount} (${job.creditsConsumed} credits used).`
         );
+        await refreshSaved(job.items);
       }
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Bulk Create failed.');
@@ -293,8 +258,30 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
     }
   };
 
+  const handleRetryRow = async (jobId: string, item: BulkJobItem, changes: Partial<BulkDraftItem>) => {
+    setRetrying(item.index);
+    try {
+      const { imageUrl, rightsConfirmation } = sentUploads.current.get(`${jobId}:${item.index}`) || {};
+      const res = await api.retryBulkRow(jobId, item.index, { ...(imageUrl && { imageUrl, rightsConfirmation }), ...changes });
+      setJobs((prev) => prev.map((job) => (job.id === jobId ? res.job : job)));
+      setRemainingCredits(res.remainingCredits);
+      onToast(res.item.status === 'failed' ? `Still failed: ${res.item.error}` : `${res.item.name}: ${res.item.status}.`);
+      await refreshSaved([res.item]);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'The retry failed.');
+    } finally {
+      setRetrying(null);
+    }
+  };
+
   const latestJob = jobs[0];
-  const estimatedCost = draftItems.length * 2;
+  const repeats = useMemo(() => findRepeats(draftItems, products), [draftItems, products]);
+  const runCount = draftItems.filter(
+    (item, i) => checkBulkRow(item).problems.length === 0 && !(repeats[i] && item.duplicateAction === 'skip')
+  ).length;
+  const tooMany = draftItems.length > MAX_BULK_ROWS;
+  const canRun = draftItems.length > 0 && !running && !tooMany && !(hasUploads && !confirmation);
+  const estimatedCost = runCount * CREDITS_PER_LISTING;
 
   const handleExportLatestCsv = () => {
     if (!latestJob) return;
@@ -305,7 +292,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
         .map((i) => {
           const handle = i.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           const tags = (i.tags || []).join(', ');
-          return `"${handle}","${i.name.replace(/"/g, '""')}","<p>${(i.seoTitle || i.name).replace(/"/g, '""')}</p>","Catalog Genius","${tags}","draft"`;
+          return `"${handle}","${i.name.replace(/"/g, '""')}","<p>${(i.seoTitle || i.name).replace(/"/g, '""')}</p>","","${tags}","draft"`;
         }),
     ];
     const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
@@ -368,7 +355,10 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
                 type="file"
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="hidden"
-                onChange={(e) => handleSpreadsheetUpload(e.target.files?.[0])}
+                onChange={(e) => {
+                  handleSpreadsheetUpload(e.target.files?.[0]);
+                  e.target.value = ''; // Lets the same file be chosen again.
+                }}
               />
             </label>
           </div>
@@ -414,6 +404,9 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
                 </label>
               ))}
             </div>
+            {columnWarnings(parsedSheet.headers, columnMapping).map((warning) => (
+              <p key={warning} role="alert" className="rounded-lg border border-gold bg-gold-tint p-3 text-xs text-warning">{warning}</p>
+            ))}
           </div>
         )}
 
@@ -453,6 +446,20 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
           </label>
         </div>
 
+        <BulkQueueChecks
+          items={draftItems}
+          repeats={repeats}
+          disabled={running}
+          onSetAction={(indexes, duplicateAction) =>
+            setDraftItems((prev) => prev.map((item, i) => (indexes.includes(i) ? { ...item, duplicateAction } : item)))
+          }
+        />
+        {tooMany && (
+          <p role="alert" className="text-xs text-danger">
+            A batch can have up to {MAX_BULK_ROWS} rows. This queue has {draftItems.length}, so split the file.
+          </p>
+        )}
+
         {hasUploads && <ImageRightsForm value={rights} onChange={setRights} disabled={running} />}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -480,8 +487,8 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
             )}
             <button
               type="button"
-              disabled={running || draftItems.length === 0 || (hasUploads && !confirmation)}
-              onClick={() => handleRunBulk(draftItems)}
+              disabled={!canRun}
+              onClick={handleRunBulk}
               className="inline-flex items-center gap-2 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
               {running ? (
@@ -489,7 +496,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Orchestrating...
                 </>
               ) : (
-                `Run Orchestrator (${draftItems.length} items · Est. ${estimatedCost} credits)`
+                `Run Orchestrator (${runCount} of ${draftItems.length} rows · up to ${estimatedCost} credits)`
               )}
             </button>
           </div>
@@ -594,28 +601,6 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               Batch Results ({latestJob.id}) — {latestJob.styleTemplate}
             </h3>
             <div className="flex items-center gap-2">
-              {latestJob.failedCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleRunBulk(
-                      latestJob.items
-                        .filter((i) => i.status === 'failed')
-                        .map((i) => ({
-                          name: i.name,
-                          description: '',
-                          category: 'General',
-                          vendor: 'Catalog Genius',
-                          price: '₹999',
-                          sku: `RETRY-${i.index + 1}`,
-                        }))
-                    )
-                  }
-                  className="inline-flex items-center gap-1 rounded-full border border-gold px-3 py-1.5 text-xs font-medium text-warning"
-                >
-                  <RefreshCw className="h-3 w-3" /> Retry Failed
-                </button>
-              )}
               <button
                 type="button"
                 onClick={handleExportLatestCsv}
@@ -627,28 +612,14 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
           </div>
           <div className="divide-y divide-line rounded-lg border border-line text-sm">
             {latestJob.items.map((item) => (
-              <div key={`${latestJob.id}-${item.index}`} className="cg-row-arrive flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <div>
-                  <p className="font-medium">{item.name}</p>
-                  {item.error ? (
-                    <p className="text-[11px] text-danger">{item.error}</p>
-                  ) : (
-                    <p className="text-[11px] text-muted">
-                      SEO: {item.seoTitle} • Tags: {(item.tags || []).slice(0, 4).join(', ')}
-                    </p>
-                  )}
-                  {item.photoNote && <p className="text-[11px] text-warning">Photo not added. {item.photoNote}</p>}
-                </div>
-                {item.status === 'completed' ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Completed
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-danger">
-                    <AlertTriangle className="h-3.5 w-3.5" /> Failed
-                  </span>
-                )}
-              </div>
+              <BulkJobRow
+                key={`${latestJob.id}-${item.index}`}
+                item={item}
+                hasPhotoInMemory={sentUploads.current.has(`${latestJob.id}:${item.index}`)}
+                busy={retrying === item.index}
+                disabled={retrying !== null || running}
+                onRetry={(changes) => handleRetryRow(latestJob.id, item, changes)}
+              />
             ))}
           </div>
         </div>

@@ -726,7 +726,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                           <td className="px-3 py-3">
                             <input
                               type="text"
-                              defaultValue={p.askingPrice}
+                              defaultValue={resolvePriceCents(p) > 0 ? p.askingPrice : ''}
+                              placeholder="Price needed"
                               onBlur={(e) => {
                                 const val = e.target.value.trim();
                                 if (val && val !== p.askingPrice) {
@@ -888,7 +889,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       )}
 
       {activeTab === 'bulk-create' && (
-        <AdminBulkCreateStudio products={products} onToast={onToast} />
+        <AdminBulkCreateStudio products={products} onProductUpdated={onProductUpdated} onToast={onToast} />
       )}
 
       {activeTab === 'pricing' && (

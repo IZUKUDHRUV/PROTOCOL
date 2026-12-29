@@ -557,15 +557,20 @@ export default async function handler(req, res) {
       return leftOut.length ? { ...hydrated, photosLeftOut: leftOut } : hydrated;
     };
 
-    const updateProduct = async (productId, patch) => {
+    const updateProduct = async (productId, patch, { leaveOutRestricted = false } = {}) => {
       const find = () => {
         const index = state.products.findIndex((p) => p.id === productId);
         if (index === -1) throw new HttpError(404, 'Product not found.');
         return index;
       };
       const { images: incoming, ...fields } = patch || {};
+      let leftOut = [];
       if (Array.isArray(incoming)) {
-        fields.images = (await settleImages({ existing: state.products[find()].images, incoming })).images;
+        ({ images: fields.images, leftOut } = await settleImages({
+          existing: state.products[find()].images,
+          incoming,
+          leaveOutRestricted,
+        }));
       }
       const idx = find();
       const updated = applyProductPatch(state.products[idx], fields);
@@ -577,7 +582,7 @@ export default async function handler(req, res) {
         actorUser: user,
         mediaStorage: studioMediaStorage,
       });
-      return hydrated;
+      return leftOut.length ? { ...hydrated, photosLeftOut: leftOut } : hydrated;
     };
 
     // ---- AI PRODUCT STUDIO (Gemini SDK) ----
@@ -636,6 +641,7 @@ export default async function handler(req, res) {
       saveState: commit,
       listAllProducts: async () => [...state.products].reverse(),
       createOrUpdateProduct: (prod) => createProduct(prod, { leaveOutRestricted: true }),
+      updateProduct: (id, patch) => updateProduct(id, patch, { leaveOutRestricted: true }),
       restoreProductSnapshot: async (snapshot) => {
         const idx = state.products.findIndex((p) => p.id === snapshot.id);
         if (idx >= 0) {

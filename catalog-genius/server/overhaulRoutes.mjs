@@ -15,6 +15,7 @@ import {
   generateGroundedProductListing,
   summarizeProductReviews,
 } from './listingGenerator.mjs';
+import { parseStock } from '../shared/bulkRows.mjs';
 import { formatPaise, parsePrice } from '../shared/price.mjs';
 import { isProduction } from './runtimeEnv.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
@@ -223,6 +224,11 @@ export async function handleAuthenticatedOverhaulRoute({
         failedRows.push({ index: i + 1, name, error: parsedPrice.error });
         continue;
       }
+      const stock = parseStock(row.stock ?? row.stockQty);
+      if (!stock.ok) {
+        failedRows.push({ index: i + 1, name, error: stock.error });
+        continue;
+      }
       try {
         // Generate listing sequentially to avoid bursting external AI rate limits
         const gen = await generateGroundedProductListing({
@@ -240,9 +246,9 @@ export async function handleAuthenticatedOverhaulRoute({
           id: `batch-${Date.now()}-${i}-${crypto.randomBytes(2).toString('hex')}`,
           productNameInput: name,
           sellerNotes: String(row.description || row.notes || ''),
-          askingPrice: formatPaise(parsedPrice.paise),
+          askingPrice: parsedPrice.paise ? formatPaise(parsedPrice.paise) : '',
           priceCents: parsedPrice.paise,
-          stockQty: Math.max(0, Math.floor(Number(row.stock || row.stockQty || 5) || 5)),
+          stockQty: stock.qty,
           marketplace: 'shopify',
           tone: 'balanced',
           images: row.imageUrl
@@ -271,7 +277,7 @@ export async function handleAuthenticatedOverhaulRoute({
           translations: gen.translations,
           listingConfidenceNotes: gen.listingConfidenceNotes,
           approvalStatus: 'generated',
-          suggestedPriceRange: `₹${Math.round(priceNum * 0.85)} – ₹${Math.round(priceNum * 1.15)}`,
+          suggestedPriceRange: priceNum ? `₹${Math.round(priceNum * 0.85)} – ₹${Math.round(priceNum * 1.15)}` : 'Not estimated',
           authenticity: {
             status: row.imageUrl ? 'Needs review' : 'Needs review',
             summary: 'Batch imported listing awaiting photo verification.',

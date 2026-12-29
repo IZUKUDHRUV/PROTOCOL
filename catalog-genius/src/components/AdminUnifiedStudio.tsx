@@ -1105,7 +1105,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                   {previewPlatform === 'shopify' ? (
                     <p className="font-mono text-[11px] text-espresso">
                       Shopify Product • Title: {activeListing.generatedTitle} • Vendor:{' '}
-                      {activeListing.vendor || 'Catalog Genius'} • Type:{' '}
+                      {activeListing.vendor || 'No brand'} • Type:{' '}
                       {activeListing.productType || activeListing.generatedCategory} • Images:{' '}
                       {activeListing.images.length} • Status:{' '}
                       {activeListing.isPublished ? 'active' : 'draft'}

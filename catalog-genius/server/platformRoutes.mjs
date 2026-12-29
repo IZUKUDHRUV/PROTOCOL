@@ -6,8 +6,8 @@ import {
   ensurePlatformState,
   evaluateImageQuality,
   matchCatalogProducts,
-  runBulkCreateJob,
 } from './platformEngine.mjs';
+import { retryBulkRow, runBulkCreateJob } from './services/bulkCreate.mjs';
 import { discoverProductReferences, planOrchestrationSteps } from './orchestrator.mjs';
 
 export async function handlePlatformAdminRoute({
@@ -22,6 +22,7 @@ export async function handlePlatformAdminRoute({
   saveState,
   listAllProducts,
   createOrUpdateProduct,
+  updateProduct,
   restoreProductSnapshot,
 }) {
   const isPlatformPath =
@@ -47,6 +48,7 @@ export async function handlePlatformAdminRoute({
   }
 
   const platform = ensurePlatformState(state);
+  const bulkServices = { platform, listProducts: listAllProducts, createProduct: createOrUpdateProduct, updateProduct, user };
 
   // 1. Smart Product Identification
   if (method === 'POST' && pathName === '/api/admin/products/smart-match') {
@@ -155,14 +157,10 @@ export async function handlePlatformAdminRoute({
       return true;
     }
     try {
-      const existingProducts = await listAllProducts();
       const job = await runBulkCreateJob({
+        ...bulkServices,
         items,
         styleTemplate: String(body?.styleTemplate || 'white-background'),
-        platform,
-        existingProducts,
-        createProductFn: createOrUpdateProduct,
-        user,
       });
       appendActivityHistory(platform, {
         action: 'bulk_create_job',
@@ -180,6 +178,20 @@ export async function handlePlatformAdminRoute({
         code: err?.code,
       });
     }
+    return true;
+  }
+
+  const retryMatch = /^\/api\/admin\/bulk-jobs\/([\w-]+)\/rows\/(\d+)\/retry$/.exec(pathName);
+  if (method === 'POST' && retryMatch) {
+    const body = await readBody(req, 10 * 1024 * 1024);
+    const { job, item } = await retryBulkRow({
+      ...bulkServices,
+      jobId: retryMatch[1],
+      index: Number(retryMatch[2]),
+      changes: body?.row,
+    });
+    await saveState(state);
+    sendJson(res, 200, { job, item, remainingCredits: platform.billing.remainingCredits });
     return true;
   }
 
@@ -302,14 +314,10 @@ export async function handlePlatformAdminRoute({
       return true;
     }
     try {
-      const existingProducts = await listAllProducts();
       const job = await runBulkCreateJob({
+        ...bulkServices,
         items,
         styleTemplate: String(body?.styleTemplate || 'white-background'),
-        platform,
-        existingProducts,
-        createProductFn: createOrUpdateProduct,
-        user,
       });
       appendActivityHistory(platform, {
         action: 'ai_orchestrator_batch',

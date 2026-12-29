@@ -84,7 +84,7 @@ function buildOfflineListing({
 }) {
   const cleanName = cleanStr(productNameInput, 140) || 'Catalog Product';
   const cleanNotes = cleanStr(sellerNotes, 1500);
-  const cleanVendor = cleanStr(vendor, 80) || 'Catalog Genius';
+  const cleanVendor = cleanStr(vendor, 80);
   const cleanCategory = cleanStr(category, 120) || 'Featured Catalog > General';
   const cleanType = cleanCategory.split('>').pop()?.trim() || 'General';
   const attrs = parseSuppliedAttributes(cleanNotes, attributes);
@@ -97,12 +97,12 @@ function buildOfflineListing({
   });
 
   const baseDesc = cleanNotes
-    ? `${cleanName} crafted by ${cleanVendor}. ${cleanNotes}`
+    ? `${cleanName}${cleanVendor ? ` crafted by ${cleanVendor}` : ''}. ${cleanNotes}`
     : `${cleanName} curated for commerce storefront presentation. Review specifications before final publication.`;
 
   const highlights = [
     `Verified product name: ${cleanName}`,
-    ...(cleanVendor && cleanVendor !== 'Catalog Genius' ? [`Brand / Vendor: ${cleanVendor}`] : []),
+    ...(cleanVendor ? [`Brand / Vendor: ${cleanVendor}`] : []),
     ...attrs.slice(0, 3).map((a) => `${a.key}: ${a.value}`),
     ...(cleanNotes ? [`Seller summary: ${cleanNotes.slice(0, 140)}`] : []),
   ].slice(0, 5);
@@ -114,7 +114,7 @@ function buildOfflineListing({
     .slice(0, 5);
   const generatedTags = Array.from(new Set([...words, cleanType.toLowerCase(), 'shopify-ready'])).slice(0, 8);
 
-  const seoTitle = `${cleanName} | ${cleanVendor}`.slice(0, 70);
+  const seoTitle = [cleanName, cleanVendor].filter(Boolean).join(' | ').slice(0, 70);
   const seoDescription = baseDesc.slice(0, 158);
   const imageAltTexts = (Array.isArray(images) ? images : []).map((img, i) => ({
     imageId: img.id,
@@ -127,20 +127,20 @@ function buildOfflineListing({
   if (language === 'hi') {
     translations.hi = {
       title: `${cleanName} — प्रीमियम कैटलॉग उत्पाद`,
-      shortDescription: `${cleanVendor} द्वारा प्रस्तुत ${cleanName}। केवल सत्यापित उत्पाद विवरण शामिल हैं।`,
+      shortDescription: `${cleanVendor ? `${cleanVendor} द्वारा प्रस्तुत ` : ''}${cleanName}। केवल सत्यापित उत्पाद विवरण शामिल हैं।`,
       description: `${baseDesc}\n\nमुख्य विशेषताएँ:\n${highlights.map((h) => `• ${h}`).join('\n')}`,
       highlights: highlights.map((h) => `• ${h}`),
-      seoTitle: `${cleanName} | ${cleanVendor}`.slice(0, 70),
-      seoDescription: `${cleanName} — ${cleanVendor}`.slice(0, 155),
+      seoTitle,
+      seoDescription: [cleanName, cleanVendor].filter(Boolean).join(' — ').slice(0, 155),
     };
   } else if (language === 'kn') {
     translations.kn = {
       title: `${cleanName} — ಪ್ರೀಮಿಯಂ ಕ್ಯಾಟಲಾಗ್ ಉತ್ಪನ್ನ`,
-      shortDescription: `${cleanVendor} ಅವರಿಂದ ${cleanName}. ಪರಿಶೀಲಿಸಿದ ಉತ್ಪನ್ನ ವಿವರಗಳು ಮಾತ್ರ.`,
+      shortDescription: `${cleanVendor ? `${cleanVendor} ಅವರಿಂದ ` : ''}${cleanName}. ಪರಿಶೀಲಿಸಿದ ಉತ್ಪನ್ನ ವಿವರಗಳು ಮಾತ್ರ.`,
       description: `${baseDesc}\n\nಪ್ರಮುಖ ಅಂಶಗಳು:\n${highlights.map((h) => `• ${h}`).join('\n')}`,
       highlights: highlights.map((h) => `• ${h}`),
-      seoTitle: `${cleanName} | ${cleanVendor}`.slice(0, 70),
-      seoDescription: `${cleanName} — ${cleanVendor}`.slice(0, 155),
+      seoTitle,
+      seoDescription: [cleanName, cleanVendor].filter(Boolean).join(' — ').slice(0, 155),
     };
   }
 

@@ -263,19 +263,21 @@ export function createRequestHandler(db, options = {}) {
     return leftOut.length ? { ...saved, photosLeftOut: leftOut } : saved;
   }
 
-  async function updateProduct(productId, patch, user) {
+  async function updateProduct(productId, patch, user, { leaveOutRestricted = false } = {}) {
     const read = () => {
       const row = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
       if (!row) throw new HttpError(404, 'Product not found.');
       return rowToProduct(row);
     };
     const { images: incoming, ...fields } = patch || {};
+    let leftOut = [];
     if (Array.isArray(incoming)) {
-      fields.images = (await settleImages({ existing: read().images, incoming, user })).images;
+      ({ images: fields.images, leftOut } = await settleImages({ existing: read().images, incoming, user, leaveOutRestricted }));
     }
     // Read again after the licence check: an order may have changed the stock meanwhile.
     saveProduct(applyProductPatch(read(), fields), false);
-    return readSavedProduct(productId, user);
+    const saved = await readSavedProduct(productId, user);
+    return leftOut.length ? { ...saved, photosLeftOut: leftOut } : saved;
   }
 
   return async function handleRequest(req, res) {
@@ -591,6 +593,7 @@ export function createRequestHandler(db, options = {}) {
         listAllProducts: async () =>
           db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
         createOrUpdateProduct: (prod) => createProduct(prod, user, { leaveOutRestricted: true }),
+        updateProduct: (id, patch) => updateProduct(id, patch, user, { leaveOutRestricted: true }),
         restoreProductSnapshot: async (snapshot) => snapshot,
       });
       if (platformHandled) return;

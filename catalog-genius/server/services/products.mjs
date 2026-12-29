@@ -27,14 +27,14 @@ const isBlank = (value) => value === undefined || value === null || String(value
 /** Validates and completes a new product. Both backends store exactly this record. */
 export function buildProductRecord(input = {}) {
   const p = input && typeof input === 'object' ? input : {};
-  let askingPrice = '₹0.00';
+  let askingPrice = ''; // No price yet, which is not the same as a price of ₹0.
   let priceCents = 0;
   if (!isBlank(p.askingPrice)) {
     askingPrice = String(p.askingPrice).trim();
     priceCents = requirePrice(askingPrice);
   } else if (p.priceCents !== undefined && p.priceCents !== null) {
     priceCents = requireCents(p.priceCents);
-    askingPrice = formatPaise(priceCents);
+    askingPrice = priceCents ? formatPaise(priceCents) : '';
   }
 
   const record = {

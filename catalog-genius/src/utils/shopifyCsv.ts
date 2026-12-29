@@ -161,7 +161,7 @@ export function buildShopifyCsv(
     const skuAttr =
       product.sku ||
       product.attributes.find((a) => /sku|serial|style/i.test(a.key))?.value;
-    const vendor = brandAttr || 'Catalog Genius';
+    const vendor = brandAttr || '';
     const type =
       product.productType || product.generatedCategory.split('>').pop()?.trim() || 'General';
     const basePrice = formatShopifyPrice(product.askingPrice, product.priceCents);

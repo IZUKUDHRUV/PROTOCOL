@@ -1,4 +1,5 @@
 import type { StorefrontDesign } from '../../shared/storefrontDesign.mjs';
+import type { BulkJob, BulkJobItem, BulkRowPayload } from '../types/bulk';
 import {
   AdminImageDisclosureRecord,
   AdminUserRecord,
@@ -792,69 +793,18 @@ export const api = {
     });
   },
 
-  async getBulkJobs(): Promise<{
-    jobs: Array<{
-      id: string;
-      createdAt: string;
-      styleTemplate: string;
-      totalCount: number;
-      succeededCount: number;
-      failedCount: number;
-      creditsConsumed: number;
-      items: Array<{
-        index: number;
-        productId?: string;
-        name: string;
-        status: 'completed' | 'failed';
-        error?: string;
-        seoTitle?: string;
-        tags?: string[];
-        photoNote?: string;
-      }>;
-    }>;
-    remainingCredits: number;
-  }> {
+  async getBulkJobs(): Promise<{ jobs: BulkJob[]; remainingCredits: number }> {
     return request('/api/admin/bulk-jobs');
   },
 
-  async runBulkCreateJob(payload: {
-    styleTemplate: string;
-    items: Array<{
-      name: string;
-      description?: string;
-      category?: string;
-      vendor?: string;
-      price?: string;
-      sku?: string;
-      imageUrl?: string;
-      sourceUrl?: string;
-      rightsConfirmation?: RightsConfirmation;
-    }>;
-  }): Promise<{
-    job: {
-      id: string;
-      createdAt: string;
-      styleTemplate: string;
-      totalCount: number;
-      succeededCount: number;
-      failedCount: number;
-      creditsConsumed: number;
-      items: Array<{
-        index: number;
-        productId?: string;
-        name: string;
-        status: 'completed' | 'failed';
-        error?: string;
-        seoTitle?: string;
-        tags?: string[];
-        photoNote?: string;
-      }>;
-    };
-    remainingCredits: number;
-  }> {
-    return request('/api/admin/bulk-jobs', {
+  async retryBulkRow(
+    jobId: string,
+    index: number,
+    row: BulkRowPayload
+  ): Promise<{ job: BulkJob; item: BulkJobItem; remainingCredits: number }> {
+    return request(`/api/admin/bulk-jobs/${encodeURIComponent(jobId)}/rows/${index}/retry`, {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ row }),
     });
   },
 
@@ -1011,40 +961,12 @@ export const api = {
   async orchestrateBulkCatalog(payload: {
     instruction: string;
     styleTemplate: string;
-    items: Array<{
-      name: string;
-      description?: string;
-      category?: string;
-      vendor?: string;
-      price?: string;
-      sku?: string;
-      imageUrl?: string;
-      sourceUrl?: string;
-      rightsConfirmation?: RightsConfirmation;
-    }>;
+    items: BulkRowPayload[];
   }): Promise<{
     instruction: string;
     steps: Array<{ id: string; toolGroup: string; action: string }>;
     executed: boolean;
-    job?: {
-      id: string;
-      createdAt: string;
-      styleTemplate: string;
-      totalCount: number;
-      succeededCount: number;
-      failedCount: number;
-      creditsConsumed: number;
-      items: Array<{
-        index: number;
-        productId?: string;
-        name: string;
-        status: 'completed' | 'failed';
-        error?: string;
-        seoTitle?: string;
-        tags?: string[];
-        photoNote?: string;
-      }>;
-    };
+    job?: BulkJob;
     remainingCredits?: number;
   }> {
     return request('/api/admin/orchestrate', {
