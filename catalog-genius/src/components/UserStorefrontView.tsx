@@ -323,7 +323,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       if (priceBracket === '1500-3500' && (priceCents < 150000 || priceCents > 350000)) return false;
       if (priceBracket === 'over-3500' && priceCents <= 350000) return false;
 
-      const stock = p.stockQty ?? 1;
+      const stock = p.stockQty ?? 0;
       if (availabilityFilter === 'in-stock' && stock <= 0) return false;
       if (availabilityFilter === 'low-stock' && (stock <= 0 || stock > 3)) return false;
       if (availabilityFilter === 'sold-out' && stock > 0) return false;
@@ -440,7 +440,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     selectedVariant?: string,
     openDrawer = false
   ) => {
-    const stock = product.stockQty ?? 1;
+    const stock = product.stockQty ?? 0;
     if (stock <= 0) {
       onToast('This item is currently sold out.');
       return;
@@ -472,7 +472,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       prev
         .map((c) => {
           if (c.product.id !== productId) return c;
-          const maxStock = c.product.stockQty ?? 1;
+          const maxStock = c.product.stockQty ?? 0;
           const nextQty = Math.min(maxStock, c.quantity + delta);
           return { ...c, quantity: nextQty };
         })
@@ -951,7 +951,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
                       key={`best-${p.id}`}
                       product={p}
                       reviews={reviewsByProduct[p.id]}
-                      badgeText={(p.stockQty ?? 1) <= 3 && (p.stockQty ?? 1) > 0 ? 'Limited' : 'Best'}
+                      badgeText={(p.stockQty ?? 0) <= 3 && (p.stockQty ?? 0) > 0 ? 'Limited' : 'Best'}
                       isWishlisted={wishlistIds.includes(p.id)}
                       onToggleWishlist={toggleWishlist}
                       onQuickView={setQuickViewProduct}
@@ -1523,7 +1523,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
               <div className="flex gap-2.5 pt-2">
                 <button
                   type="button"
-                  disabled={(quickViewProduct.stockQty ?? 1) <= 0}
+                  disabled={(quickViewProduct.stockQty ?? 0) <= 0}
                   onClick={() => {
                     addToCart(quickViewProduct, 1, undefined, true);
                     setQuickViewProduct(null);

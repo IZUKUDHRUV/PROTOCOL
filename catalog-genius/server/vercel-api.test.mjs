@@ -94,7 +94,7 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
       }),
     });
     assert.equal(orderRes.status, 201);
-    assert.equal(orderRes.data.order.totalCents, 15000);
+    assert.equal(orderRes.data.order.totalCents, 15000 + 14900);
     assert.ok(orderRes.data.order.trackingNumber.startsWith('CG-TRK-'));
     assert.equal(orderRes.data.order.customerEmail, 'buyer@gmail.com');
 
@@ -165,7 +165,7 @@ describe('Vercel Serverless Handler (/api/index?route=...)', () => {
     });
     assert.equal(prepCsv.status, 200);
     const signedUrl = prepCsv.data.signedUrlMap['v-draft-img::inline-draft-1'];
-    assert.ok(signedUrl.startsWith('https://catalog-genius.vercel.app/api/media/product/v-draft-img/inline-draft-1?sig='));
+    assert.ok(signedUrl.startsWith('https://catalog-genius.vercel.app/api/media/product/v-draft-img/inline-draft-1.png?sig='));
 
     const signedPath = signedUrl.replace('https://catalog-genius.vercel.app', '');
     const unsignedDraftFetch = await fetch(`${baseUrl}/api/media/product/v-draft-img/inline-draft-1`);

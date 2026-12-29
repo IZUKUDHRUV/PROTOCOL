@@ -42,7 +42,7 @@ export const HeroSpotlightCard: React.FC<HeroSpotlightCardProps> = ({
   const idx = activeIdx % slides.length;
   const slide = slides[idx];
   const img = slide.images.find((i) => i.isPrimary) || slide.images[0];
-  const stock = slide.stockQty ?? 1;
+  const stock = slide.stockQty ?? 0;
   const category = slide.generatedCategory?.split('>').pop()?.trim() || 'Featured item';
   const needsAttention = slide.authenticity.status !== 'No obvious concerns';
 

@@ -135,6 +135,8 @@ export interface ProductVariant {
   option1Value: string;
   option2Name?: string;
   option2Value?: string;
+  option3Name?: string;
+  option3Value?: string;
   sku?: string;
   priceCents?: number;
   compareAtPriceCents?: number;
@@ -161,7 +163,8 @@ export interface ProductListing {
   askingPrice: string;
   priceCents?: number;
   compareAtPriceCents?: number;
-  stockQty?: number;
+  /** Null when nobody has given a count. With variants, the server keeps it equal to their total. */
+  stockQty?: number | null;
   marketplace: MarketplaceStyleId;
   tone: ListingTone;
   images: ProductImage[];
@@ -173,6 +176,7 @@ export interface ProductListing {
   productType?: string;
   vendor?: string;
   sku?: string;
+  barcode?: string;
   weightGrams?: number;
   generatedTags: string[];
   seoTitle?: string;
@@ -188,6 +192,17 @@ export interface ProductListing {
   isPublished?: boolean;
   isEdited: boolean;
   updatedAt: string;
+  /** Written by the server after a store export. */
+  storeLinks?: Partial<Record<'shopify' | 'woocommerce', StoreLink>>;
+}
+
+/** Where a product lives in an outside store, so the next export updates it. */
+export interface StoreLink {
+  store: string;
+  productId: string;
+  adminUrl?: string;
+  variants: Array<{ variantId: string | null; storeVariantId: string; sku: string }>;
+  syncedAt: string;
 }
 
 export interface MarketplacePreset {

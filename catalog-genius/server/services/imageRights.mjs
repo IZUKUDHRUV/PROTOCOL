@@ -1,8 +1,11 @@
+import { imageCredits, productCredits } from '../../shared/imageCredits.mjs';
 import { HttpError } from '../httpError.mjs';
 import { readLimitedBytes } from '../urlImporter.mjs';
 import { assessReference, inspectSource } from './licensing.mjs';
 import { classifySource, registeredName } from './references.mjs';
 import { listUsedSources } from './workflowStore.mjs';
+
+export { imageCredits, productCredits };
 
 /**
  * The rights record of every product photo, shared by both backends.
@@ -324,16 +327,8 @@ export function assertRightsForPublishing(product) {
   if (problem) throw new HttpError(400, problem, { code: 'RIGHTS_UNCONFIRMED' });
 }
 
-/** Credits of one photo. AI images saved before rights were recorded keep them with their sources. */
-export function imageCredits(img) {
-  if (img?.rights) return splitCredits(img.rights);
-  return [...new Set((img?.provenance?.sources || []).map((s) => text(s.creditLine, 900)).filter(Boolean))];
-}
-
-export const productCredits = (product) => [...new Set((product?.images || []).flatMap(imageCredits))];
-
 /** What a shopper may see of a product: the credit, and nothing else about rights. */
-export function toShopperProduct(product) {
+export function toShopperProduct({ storeLinks: _links, ...product }) {
   return {
     ...product,
     images: (product.images || []).map((img) => {

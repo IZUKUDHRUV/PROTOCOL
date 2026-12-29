@@ -176,7 +176,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
     const list = products.filter((p) => {
-      if (lowStockOnly && (p.stockQty ?? 1) > 3) return false;
+      if (lowStockOnly && (p.stockQty ?? 0) > 3) return false;
       if (needsReviewOnly && p.authenticity.status === 'No obvious concerns') return false;
       if (!q) return true;
       return (
@@ -191,7 +191,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       let cmp = 0;
       if (sortCol === 'title') cmp = a.generatedTitle.localeCompare(b.generatedTitle);
       else if (sortCol === 'price') cmp = getPriceNum(a) - getPriceNum(b);
-      else if (sortCol === 'stock') cmp = (a.stockQty ?? 1) - (b.stockQty ?? 1);
+      else if (sortCol === 'stock') cmp = (a.stockQty ?? 0) - (b.stockQty ?? 0);
       else cmp = a.authenticity.status.localeCompare(b.authenticity.status);
       return sortDir === 'asc' ? cmp : -cmp;
     });
@@ -401,11 +401,11 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               </div>
               <p className="mt-2 font-serif text-3xl text-espresso font-medium lining-nums">
                 {formatCents(
-                  products.reduce((s, p) => s + getPriceNum(p) * Math.max(1, p.stockQty ?? 1), 0)
+                  products.reduce((s, p) => s + getPriceNum(p) * (p.stockQty ?? 0), 0)
                 )}
               </p>
               <p className="mt-1 text-xs text-muted">
-                {products.reduce((s, p) => s + Math.max(1, p.stockQty ?? 1), 0)} units in stock •{' '}
+                {products.reduce((s, p) => s + (p.stockQty ?? 0), 0)} units in stock •{' '}
                 {formatCents(orders.reduce((s, o) => s + Number(o.totalCents || 0), 0))} revenue
               </p>
             </div>
@@ -749,7 +749,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               defaultValue={p.stockQty ?? 1}
                               onBlur={(e) => {
                                 const qty = Math.max(0, Number(e.target.value) || 0);
-                                if (qty !== (p.stockQty ?? 1)) {
+                                if (qty !== (p.stockQty ?? 0)) {
                                   onQuickUpdateProduct(
                                     p.id,
                                     { stockQty: qty },

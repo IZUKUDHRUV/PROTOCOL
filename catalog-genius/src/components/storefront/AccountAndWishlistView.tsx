@@ -154,7 +154,7 @@ export const AccountAndWishlistView: React.FC<AccountAndWishlistViewProps> = ({
                   />
                   <button
                     type="button"
-                    disabled={(p.stockQty ?? 1) <= 0}
+                    disabled={(p.stockQty ?? 0) <= 0}
                     onClick={() => {
                       onAddToBag(p);
                       onToggleWishlist(p);

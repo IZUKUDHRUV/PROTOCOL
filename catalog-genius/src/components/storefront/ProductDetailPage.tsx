@@ -218,7 +218,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     }
   };
 
-  const stock = product.stockQty ?? 1;
+  const stock = product.stockQty ?? 0;
   const priceCents = getPriceCents(product);
   const compareAtCents = getCompareAtCents(product);
   const discountPct = getDiscountPercent(product);

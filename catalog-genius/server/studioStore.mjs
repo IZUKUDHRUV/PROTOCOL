@@ -371,6 +371,12 @@ export function createSqliteStudioStore(db) {
       return mapMessageRow(row);
     },
 
+    async saveProductMedia(media) {
+      db.prepare(
+        'INSERT INTO product_media (id, mime_type, byte_size, storage_path, public_url, source_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).run(media.id, media.mimeType, media.byteSize, media.storagePath, media.publicUrl, media.sourceUrl, media.createdAt);
+    },
+
     async findMediaRecordById(mediaId) {
       const ref = await this.getReference(mediaId);
       if (ref) {
@@ -391,6 +397,10 @@ export function createSqliteStudioStore(db) {
           publicUrl: img.publicUrl,
           mimeType: img.mimeType,
         };
+      }
+      const kept = db.prepare('SELECT * FROM product_media WHERE id = ?').get(mediaId);
+      if (kept) {
+        return { kind: 'product', mediaId, storagePath: kept.storage_path, publicUrl: kept.public_url, mimeType: kept.mime_type };
       }
       return null;
     },
@@ -594,6 +604,11 @@ export function createStateStudioStore(state, persistFn) {
       return msg;
     },
 
+    async saveProductMedia(media) {
+      studio.productMedia = [...(studio.productMedia || []), media];
+      await persistFn();
+    },
+
     async findMediaRecordById(mediaId) {
       const ref = studio.references.find((r) => r.id === mediaId);
       if (ref) {
@@ -614,6 +629,10 @@ export function createStateStudioStore(state, persistFn) {
           publicUrl: img.publicUrl,
           mimeType: img.mimeType,
         };
+      }
+      const kept = (studio.productMedia || []).find((m) => m.id === mediaId);
+      if (kept) {
+        return { kind: 'product', mediaId, storagePath: kept.storagePath, publicUrl: kept.publicUrl, mimeType: kept.mimeType };
       }
       return null;
     },

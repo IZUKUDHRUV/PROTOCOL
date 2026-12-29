@@ -1,28 +1,26 @@
 import crypto from 'node:crypto';
-import { resolvePriceCents } from '../../shared/price.mjs';
+import { checkEmail } from '../../shared/email.mjs';
 import { HttpError } from '../httpError.mjs';
 import { buildOrderLogistics } from '../orderAutomation.mjs';
+import { quoteOrder } from './checkout.mjs';
 
-/** Adds up repeated products so stock is checked against the whole order. */
-export function mergeOrderLines(items) {
-  const quantities = new Map();
-  for (const entry of Array.isArray(items) ? items : []) {
-    const productId = String(entry?.productId || '');
-    const quantity = Math.floor(Number(entry?.quantity || 0));
-    const total = (quantities.get(productId) || 0) + quantity;
-    if (!productId || !(quantity >= 1) || !Number.isSafeInteger(total)) {
-      throw new HttpError(400, 'Invalid order items.');
-    }
-    quantities.set(productId, total);
-  }
-  return [...quantities].map(([productId, quantity]) => ({ productId, quantity }));
+/** An optional email address, or a clear refusal. */
+export function readOrderEmail(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return '';
+  const checked = checkEmail(value);
+  if (!checked.ok) throw new HttpError(400, checked.error, { code: 'EMAIL_INVALID' });
+  return checked.email;
 }
+
+/** The ordered lines of each product: [[productId, lines]]. */
+export const linesByProduct = (lines) =>
+  [...new Set(lines.map((l) => l.productId))].map((id) => [id, lines.filter((l) => l.productId === id)]);
 
 /**
  * Validates an order and builds its record. Performs no writes: the caller must
  * take the stock in the same transaction (SQLite) or lock (Vercel) as this call.
  */
-export function prepareOrder({ body = {}, user, findProduct }) {
+export function prepareOrder({ body = {}, user, findProduct, settings, orders }) {
   const shippingName = String(body.shippingName || user.displayName || '').trim();
   const shippingAddress = String(body.shippingAddress || '').trim();
   if (!Array.isArray(body.items) || body.items.length === 0) {
@@ -32,48 +30,49 @@ export function prepareOrder({ body = {}, user, findProduct }) {
     throw new HttpError(400, 'Shipping name and address are required.');
   }
 
-  const lines = mergeOrderLines(body.items);
-  const items = lines.map(({ productId, quantity }) => {
-    const product = findProduct(productId);
-    if (!product || !product.isPublished) {
-      throw new HttpError(400, 'One or more items are no longer available for purchase.');
-    }
-    if ((product.stockQty ?? 0) < quantity) {
-      throw new HttpError(409, `Insufficient stock for ${product.generatedTitle}.`);
-    }
-    const unitPriceCents = resolvePriceCents(product);
-    if (unitPriceCents <= 0) {
-      throw new HttpError(400, `${product.generatedTitle} has no price and cannot be sold.`);
-    }
-    const cover = product.images?.find((i) => i.isPrimary) || product.images?.[0];
-    return {
-      productId,
-      title: product.generatedTitle,
-      quantity,
-      unitPriceCents,
-      lineTotalCents: unitPriceCents * quantity,
-      imageUrl: cover?.url || '',
-    };
-  });
+  if (shippingName.length > 120 || shippingAddress.length > 500) {
+    throw new HttpError(400, 'The shipping name or address is too long.');
+  }
+  const customerEmail = readOrderEmail(body.customerEmail);
+  const paymentMethod = body.paymentMethod === undefined ? 'cod' : body.paymentMethod;
+  if (!['cod', 'invoice'].includes(paymentMethod)) throw new HttpError(400, 'Choose pay on delivery or an invoice.');
+
+  const quote = quoteOrder({ body, user, findProduct, settings, orders });
+  if (quote.couponError) throw new HttpError(400, quote.couponError, { code: 'COUPON_INVALID' });
+  if (body.expectedTotalCents !== undefined && body.expectedTotalCents !== quote.totalCents) {
+    throw new HttpError(409, 'The total of your order has changed. Check the new total and confirm again.', { code: 'TOTAL_CHANGED' });
+  }
 
   const id = `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const createdAt = new Date().toISOString();
-  const logistics = buildOrderLogistics({
-    orderId: id,
-    shippingAddress,
-    customerEmail: String(body.customerEmail || '').trim(),
-    autoFulfill: body.autoFulfill !== false,
-    createdAt,
-  });
+  // Everything here is stored next to the order's main columns.
+  const logistics = {
+    subtotalCents: quote.subtotalCents,
+    discountCents: quote.discountCents,
+    couponCode: quote.couponCode,
+    shippingMethod: quote.shippingMethod,
+    shippingCents: quote.shippingCents,
+    taxPercent: quote.taxPercent,
+    taxCents: quote.taxCents,
+    paymentMethod,
+    ...buildOrderLogistics({
+      orderId: id,
+      shippingAddress,
+      shippingMethod: quote.shippingMethod,
+      customerEmail,
+      autoFulfill: body.autoFulfill !== false,
+      createdAt,
+    }),
+  };
   return {
-    lines,
+    lines: quote.lines,
     logistics,
     order: {
       id,
       userId: user.id,
       username: user.username,
-      items,
-      totalCents: items.reduce((sum, item) => sum + item.lineTotalCents, 0),
+      items: quote.items,
+      totalCents: quote.totalCents,
       shippingName,
       shippingAddress,
       status: 'Confirmed',

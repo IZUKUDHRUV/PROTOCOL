@@ -4,8 +4,12 @@ import { getAuthSecret } from './runtimeEnv.mjs';
 
 export const ORDER_STATUS_SEQUENCE = ['Confirmed', 'Packed', 'Shipped', 'Delivered'];
 
-export function computeEstimatedDeliveryDate(baseIso, shippingAddress = '') {
-  const days = /express/i.test(shippingAddress) ? 2 : 5;
+/** Older orders only name the method inside the address text. */
+const isExpress = (shippingAddress, shippingMethod) =>
+  shippingMethod ? shippingMethod === 'express' : /express/i.test(shippingAddress);
+
+export function computeEstimatedDeliveryDate(baseIso, shippingAddress = '', shippingMethod) {
+  const days = isExpress(shippingAddress, shippingMethod) ? 2 : 5;
   const dt = new Date(baseIso || Date.now());
   dt.setUTCDate(dt.getUTCDate() + days);
   return dt.toLocaleDateString('en-IN', {
@@ -18,17 +22,18 @@ export function computeEstimatedDeliveryDate(baseIso, shippingAddress = '') {
 export function buildOrderLogistics({
   orderId,
   shippingAddress = '',
+  shippingMethod,
   customerEmail = '',
   autoFulfill = true,
   createdAt,
 }) {
   const ts = createdAt || new Date().toISOString();
-  const carrier = /express/i.test(shippingAddress) ? 'BlueDart Priority' : 'Delhivery Express';
+  const carrier = isExpress(shippingAddress, shippingMethod) ? 'BlueDart Priority' : 'Delhivery Express';
   const trackingSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
   return {
     trackingNumber: `CG-TRK-${orderId.replace(/^ORD-/, '')}-${trackingSuffix}`,
     carrier,
-    estimatedDelivery: computeEstimatedDeliveryDate(ts, shippingAddress),
+    estimatedDelivery: computeEstimatedDeliveryDate(ts, shippingAddress, shippingMethod),
     customerEmail: String(customerEmail || '').trim() || null,
     autoFulfill: Boolean(autoFulfill),
     timeline: [
@@ -48,6 +53,7 @@ export function ensureOrderLogistics(order) {
   const defaults = buildOrderLogistics({
     orderId: order.id,
     shippingAddress: order.shippingAddress,
+    shippingMethod: order.shippingMethod,
     customerEmail: order.customerEmail,
     autoFulfill: order.autoFulfill ?? true,
     createdAt: order.createdAt,
@@ -171,79 +177,4 @@ export function verifyExportMediaSignature(mediaPath, sig) {
   const b = Buffer.from(cleanSig, 'utf8');
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
-}
-
-export function prepareShopifyCsvImageMap({ products = [], origin = '' } = {}) {
-  const cleanOrigin = String(origin || '').replace(/\/+$/, '');
-  const signedUrlMap = {};
-  for (const product of products) {
-    if (!product || !Array.isArray(product.images)) continue;
-    for (const img of product.images) {
-      if (!img || !img.url) continue;
-      const key = `${product.id}::${img.id}`;
-      const rawUrl = String(img.url).trim();
-      if (/^https?:\/\//i.test(rawUrl)) {
-        signedUrlMap[key] = rawUrl;
-      } else if (rawUrl.startsWith('/api/studio/media/')) {
-        const sig = createExportMediaSignature(rawUrl);
-        signedUrlMap[key] = cleanOrigin
-          ? `${cleanOrigin}${rawUrl}?sig=${encodeURIComponent(sig)}`
-          : `${rawUrl}?sig=${encodeURIComponent(sig)}`;
-      } else if (/^data:image\//i.test(rawUrl)) {
-        const mediaPath = `/api/media/product/${encodeURIComponent(product.id)}/${encodeURIComponent(img.id)}`;
-        const sig = createExportMediaSignature(mediaPath);
-        signedUrlMap[key] = cleanOrigin
-          ? `${cleanOrigin}${mediaPath}?sig=${encodeURIComponent(sig)}`
-          : `${mediaPath}?sig=${encodeURIComponent(sig)}`;
-      }
-    }
-  }
-  return signedUrlMap;
-}
-
-export function servePublishedProductImage({ req, res, product, imageId }) {
-  if (!product) {
-    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: 'Published product media not found.' }));
-    return true;
-  }
-
-  let hasValidSig = false;
-  if (req && req.url) {
-    const urlObj = new URL(req.url, 'http://127.0.0.1');
-    const mediaPath = `/api/media/product/${encodeURIComponent(product.id)}/${encodeURIComponent(imageId)}`;
-    hasValidSig = verifyExportMediaSignature(mediaPath, urlObj.searchParams.get('sig'));
-  }
-
-  if (!product.isPublished && !hasValidSig) {
-    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: 'Published product media not found.' }));
-    return true;
-  }
-
-  const images = Array.isArray(product.images) ? product.images : [];
-  const img = images.find((entry) => entry && entry.id === imageId);
-  if (!img || !img.url) {
-    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: 'Product image not found.' }));
-    return true;
-  }
-
-  const dataMatch = /^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(String(img.url).trim());
-  if (!dataMatch) {
-    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: 'Image is not inline data.' }));
-    return true;
-  }
-
-  const mime = dataMatch[1].toLowerCase();
-  const buf = Buffer.from(dataMatch[2].replace(/\s+/g, ''), 'base64');
-  res.writeHead(200, {
-    'Content-Type': mime,
-    'Content-Length': String(buf.length),
-    'Cache-Control': 'public, max-age=300',
-    'X-Content-Type-Options': 'nosniff',
-  });
-  res.end(buf);
-  return true;
 }

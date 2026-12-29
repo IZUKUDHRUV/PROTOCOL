@@ -263,7 +263,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                     {cart.map(({ product, quantity, selectedVariant }) => {
                       const cover = product.images.find((i) => i.isPrimary) || product.images[0];
                       const unitCents = getPriceCents(product);
-                      const maxStock = product.stockQty ?? 1;
+                      const maxStock = product.stockQty ?? 0;
                       return (
                         <li
                           key={product.id}
