@@ -310,6 +310,13 @@ export function createRequestHandler(db, options = {}) {
   }
 
   db.exec('CREATE TABLE IF NOT EXISTS api_documents (name TEXT PRIMARY KEY, value_json TEXT NOT NULL)');
+  function saveStoreLink(productId, store, link) {
+    const row = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+    if (!row) return;
+    const product = rowToProduct(row);
+    saveProduct({ ...product, storeLinks: { ...product.storeLinks, [store]: link } }, false);
+  }
+
   const publicApi = createPublicApi({
     documents: createDocuments({
       local: {
@@ -333,6 +340,7 @@ export function createRequestHandler(db, options = {}) {
         geminiService: studioGeminiService,
         disclosureStore,
         workflowStore,
+        batchStore,
         createProduct: (input, opts) => createProduct(input, user, opts),
         updateProduct: (id, patch) => updateProduct(id, patch, user),
         ...options.workflowServices,
@@ -345,6 +353,8 @@ export function createRequestHandler(db, options = {}) {
       deleteProduct,
       listOrders: async () => db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all().map(rowToOrder),
       setOrderStatus: async (id, change) => (await changeOrder(id, change)).order,
+      saveStoreLink: async (...args) => saveStoreLink(...args),
+      storeServices: options.storeServices,
     }),
   });
 
@@ -1309,12 +1319,7 @@ export function createRequestHandler(db, options = {}) {
         sendJson,
         listProducts: () => db.prepare('SELECT * FROM products').all().map(rowToProduct),
         checkout: { ...checkoutStore, listOrders },
-        saveStoreLink: (productId, store, link) => {
-          const row = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
-          if (!row) return;
-          const product = rowToProduct(row);
-          saveProduct({ ...product, storeLinks: { ...product.storeLinks, [store]: link } }, false);
-        },
+        saveStoreLink,
         sources: imageSources,
         storeServices: options.storeServices,
       });

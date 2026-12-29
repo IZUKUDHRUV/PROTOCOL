@@ -1,7 +1,6 @@
 import { createStateDisclosureStore } from '../disclosureStore.mjs';
 import { HttpError } from '../httpError.mjs';
 import { applyOrderStatusTransition, ensureOrderLogistics } from '../orderAutomation.mjs';
-import { ensurePlatformState } from '../platformEngine.mjs';
 import { INITIAL_SAMPLE_PRODUCTS } from '../sampleCatalog.mjs';
 import { DEFAULT_CHECKOUT_SETTINGS } from '../services/checkout.mjs';
 import { prepareOrder } from '../services/orders.mjs';
@@ -32,7 +31,7 @@ export function createSampleWorkspace() {
 }
 
 /** The services behind the API for a catalog kept in a state document. */
-export function createStateServices({ state, commit, transaction, user, mediaStorage, geminiService, network, sendsEmail }) {
+export function createStateServices({ state, commit, transaction, user, mediaStorage, geminiService, network, sendsEmail, batchStore }) {
   const disclosureStore = createStateDisclosureStore(state, commit);
   const catalog = createStateCatalog({ state, commit, user, disclosureStore, mediaStorage, network });
   const studioStore = scopeStudioStore(createStateStudioStore(state, commit), user);
@@ -44,6 +43,7 @@ export function createStateServices({ state, commit, transaction, user, mediaSto
       geminiService,
       disclosureStore,
       workflowStore: createStateWorkflowStore(state, transaction),
+      batchStore,
       createProduct: catalog.createProduct,
       updateProduct: catalog.updateProduct,
       ...(network && { network }),
@@ -57,7 +57,11 @@ export function createStateServices({ state, commit, transaction, user, mediaSto
       await commit();
       return order;
     },
-    platform: () => ensurePlatformState(state),
-    savePlatform: commit,
+    /** Remembers the IDs a store gave a product, so publishing again updates the same one. */
+    saveStoreLink: (id, store, link) =>
+      transaction((latest) => {
+        const product = latest.products.find((p) => p.id === id);
+        if (product) product.storeLinks = { ...product.storeLinks, [store]: link };
+      }),
   };
 }

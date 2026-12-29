@@ -53,6 +53,12 @@ const text = (value) => {
 };
 const number = (value) => (Number.isFinite(value) ? value : null);
 
+/** What is known about AI use in one photo. */
+export const aiLabelOf = (img) =>
+  String(
+    img.disclosure?.status || img.disclosure?.disclosureStatus || (img.originType === 'ai-generated' && 'AI_GENERATED') || img.disclosureStatus || 'ORIGIN_UNVERIFIED'
+  );
+
 function toImage(product, img, baseUrl) {
   const url = String(img.url || '');
   return {
@@ -63,7 +69,7 @@ function toImage(product, img, baseUrl) {
     altText: String(img.altText || img.name || ''),
     angle: text(img.angleLabel),
     isPrimary: Boolean(img.isPrimary),
-    aiDisclosure: String(img.disclosure?.status || img.disclosure?.disclosureStatus || img.disclosureStatus || 'ORIGIN_UNVERIFIED'),
+    aiDisclosure: aiLabelOf(img),
     rights: img.rights?.basis || null,
     credits: imageCredits(img),
   };

@@ -102,6 +102,36 @@ while job["status"] in ("queued", "running"):
 print(job["status"], job["result"])`,
 };
 
+export const bulkJob = {
+  curl: (base: string) => `# 1. Start the job. "images" also makes pictures; "import" uses no AI.
+curl -X POST ${base}/api/v1/bulk/jobs \\
+  -H "Authorization: Bearer ${KEY}" \\
+  -H "Content-Type: application/json" \\
+  -H "Idempotency-Key: spring-list-1" \\
+  -d '{
+    "mode": "listings",
+    "products": [
+      { "name": "Oversized cotton T-shirt", "brand": "Loom", "sku": "LOOM-1", "price": "₹799", "stock": 0 },
+      { "name": "Canvas tote", "sku": "TOTE-1", "price": "₹349", "stock": 20 }
+    ]
+  }'
+
+# 2. Follow it. Every item shows its steps, and why it failed if it did.
+curl ${base}/api/v1/bulk/jobs/JOB_ID -H "Authorization: Bearer ${KEY}"
+
+# 3. Correct a failed item and run only that one again.
+curl -X POST ${base}/api/v1/bulk/jobs/JOB_ID/retry \\
+  -H "Authorization: Bearer ${KEY}" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "items": [{ "index": 1, "changes": { "price": "₹399" } }] }'
+
+# 4. After a person has looked at the drafts, publish them.
+curl -X POST ${base}/api/v1/bulk/jobs/JOB_ID/publish \\
+  -H "Authorization: Bearer ${KEY}" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "confirm": true }'`,
+};
+
 export const checkFidelity = {
   curl: (base: string) => `curl -X POST ${base}/api/v1/images/validate \\
   -H "Authorization: Bearer ${KEY}" \\
@@ -116,7 +146,11 @@ export const checkFidelity = {
 export const exportCatalog = {
   curl: (base: string) => `# Products with unconfirmed photo rights are left out. X-Left-Out-Count says how many.
 curl ${base}/api/v1/exports/shopify.csv \\
-  -H "Authorization: Bearer ${KEY}" -o products.csv -D -`,
+  -H "Authorization: Bearer ${KEY}" -o products.csv -D -
+
+# The same for WooCommerce. Ask for JSON to also get the warnings.
+curl ${base}/api/v1/exports/woocommerce.csv \\
+  -H "Authorization: Bearer ${KEY}" -H "Accept: application/json"`,
 };
 
 export const claudeCode = (base: string) => `claude mcp add --transport http catalog-genius ${base}/api/mcp \\
@@ -134,9 +168,9 @@ export const ERRORS: Array<[string, string, string]> = [
   ['401', 'INVALID_API_KEY, API_KEY_EXPIRED, API_KEY_REVOKED', 'Check the key, or create a new one.'],
   ['403', 'INSUFFICIENT_SCOPE, AI_NOT_ENABLED', 'The key lacks a permission, or AI is off for the workspace.'],
   ['404', 'PRODUCT_NOT_FOUND, JOB_NOT_FOUND', 'It does not exist in your workspace.'],
-  ['409', 'IDEMPOTENCY_KEY_REUSED, JOB_RUNNING, JOB_FINISHED', 'The request does not fit the current state.'],
+  ['409', 'IDEMPOTENCY_KEY_REUSED, JOB_RUNNING, JOB_FINISHED, NOTHING_FAILED', 'The request does not fit the current state.'],
   ['422', 'IMPORT_FAILED', 'The web page could not be read.'],
   ['429', 'RATE_LIMITED, CREDIT_LIMIT_REACHED', 'Wait for the number of seconds in the Retry-After header.'],
   ['502', 'AI_FAILED, GEMINI_ERROR', 'The AI or search provider failed. Try again later.'],
-  ['503', 'GEMINI_NOT_CONFIGURED', 'The server is missing a service that this request needs.'],
+  ['503', 'GEMINI_NOT_CONFIGURED, STORE_NOT_CONFIGURED', 'The server is missing a service that this request needs.'],
 ];

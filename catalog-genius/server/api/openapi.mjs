@@ -44,8 +44,9 @@ export function buildOpenApi(baseUrl) {
       502: 'An AI or search provider failed', 503: 'A needed service is not configured or not available',
     }).map(([status, description]) => [status, { description, content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } }])
   );
-  for (const operation of OPERATIONS) {
-    const [method, path, status = 200] = operation.http;
+  const routes = OPERATIONS.flatMap((operation) => [operation.http, ...operation.aliases.map((a) => [...a, operation.http[2]])].map((http, i) => ({ operation, http, i })));
+  for (const { operation, http, i } of routes) {
+    const [method, path, status = 200] = http;
     const hasBody = ['POST', 'PATCH'].includes(method);
     const parameters = pathParams(path).map((name) => ({ name, in: 'path', required: true, schema: { type: 'string' } }));
     let requestBody;
@@ -60,7 +61,7 @@ export function buildOpenApi(baseUrl) {
       parameters.push(...querySchema(operation).map((q) => ({ ...q, in: 'query', ...(q.schema.type === 'array' && { style: 'form', explode: false }) })));
     }
     (paths[path] ||= {})[method.toLowerCase()] = {
-      operationId: operation.name,
+      operationId: i ? `${operation.name}_${i + 1}` : operation.name, // An ID can be used once.
       summary: operation.title,
       description: `${operation.description}\n\nPermission: ${operation.scopes.map((s) => `\`${s}\``).join(', ')}.`,
       tags: [operation.group],

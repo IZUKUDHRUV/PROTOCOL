@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import { HttpError } from '../httpError.mjs';
+import { ensurePlatformState } from '../platformEngine.mjs';
+import { createStateBatchStore } from '../services/batchStore.mjs';
 import { LIVE_WORKSPACE, SCOPES } from './accounts.mjs';
 import { createSampleWorkspace, createStateServices } from './stateServices.mjs';
 import { createJobs } from './jobs.mjs';
@@ -34,12 +36,19 @@ const describeIssue = (issue) => ({
 /** The scopes that let a caller use an operation. */
 export const mayUse = (caller, operation) => operation.scopes.every((s) => caller.scopes.includes(s));
 
+function assertScopes(caller, scopes) {
+  const missing = scopes.filter((s) => !caller.scopes.includes(s));
+  if (missing.length) {
+    throw new HttpError(403, `This key does not have the permission ${missing.join(' and ')}.`, { code: 'INSUFFICIENT_SCOPE' });
+  }
+}
+
 /**
  * One door for REST, MCP and the background worker: permission, limits, validation, the
  * shared service call, the credit refund and the request log all happen here.
  */
 export function createGateway({ documents, accounts, usage, mediaStorage, geminiService, network, openLive, getUser, dispatch }) {
-  const jobs = createJobs({ documents, dispatch });
+  const jobs = createJobs({ documents, dispatch, refund: usage.refundJob });
   const openWorkspace = (id) => documents.open(`api-workspace:${id}`, createSampleWorkspace);
 
   /** `user` is who the work is done for. A sandbox has no user of its own, so it is its own owner. */
@@ -47,8 +56,16 @@ export function createGateway({ documents, accounts, usage, mediaStorage, gemini
     if (workspace.kind === 'live') return openLive(user);
     const doc = openWorkspace(workspace.id);
     const { state, commit } = await doc.openState();
+    // The daily API credits limit a test workspace, not the store's own credit balance.
+    const withCredits = (fn) =>
+      doc.transaction((latest) => {
+        ensurePlatformState(latest).billing.remainingCredits = 1_000_000;
+        return fn(latest);
+      });
     return createStateServices({
-      state, commit, transaction: doc.transaction, user, mediaStorage, geminiService, network, sendsEmail: false,
+      state, commit, transaction: doc.transaction, user,
+      batchStore: createStateBatchStore({ openState: doc.openState, transaction: withCredits }),
+      mediaStorage, geminiService, network, sendsEmail: false,
     });
   }
 
@@ -81,10 +98,7 @@ export function createGateway({ documents, accounts, usage, mediaStorage, gemini
     const log = (status, code) =>
       usage.record(caller, { operation: operation.name, status, code, ms: Date.now() - started, credits: spent });
     try {
-      const missing = operation.scopes.filter((s) => !caller.scopes.includes(s));
-      if (missing.length) {
-        throw new HttpError(403, `This key does not have the permission ${missing.join(' and ')}.`, { code: 'INSUFFICIENT_SCOPE' });
-      }
+      assertScopes(caller, operation.scopes);
       const parsed = operation.schema.safeParse(args ?? {});
       if (!parsed.success) {
         const details = parsed.error.issues.slice(0, 10).map(describeIssue);
@@ -94,6 +108,7 @@ export function createGateway({ documents, accounts, usage, mediaStorage, gemini
         );
       }
       const { idempotencyKey: given, ...input } = parsed.data;
+      assertScopes(caller, operation.extraScopes?.(input) || []);
       const key = operation.idempotent ? given || idempotencyKey : null;
       if (key && (key.length > 200 || !/^[\x21-\x7E]+$/.test(key))) {
         throw new HttpError(400, 'An idempotency key can have up to 200 letters, digits and symbols, without spaces.', { code: 'INVALID_IDEMPOTENCY_KEY' });
@@ -102,15 +117,22 @@ export function createGateway({ documents, accounts, usage, mediaStorage, gemini
         const cost = operation.credits?.(input) || 0;
         operation.assertReady?.({ geminiService, input });
         const credits = await usage.takeCredits(caller, cost);
+        const extra = []; // Credits that the work itself finds it needs, such as for retried rows.
         try {
           const services = await openServices(caller.workspace, caller.user);
           const output = await operation.run(input, {
             caller, services, jobs, usage, baseUrl, signal, attachments, credits: caller.key ? cost : 0,
+            async takeMore(amount) {
+              extra.push(await usage.takeCredits(caller, amount));
+              spent += amount;
+              return caller.key ? amount : 0;
+            },
           });
-          spent = cost;
+          spent += cost;
           return operation.output.parse(output);
         } catch (err) {
-          await credits.refund();
+          await Promise.all([credits, ...extra].map((c) => c.refund()));
+          spent = 0;
           throw err;
         }
       });
@@ -130,7 +152,6 @@ export function createGateway({ documents, accounts, usage, mediaStorage, gemini
       const user = workspace.kind === 'live' ? await liveUser(record.userId) : sandboxUser(workspace);
       return executeJob(record, { user, services: await openServices(workspace, user), jobs });
     });
-    if (job?.status === 'failed') await usage.refundJob(job);
     return job;
   }
 

@@ -5,7 +5,7 @@ import type { McpServerInfo } from '../../types/developer';
 import { Eyebrow, PillButton, SegmentedControl } from '../ui/editorial';
 import { ApiAccessPanel } from './ApiAccessPanel';
 import { CodeBlock } from './CodeBlock';
-import { checkFidelity, claudeCode, createProduct, ERRORS, exportCatalog, generateImages, mcpConfig, quickStart } from './examples';
+import { bulkJob, checkFidelity, claudeCode, createProduct, ERRORS, exportCatalog, generateImages, mcpConfig, quickStart } from './examples';
 
 type Language = 'curl' | 'javascript' | 'python';
 const LANGUAGES: Array<{ value: Language; label: string }> = [
@@ -127,6 +127,11 @@ export const DevelopersPage: React.FC<{ user: AuthUser | null }> = ({ user }) =>
             Images take a minute or more, so the API returns a job ID at once. Nothing is added to a product until you approve it.
           </p>
           <CodeBlock title={label(generateImages)} code={pick(generateImages)} />
+          <h3 className="pt-3 text-sm font-medium">Run many products in one job</h3>
+          <p className="text-sm text-muted">
+            Up to 100 products, or 20 with images. One failed product does not stop the others, and nothing is published until you say so. A job with images ends with needs_review: send the chosen images to /bulk/jobs/JOB_ID/review.
+          </p>
+          <CodeBlock title="cURL" code={bulkJob.curl(base)} />
           <h3 className="pt-3 text-sm font-medium">Check that an image shows the real product</h3>
           <CodeBlock title="cURL" code={checkFidelity.curl(base)} />
           <h3 className="pt-3 text-sm font-medium">Export the catalog</h3>
@@ -175,7 +180,7 @@ export const DevelopersPage: React.FC<{ user: AuthUser | null }> = ({ user }) =>
         <Section id="limits" title="Limits">
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
             <li>Each key has a limit of requests per minute. RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset show where you are.</li>
-            <li>AI work uses credits from a daily limit that resets at 00:00 UTC: 10 for each generated image, 2 for listing text, 1 for a photo search or an image check. Failed work gives them back.</li>
+            <li>AI work uses credits from a daily limit that resets at 00:00 UTC: 1 for each generated image, 2 for listing text, 1 for a photo search or an image check. Failed and unused work gives them back.</li>
             <li>When a limit is reached, the answer is 429 and Retry-After says how many seconds to wait.</li>
             <li>A request can be up to 4.4 MB. An image inside a request can be up to 3 MB; an image from a web address up to 7 MB.</li>
           </ul>

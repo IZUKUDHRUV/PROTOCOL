@@ -1,3 +1,4 @@
+import { createStateBatchStore } from '../services/batchStore.mjs';
 import { createMemoryCounters, createRedisCounters } from '../loginLimiter.mjs';
 import { createDocuments, getRedisCommand, openState, transaction } from '../stateStore.mjs';
 import { createStudioGeminiService } from '../studioGemini.mjs';
@@ -9,9 +10,12 @@ export const JOBS_TOPIC = 'catalog-jobs';
 const memoryCounters = createMemoryCounters();
 
 /** Hands a job to Vercel Queues, which calls api/queues/jobs.mjs in a run of its own. */
-async function sendToQueue({ workspaceId, jobId, attempt }) {
+async function sendToQueue({ workspaceId, jobId, run }, { delaySeconds = 0 } = {}) {
   const { send } = await import('@vercel/queue');
-  await send(JOBS_TOPIC, { workspaceId, jobId }, { idempotencyKey: `${jobId}:${attempt}:${Math.floor(Date.now() / 20_000)}` });
+  await send(JOBS_TOPIC, { workspaceId, jobId }, {
+    idempotencyKey: `${jobId}:${run}:${Math.floor(Date.now() / 20_000)}`, // Two starts at once are one message.
+    ...(delaySeconds && { delaySeconds }),
+  });
 }
 
 const openQueueCheck = () => createDocuments().open('api-queue-check', () => ({ sentAt: null, ranAt: null }));
@@ -66,7 +70,7 @@ export function createVercelApi({ getSessionUser, ...options } = {}) {
     },
     async openLive(user) {
       const { state, commit } = await openState();
-      return createStateServices({ state, commit, transaction, user, mediaStorage, geminiService, sendsEmail: true });
+      return createStateServices({ state, commit, transaction, user, mediaStorage, geminiService, sendsEmail: true, batchStore: createStateBatchStore() });
     },
     dispatch: process.env.VERCEL ? sendToQueue : null,
   });

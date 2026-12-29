@@ -12,16 +12,17 @@ const LEASE_MS = 320_000; // Longer than a Vercel function may run.
 const RESTART_AFTER_MS = 30_000;
 const MAX_ATTEMPTS = 25;
 const DONE = new Set(['succeeded', 'failed', 'cancelled']);
+const WAITS_FOR_PERSON = new Set(['needs_review', 'paused']);
 
 const now = () => new Date().toISOString();
 const isLeased = (job) => Boolean(job.leaseUntil && Date.parse(job.leaseUntil) > Date.now());
 
-export function createJobs({ documents, dispatch }) {
+export function createJobs({ documents, dispatch, refund = async () => {} }) {
   const open = (workspaceId) => documents.open(`api-jobs:${workspaceId}`, () => ({ jobs: [], requests: {} }));
 
-  async function start(job) {
+  async function start(job, delaySeconds = 0) {
     try {
-      await dispatch({ workspaceId: job.workspaceId, jobId: job.id, attempt: job.attempts });
+      await dispatch({ workspaceId: job.workspaceId, jobId: job.id, run: job.runs || 0 }, { delaySeconds });
     } catch (err) {
       // The job is saved. A status request will start it.
       console.error('api.job could not be queued', job.id, err instanceof Error ? err.message : err);
@@ -46,6 +47,7 @@ export function createJobs({ documents, dispatch }) {
         error: null,
         cancelRequested: false,
         attempts: 0,
+        runs: 0,
         leaseUntil: null,
         createdAt: now(),
         updatedAt: now(),
@@ -74,15 +76,15 @@ export function createJobs({ documents, dispatch }) {
 
     list: async (workspaceId) => (await open(workspaceId).openState()).state.jobs,
 
-    /** Runs the job if nobody else is. `execute` returns { status, error? }; "interrupted" means it goes on in a new run. */
+    /**
+     * Runs the job if nobody else is. `execute` returns { status, error?, creditsUsed? }. "interrupted" means it goes
+     * on in a new run, after `delaySeconds`; with `progressed` the count of attempts starts again.
+     */
     async run({ workspaceId, jobId }, execute) {
       const job = await change(workspaceId, jobId, (latest) => {
-        if (DONE.has(latest.status) || latest.status === 'needs_review' || isLeased(latest)) return null;
-        if (latest.cancelRequested) {
-          Object.assign(latest, { status: 'cancelled' });
-          return null;
-        }
+        if (DONE.has(latest.status) || WAITS_FOR_PERSON.has(latest.status) || isLeased(latest)) return null;
         latest.attempts += 1;
+        latest.runs = (latest.runs || 0) + 1;
         Object.assign(latest, { status: 'running', leaseUntil: new Date(Date.now() + LEASE_MS).toISOString() });
         return undefined;
       });
@@ -104,25 +106,49 @@ export function createJobs({ documents, dispatch }) {
       }
       const again = outcome.status === 'interrupted';
       const saved = await change(workspaceId, jobId, (latest) => {
-        const status = again ? (latest.cancelRequested ? 'cancelled' : 'queued') : outcome.status;
-        Object.assign(latest, { status, error: outcome.error || null, leaseUntil: null });
+        const next = latest.cancelRequested ? 'cancelled' : 'queued';
+        Object.assign(latest, { status: again ? next : outcome.status, error: outcome.error || null, leaseUntil: null });
+        if (outcome.progressed) latest.attempts = 0;
       });
-      if (saved.status === 'queued') await start(saved);
+      if (saved.status === 'queued') await start(saved, outcome.delaySeconds);
+      else if (saved.status === 'failed') await this.settle(workspaceId, jobId, { creditsUsed: outcome.creditsUsed ?? 0 });
+      else if (outcome.creditsUsed !== undefined) await this.settle(workspaceId, jobId, { creditsUsed: outcome.creditsUsed });
       return saved;
     },
 
-    requestCancel: (workspaceId, id) =>
-      change(workspaceId, id, (job) => {
-        if (DONE.has(job.status)) throw new HttpError(409, `This job has already ended (${job.status}).`, { code: 'JOB_FINISHED' });
-        job.cancelRequested = true;
-        if (!isLeased(job)) job.status = 'cancelled';
-      }),
+    /** Marks a job as cancelled. One that is running now ends at its next step. */
+    async requestCancel(workspaceId, id) {
+      let neverRan = false;
+      const job = await change(workspaceId, id, (latest) => {
+        if (DONE.has(latest.status)) throw new HttpError(409, `This job has already ended (${latest.status}).`, { code: 'JOB_FINISHED' });
+        latest.cancelRequested = true;
+        neverRan = !latest.runs;
+        if (!isLeased(latest)) latest.status = 'cancelled';
+      });
+      if (neverRan) await this.settle(workspaceId, id, { creditsUsed: 0 });
+      return job;
+    },
+
+    /** Gives back the credits that were taken but not used. A second call finds nothing left to give back. */
+    async settle(workspaceId, id, { creditsUsed, status }) {
+      let unused = 0;
+      const job = await change(workspaceId, id, (latest) => {
+        unused = Math.max(0, latest.credits - creditsUsed);
+        latest.credits -= unused;
+        if (status) latest.status = status;
+      });
+      if (unused) await refund(job, unused);
+      return job;
+    },
+
+    /** Saves results in the job record itself, for jobs that keep no record elsewhere. */
+    saveTarget: (workspaceId, id, fn) => change(workspaceId, id, (job) => fn(job.target)),
 
     /** Lets a finished or waiting job go on, for example after failed rows are reset. */
-    async resume(workspaceId, id) {
+    async resume(workspaceId, id, { credits = 0 } = {}) {
       const job = await change(workspaceId, id, (latest) => {
         if (isLeased(latest)) throw new HttpError(409, 'This job is still running.', { code: 'JOB_RUNNING' });
-        Object.assign(latest, { status: 'queued', error: null, cancelRequested: false, attempts: 0 });
+        Object.assign(latest, { status: 'queued', error: null, cancelRequested: false, attempts: 0, credits: latest.credits + credits });
       });
       await start(job);
       return job;

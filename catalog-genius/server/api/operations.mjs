@@ -3,6 +3,12 @@ import { z } from 'zod';
 import { approveWorkflow, cancelWorkflow, runWorkflow, toPublicWorkflow } from '../agents/workflowOrchestrator.mjs';
 import { HttpError } from '../httpError.mjs';
 import { analyzeImageForensics } from '../imageForensics.mjs';
+import { CREDITS_PER_IMAGE, CREDITS_PER_LISTING, MAX_BULK_ROWS } from '../../shared/bulkRows.mjs';
+import { buildShopifyCsv, buildWooCommerceCsv } from '../../shared/storeCsv.mjs';
+import { COPY_FIELDS, MAX_COPY_PROMPT, suggestProductDetails } from '../agents/copywritingAgent.mjs';
+import { checkProductImages } from '../services/productImages.mjs';
+import { bulkCredits, bulkInput, cancelBulk, itemView, publishItems, resumeBulk, retryInput, retryItems, reviewImages, runBulkJob, startBulk, viewBatch } from './bulkOperations.mjs';
+import { runStoreJob, storeConnection, storeOrigin } from './storeOperations.mjs';
 import { checkMarketplaceGuidelines, generateGroundedProductListing } from '../listingGenerator.mjs';
 import * as shapes from '../mcp/toolSchemas.mjs';
 import { ORDER_STATUS_SEQUENCE } from '../orderAutomation.mjs';
@@ -13,7 +19,6 @@ import { validateProductImage } from '../services/imageValidation.mjs';
 import { assessReference, inspectSource } from '../services/licensing.mjs';
 import { buildReferenceQueries, classifySource, rankReferences, toReference } from '../services/references.mjs';
 import { generateStudioView, storeStudioImage } from '../services/studioGeneration.mjs';
-import { buildShopifyCsv } from '../shopifyExport.mjs';
 import { getGeminiImageModel, getImageModelCapabilities, VIEW_TYPE_LABELS } from '../studioGemini.mjs';
 import { MAX_OUTPUTS_PER_REQUEST } from '../studioSecurity.mjs';
 import { createStudioWorkflow, sanitizeProductInfoInput } from '../studioWorkflowRoutes.mjs';
@@ -25,7 +30,7 @@ import { productView, toProductView } from './productView.mjs';
  * are all made from this list, and every entry calls the same services as the web app.
  * Credits are a daily limit on provider use, not a price.
  */
-export const CREDITS = { listing: 2, image: 10, search: 1, check: 1 };
+export const CREDITS = { listing: CREDITS_PER_LISTING, image: CREDITS_PER_IMAGE, search: 1, check: 1 };
 
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const READ_WEB = { ...READ, openWorldHint: true };
@@ -67,6 +72,18 @@ const photoInput = z.strictObject({
 
 const price = z.string().min(1).max(40).describe('Price in rupees, such as "1999" or "₹1,999.50".');
 const stock = z.number().int().min(0).max(10_000_000).nullable().describe('Units in stock. 0 means out of stock; null means not known.');
+const variantsInput = z
+  .array(
+    z.strictObject({
+      size: z.string().min(1).max(60).optional(),
+      colour: z.string().min(1).max(60).optional(),
+      sku: z.string().max(120).optional(),
+      priceCents: z.number().int().min(0).optional().describe('Price in paise.'),
+      stock: z.number().int().min(0).optional(),
+    })
+  )
+  .max(100)
+  .describe('One entry for each size and colour that you sell.');
 const productFields = {
   name: text(200, 'Product name.').min(1),
   title: text(255, 'Listing title. Default: the name.').optional(),
@@ -77,19 +94,7 @@ const productFields = {
   tags: z.array(z.string().min(1).max(60)).max(30).optional(),
   price: price.optional(),
   stock: stock.optional(),
-  variants: z
-    .array(
-      z.strictObject({
-        size: z.string().min(1).max(60).optional(),
-        colour: z.string().min(1).max(60).optional(),
-        sku: z.string().max(120).optional(),
-        priceCents: z.number().int().min(0).optional().describe('Price in paise.'),
-        stock: z.number().int().min(0).optional(),
-      })
-    )
-    .max(100)
-    .optional()
-    .describe('One entry for each size and colour that you sell.'),
+  variants: variantsInput.optional(),
   images: z.array(photoInput).max(8).optional(),
   seoTitle: text(255, 'Title for search engines.').optional(),
   seoDescription: text(500, 'Description for search engines.').optional(),
@@ -111,7 +116,7 @@ const productInfo = z.strictObject({
 const jobView = z.object({
   id: z.string(),
   type: z.string(),
-  status: z.enum(['queued', 'running', 'needs_review', 'succeeded', 'failed', 'cancelled']),
+  status: z.enum(['queued', 'running', 'needs_review', 'paused', 'succeeded', 'failed', 'cancelled']),
   progress: z.object({ done: z.number(), total: z.number() }),
   steps: z.array(z.object({ id: z.string(), label: z.string(), status: z.string(), detail: nullable })),
   result: z
@@ -131,9 +136,20 @@ const jobView = z.object({
       savedToProductId: nullable,
     })
     .nullable(),
+  items: z.array(itemView).nullable().describe('The products of a bulk job.'),
+  storeResults: z
+    .array(z.object({ productId: z.string(), ok: z.boolean(), storeProductId: nullable, adminUrl: nullable, warnings: z.array(z.string()), error: nullable }))
+    .nullable()
+    .describe('What the store answered for each product.'),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+});
+
+const csvView = z.object({
+  fileName: z.string(), exportedCount: z.number(), csv: z.string(),
+  leftOut: z.array(z.object({ productId: z.string(), reason: z.string() })),
+  warnings: z.array(z.string()).describe('Such as photos that could not be read, or a missing price.'),
 });
 
 const orderView = z.object({
@@ -220,6 +236,20 @@ async function toStoredPhotos(images, { services, caller, signal }) {
   return photos;
 }
 
+function toStoredVariants(variants) {
+  return variants.map((v, i) => {
+    const options = [['Size', v.size], ['Colour', v.colour]].filter(([, value]) => value);
+    if (!options.length) throw fail(400, 'INVALID_INPUT', `Variant ${i + 1} needs a size or a colour.`);
+    return {
+      id: `var-${crypto.randomUUID().slice(0, 12)}`,
+      ...Object.assign({}, ...options.map(([name, value], n) => ({ [`option${n + 1}Name`]: name, [`option${n + 1}Value`]: value }))),
+      ...(v.sku !== undefined && { sku: v.sku }),
+      ...(v.priceCents !== undefined && { priceCents: v.priceCents }),
+      ...(v.stock !== undefined && { stockQty: v.stock }),
+    };
+  });
+}
+
 function toListingFields(input) {
   const map = {
     name: 'productNameInput', title: 'generatedTitle', description: 'generatedDescription', brand: 'vendor', sku: 'sku',
@@ -227,19 +257,7 @@ function toListingFields(input) {
   };
   const fields = {};
   for (const [from, to] of Object.entries(map)) if (input[from] !== undefined) fields[to] = input[from];
-  if (input.variants) {
-    fields.variants = input.variants.map((v, i) => {
-      const options = [['Size', v.size], ['Colour', v.colour]].filter(([, value]) => value);
-      if (!options.length) throw fail(400, 'INVALID_INPUT', `Variant ${i + 1} needs a size or a colour.`);
-      return {
-        id: `var-${crypto.randomUUID().slice(0, 12)}`,
-        ...Object.assign({}, ...options.map(([name, value], n) => ({ [`option${n + 1}Name`]: name, [`option${n + 1}Value`]: value }))),
-        ...(v.sku !== undefined && { sku: v.sku }),
-        ...(v.priceCents !== undefined && { priceCents: v.priceCents }),
-        ...(v.stock !== undefined && { stockQty: v.stock }),
-      };
-    });
-  }
+  if (input.variants) fields.variants = toStoredVariants(input.variants);
   return fields;
 }
 
@@ -250,12 +268,20 @@ const JOB_STATUS = {
   completed: 'succeeded', failed: 'failed', cancelled: 'cancelled',
 };
 
-async function toJobView(job, { services, baseUrl }) {
+async function toJobView(job, { services, baseUrl, caller, brief = false }) {
   const base = {
-    id: job.id, type: job.type, status: job.status, progress: { done: 0, total: 1 }, steps: [], result: null,
+    id: job.id, type: job.type, status: job.status, progress: { done: 0, total: 1 }, steps: [], result: null, items: null, storeResults: null,
     error: job.error, createdAt: job.createdAt, updatedAt: job.updatedAt,
   };
   const imageUrl = (imageId) => `${baseUrl}/api/v1/images/${encodeURIComponent(imageId)}/content`;
+  if (job.type === 'bulk') {
+    const view = await viewBatch({ job, user: caller.user, services, imageUrl });
+    return { ...base, ...view, ...(brief && { items: null }) };
+  }
+  if (job.type === 'store_publish') {
+    const { productIds, results } = job.target;
+    return { ...base, progress: { done: results.length, total: productIds.length }, storeResults: results };
+  }
   if (job.type === 'generate_images') {
     const record = await services.workflowStore.get(job.target.workflowId);
     if (!record) return base;
@@ -315,7 +341,9 @@ async function toJobView(job, { services, baseUrl }) {
 }
 
 /** Runs one saved job. Called by the worker, never by a customer's request. */
-export async function executeJob(job, { user, services }) {
+export async function executeJob(job, { user, services, jobs }) {
+  if (job.type === 'bulk') return runBulkJob({ job, user, services, jobs });
+  if (job.type === 'store_publish') return runStoreJob({ job, services, jobs });
   if (job.type === 'generate_images') {
     const before = await services.workflowStore.get(job.target.workflowId);
     if (!before) throw fail(404, 'JOB_DATA_MISSING', 'The data of this job no longer exists.');
@@ -381,6 +409,7 @@ export async function executeJob(job, { user, services }) {
 const define = (operation) => ({
   credits: null,
   idempotent: false,
+  aliases: [],
   ...operation,
   schema: z.strictObject(operation.idempotent ? { ...operation.input, idempotencyKey } : operation.input),
 });
@@ -586,7 +615,99 @@ export const OPERATIONS = [
     },
   },
 
+  // ---- Bulk and automation ----
+  {
+    name: 'run_catalog_workflow', group: 'Bulk and automation', title: 'Run the catalog workflow', scopes: ['catalog:write'], annotations: CREATE_WEB, idempotent: true,
+    http: ['POST', '/bulk/jobs', 202],
+    description: `Starts one job for up to ${MAX_BULK_ROWS} products (20 with images) and returns at once: read or import the details, write the listing, make images, save a draft, check authenticity and marketplace rules. Follow it with get_job; every item shows its steps. One failed product does not stop the others. It never publishes: use publish_bulk_products after a person approved. Modes other than import also need ai:run.`,
+    input: bulkInput({ variants: variantsInput, rights: rightsInput }),
+    output: jobView,
+    extraScopes: ({ mode }) => (mode === 'import' ? [] : ['ai:run']),
+    credits: bulkCredits,
+    assertReady: ({ geminiService, input }) => {
+      if (input.mode === 'images') requireImageModel({ geminiService });
+      else if (input.mode === 'listings') requireGemini();
+    },
+    async run(input, context) {
+      const { services, caller, jobs, credits } = context;
+      const target = await startBulk({ input, toVariants: toStoredVariants, user: caller.user, services });
+      return toJobView(await jobs.create({ workspaceId: caller.workspace.id, userId: caller.user.id, keyId: caller.key?.id || null, type: 'bulk', target, credits }), context);
+    },
+  },
+  {
+    name: 'retry_failed_items', group: 'Bulk and automation', title: 'Try failed products again', scopes: ['catalog:write'], annotations: CREATE_WEB, idempotent: true,
+    http: ['POST', '/bulk/jobs/{jobId}/retry', 202],
+    description: 'Runs only the failed products of a bulk job again, with corrected fields if you send them. Finished products are never repeated.',
+    input: { jobId: id('bulk job'), ...retryInput({ variants: variantsInput }) },
+    output: jobView,
+    async run({ jobId, items }, context) {
+      const job = await context.jobs.get(context.caller.workspace.id, jobId);
+      return toJobView(await retryItems({ job, items, toVariants: toStoredVariants, context }), context);
+    },
+  },
+  {
+    name: 'resume_bulk_job', group: 'Bulk and automation', title: 'Continue a paused job', scopes: ['catalog:write'], annotations: CREATE_WEB,
+    http: ['POST', '/bulk/jobs/{jobId}/resume', 202],
+    description: 'Continues a bulk job with the status paused, once the reason in "error" is solved. With withoutAi the rest is built from your details only.',
+    input: { jobId: id('bulk job'), withoutAi: z.boolean().default(false) },
+    output: jobView,
+    async run({ jobId, withoutAi }, context) {
+      const job = await context.jobs.get(context.caller.workspace.id, jobId);
+      return toJobView(await resumeBulk({ job, withoutAi, context }), context);
+    },
+  },
+  {
+    name: 'review_bulk_images', group: 'Bulk and automation', title: 'Approve or discard bulk images', scopes: ['catalog:write'], annotations: { ...CHANGE, idempotentHint: false },
+    http: ['POST', '/bulk/jobs/{jobId}/review'],
+    description: 'Saves the images a person chose for each product and drops those of the items in discard. It never publishes.',
+    input: {
+      jobId: id('bulk job'),
+      approve: z.array(z.strictObject({ index: z.number().int().min(0), imageIds: z.array(z.string().min(1).max(200)).min(1).max(12) })).max(MAX_BULK_ROWS).optional(),
+      discard: z.array(z.number().int().min(0)).max(MAX_BULK_ROWS).optional().describe('Items whose images are not wanted.'),
+      confirm: z.literal(true).describe('Must be true. It records that a person chose.'),
+    },
+    output: z.object({ job: jobView, problems: z.array(z.string()) }),
+    async run({ jobId, approve, discard }, context) {
+      const workspaceId = context.caller.workspace.id;
+      const problems = await reviewImages({ job: await context.jobs.get(workspaceId, jobId), approve, discard, context });
+      return { job: await toJobView(await context.jobs.get(workspaceId, jobId), context), problems };
+    },
+  },
+  {
+    name: 'publish_bulk_products', group: 'Bulk and automation', title: 'Publish the products of a job', scopes: ['catalog:write'], annotations: { ...CHANGE, destructiveHint: false },
+    http: ['POST', '/bulk/jobs/{jobId}/publish'],
+    description: 'Shows the finished products of a bulk job to shoppers. Each needs a price above ₹0 and confirmed photo rights. Set confirm to true only when a person approved publishing.',
+    input: {
+      jobId: id('bulk job'),
+      items: z.array(z.number().int().min(0)).min(1).max(MAX_BULK_ROWS).optional().describe('Leave out to publish every finished product.'),
+      confirm: z.literal(true).describe('Must be true. It records that a person approved publishing.'),
+    },
+    output: z.object({ results: z.array(z.object({ index: z.number(), productId: nullable, published: z.boolean(), error: nullable })) }),
+    run: async ({ jobId, items }, context) => ({
+      results: await publishItems({ job: await context.jobs.get(context.caller.workspace.id, jobId), items, context }),
+    }),
+  },
+
   // ---- AI and images ----
+  {
+    name: 'suggest_product_details', group: 'AI and images', title: 'Turn a description into product details', scopes: ['ai:run'], annotations: READ_WEB,
+    http: ['POST', '/products/suggest'],
+    description: 'Turns a rough description into suggestions for the product fields. Saves nothing. Brand, price, sizes, material and other facts are only taken from your words; toConfirm lists what you did not say.',
+    input: {
+      prompt: z.string().min(1).max(MAX_COPY_PROMPT).describe('The product in your own words.'),
+      fields: z.array(z.enum(Object.keys(COPY_FIELDS))).min(1).optional().describe('Leave out for every field.'),
+      confirmed: z.partialRecord(z.enum(Object.keys(COPY_FIELDS)), z.string().max(1500)).optional().describe('Values that are already right. Suggestions agree with them.'),
+    },
+    output: z.object({
+      suggestions: z.array(z.object({ field: z.string(), value: z.string(), basis: z.enum(['stated', 'written']).describe('stated: from your words. written: by the AI.') })),
+      leftOut: z.array(z.object({ field: z.string(), reason: z.string() })),
+      toConfirm: z.array(z.string()),
+      model: z.string(),
+    }),
+    credits: () => CREDITS.listing,
+    assertReady: requireGemini,
+    run: (input) => suggestProductDetails({ ...input, fields: input.fields || null }),
+  },
   {
     name: 'generate_listing', group: 'AI and images', title: 'Write listing text', scopes: ['ai:run'], annotations: READ_WEB,
     http: ['POST', '/listings/generate'],
@@ -862,17 +983,18 @@ export const OPERATIONS = [
   {
     name: 'list_jobs', group: 'Jobs', title: 'List jobs', scopes: ['catalog:read'], annotations: READ,
     http: ['GET', '/jobs'],
-    description: 'Lists the latest jobs of your workspace, newest first.',
+    description: 'Lists the latest jobs of your workspace, newest first. Use get_job for the products of a bulk job.',
     input: { limit: z.number().int().min(1).max(50).default(20) },
     output: z.object({ jobs: z.array(jobView) }),
     async run({ limit }, context) {
       const jobs = (await context.jobs.list(context.caller.workspace.id)).slice(0, limit);
-      return { jobs: await Promise.all(jobs.map((job) => toJobView(job, context))) };
+      return { jobs: await Promise.all(jobs.map((job) => toJobView(job, { ...context, brief: true }))) };
     },
   },
   {
     name: 'get_job', group: 'Jobs', title: 'Get the status of a job', scopes: ['catalog:read'], annotations: READ,
     http: ['GET', '/jobs/{jobId}'],
+    aliases: [['GET', '/bulk/jobs/{jobId}']],
     description: 'Returns the real state of a job, each step and the results so far. While it is queued or running, ask again every 5 to 10 seconds.',
     input: { jobId: id('job') },
     output: jobView,
@@ -881,12 +1003,17 @@ export const OPERATIONS = [
   {
     name: 'cancel_job', group: 'Jobs', title: 'Cancel a job', scopes: ['catalog:write'], annotations: { ...CHANGE, destructiveHint: false },
     http: ['POST', '/jobs/{jobId}/cancel'],
+    aliases: [['POST', '/bulk/jobs/{jobId}/cancel']],
     description: 'Stops a job that has not finished. Results that were already made stay available.',
     input: { jobId: id('job') },
     output: jobView,
     async run({ jobId }, context) {
       const { services, jobs, caller } = context;
-      const job = await jobs.requestCancel(caller.workspace.id, jobId);
+      let job = await jobs.requestCancel(caller.workspace.id, jobId);
+      if (job.type === 'bulk') {
+        const creditsUsed = await cancelBulk({ job, user: caller.user, services });
+        if (job.status === 'cancelled') job = await jobs.settle(caller.workspace.id, jobId, { creditsUsed });
+      }
       if (job.type === 'generate_images') {
         await cancelWorkflow({ workflowId: job.target.workflowId, services }).catch((err) => {
           if (err?.statusCode !== 409) throw err;
@@ -919,14 +1046,46 @@ export const OPERATIONS = [
 
   // ---- Export ----
   {
-    name: 'export_shopify_csv', group: 'Export', title: 'Export for Shopify', scopes: ['export:read'], annotations: READ,
+    name: 'export_shopify_csv', group: 'Export', title: 'Export for Shopify', scopes: ['export:read'], annotations: READ_WEB,
     http: ['GET', '/exports/shopify.csv'],
     description: 'Makes a product file for Shopify’s import. Products with unconfirmed photo rights are left out and listed.',
     input: { productIds: z.array(z.string().max(200)).max(500).optional().describe('Leave out to export every product.') },
-    output: z.object({ fileName: z.string(), exportedCount: z.number(), csv: z.string(), leftOut: z.array(z.object({ productId: z.string(), reason: z.string() })) }),
-    async run({ productIds }, { services }) {
+    output: csvView,
+    run: ({ productIds }, context) => exportCsv(buildShopifyCsv, 'catalog-genius-shopify.csv', productIds, context),
+  },
+  {
+    name: 'export_woocommerce_csv', group: 'Export', title: 'Export for WooCommerce', scopes: ['export:read'], annotations: READ_WEB,
+    http: ['GET', '/exports/woocommerce.csv'],
+    description: 'Makes a product file for WooCommerce’s import, with a line for every size and colour. Products with unconfirmed photo rights are left out and listed.',
+    input: { productIds: z.array(z.string().max(200)).max(500).optional().describe('Leave out to export every product.') },
+    output: csvView,
+    run: ({ productIds }, context) => exportCsv(buildWooCommerceCsv, 'catalog-genius-woocommerce.csv', productIds, context),
+  },
+  {
+    name: 'publish_to_store', group: 'Export', title: 'Send products to a store', scopes: ['stores:publish'], annotations: { ...CHANGE, openWorldHint: true }, idempotent: true,
+    http: ['POST', '/stores/{store}/products', 202],
+    description: 'Starts a job that creates or updates products in the Shopify or WooCommerce store connected to this server. They arrive as drafts unless activate is true. Needs a live key. Set confirm to true only when a person approved it.',
+    input: {
+      store: z.enum(['shopify', 'woocommerce']),
+      productIds: z.array(z.string().min(1).max(200)).min(1).max(50),
+      activate: z.boolean().default(false).describe('true: shoppers of that store can see them. Only for products that are published here.'),
+      confirm: z.literal(true).describe('Must be true. It records that a person approved this.'),
+    },
+    output: jobView,
+    async run({ store, productIds: given, activate }, context) {
+      const { caller, services, jobs, baseUrl } = context;
+      if (caller.workspace.kind !== 'live') throw fail(403, 'LIVE_KEY_REQUIRED', 'A test workspace cannot send products to a real store.');
+      storeConnection(store);
+      const productIds = [...new Set(given)];
       const { ready, leftOut } = await exportable(services, productIds);
-      return { fileName: 'catalog-genius-shopify.csv', exportedCount: ready.length, csv: buildShopifyCsv(ready), leftOut };
+      if (leftOut.length) throw fail(409, 'RIGHTS_NOT_CONFIRMED', `${leftOut[0].productId}: ${leftOut[0].reason}`);
+      const draft = activate && ready.find((p) => !p.isPublished);
+      if (draft) throw fail(409, 'PRODUCT_NOT_PUBLISHED', `${draft.id} is a draft. Publish it here first, or leave out activate.`);
+      const job = await jobs.create({
+        workspaceId: caller.workspace.id, userId: caller.user.id, keyId: caller.key?.id || null, type: 'store_publish', credits: 0,
+        target: { store, productIds, activate, origin: storeOrigin(baseUrl), results: [] },
+      });
+      return toJobView(job, context);
     },
   },
 ].map((operation) => define(operation));
@@ -942,6 +1101,19 @@ const toOrderView = (o) => ({
   trackingNumber: o.trackingNumber || null,
   createdAt: o.createdAt,
 });
+
+/** The photos are read first, so a file never holds an address that does not work. */
+async function exportCsv(build, fileName, productIds, { services, baseUrl }) {
+  const { ready, leftOut } = await exportable(services, productIds);
+  const origin = storeOrigin(baseUrl);
+  const imageChecks = {};
+  for (const product of ready) {
+    const checks = await checkProductImages(product, { origin, studioStore: services.studioStore, mediaStorage: services.mediaStorage, network: services.network });
+    for (const check of checks) imageChecks[`${product.id}::${check.imageId}`] = check;
+  }
+  const { csv, productCount, warnings, validation } = build(ready, { origin, imageChecks });
+  return { fileName, exportedCount: productCount, csv, leftOut, warnings: [...validation.errors, ...warnings] };
+}
 
 async function exportable(services, productIds) {
   const all = await services.listProducts();

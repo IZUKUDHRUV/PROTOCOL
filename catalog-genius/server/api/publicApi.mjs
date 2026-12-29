@@ -8,8 +8,8 @@ import { handleMcpRequest, MAX_BODY_BYTES, mcpInfo } from './publicMcp.mjs';
 import { createUsage } from './usage.mjs';
 
 /** Routes with fixed parts come before routes with an ID in the same place. */
-const ROUTES = OPERATIONS.map((operation) => {
-  const [method, path] = operation.http;
+const ROUTES = OPERATIONS.flatMap((operation) => [operation.http, ...operation.aliases].map((http) => [operation, http])).map(([operation, http]) => {
+  const [method, path] = http;
   return { operation, method, names: pathParams(path), pattern: new RegExp(`^${path.replaceAll('.', '\\.').replace(/\{\w+\}/g, '([^/]+)')}$`) };
 }).sort((a, b) => a.names.length - b.names.length);
 
@@ -85,9 +85,9 @@ const json = (data, status = 200, headers = {}) => Response.json(data, { status,
 export function createPublicApi({ documents, counters, mediaStorage, geminiService, network, openLive, getUser, getSessionUser, dispatch }) {
   const accounts = createAccounts({ documents });
   const usage = createUsage({ documents, counters });
-  const start = dispatch || ((message) => {
+  const start = dispatch || ((message, { delaySeconds = 0 } = {}) => {
     // One server that stays up runs its own jobs.
-    setImmediate(() => gateway.runJob(message).catch((err) => console.error('api.job', message.jobId, err)));
+    setTimeout(() => gateway.runJob(message).catch((err) => console.error('api.job', message.jobId, err)), delaySeconds * 1000).unref();
   });
   const gateway = createGateway({ documents, accounts, usage, mediaStorage, geminiService, network, openLive, getUser, dispatch: start });
 
@@ -126,7 +126,7 @@ export function createPublicApi({ documents, counters, mediaStorage, geminiServi
       const { output, replayed } = await gateway.invoke({ operation, args, caller, baseUrl, idempotencyKey: req.headers['idempotency-key'] || null });
       const headers = { ...limits, ...(replayed && { 'Idempotency-Replayed': 'true' }) };
       if (path.endsWith('.csv') && !/application\/json/i.test(String(req.headers.accept || ''))) {
-        return new Response(output.csv, {
+        return new Response(output.csv, { // The warnings are in the JSON answer.
           headers: {
             ...headers, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${output.fileName}"`,
             'X-Exported-Count': String(output.exportedCount), 'X-Left-Out-Count': String(output.leftOut.length),

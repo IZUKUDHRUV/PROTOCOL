@@ -102,8 +102,8 @@ export function createUsage({ documents, counters }) {
     takeCredits,
     record,
     read: async (workspaceId) => (await open(workspaceId).openState()).state,
-    /** Gives back the credits of a job that failed without a result. */
-    async refundJob({ workspaceId, keyId, credits, createdAt }) {
+    /** Gives back credits that a job took and did not use. */
+    async refundJob({ workspaceId, keyId, createdAt }, credits) {
       if (!credits || !keyId) return;
       const day = createdAt.slice(0, 10);
       await Promise.all([

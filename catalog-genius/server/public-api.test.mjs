@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { BACKENDS } from './testing/backends.mjs';
+import { createFakeShopify, createFakeWoo } from './testing/fakeStores.mjs';
 import { installWorld, picture } from './testing/outsideWorld.mjs';
 
 process.env.GEMINI_API_KEY = 'test-key';
@@ -287,7 +288,7 @@ for (const [name, start] of Object.entries(BACKENDS)) {
     test('a failed or cancelled job says so, and a failed one gives the credits back', async () => {
       world.reset();
       world.images = 'fail';
-      const { body: key } = await makeKey(alpha.id, { dailyCredits: 12 });
+      const { body: key } = await makeKey(alpha.id, { dailyCredits: 3 }); // Exactly one image with its listing.
       const body = { product: { name: 'Aero X1' } };
       const { body: job } = await call('POST', '/api/v1/images/generate', { token: key.secret, body });
       const failed = await waitForJob(key.secret, job.id);
@@ -360,6 +361,202 @@ for (const [name, start] of Object.entries(BACKENDS)) {
       assert.equal(list.total, 0);
     });
 
+    const OWN = { basis: 'OWN_PHOTO', confirmed: true };
+    const startBulk = async (token, body, headers) => {
+      const r = await call('POST', '/api/v1/bulk/jobs', { token, body, headers });
+      assert.equal(r.status, 202, JSON.stringify(r.body));
+      return r.body;
+    };
+    const stepOf = (item, id) => item.steps.find((s) => s.id === id);
+    const creditsUsed = async (workspaceId) => {
+      const { body } = await call('GET', `/api/developer/workspaces/${workspaceId}/usage`, { token: admin });
+      return body.days[new Date().toISOString().slice(0, 10)].credits;
+    };
+
+    test('5 products, 1 with a bad price: 4 are saved, 1 says why, nothing is published until a person approves', async () => {
+      world.reset();
+      const shop = await makeCustomer('Bulk');
+      const products = [1, 2, 3, 4, 5].map((n) => ({
+        name: `Mug ${n}`, brand: 'Loom', sku: `MUG-${n}`, price: n === 3 ? '$20' : '₹1,999', stock: n === 1 ? 0 : n,
+        variants: n === 2 ? [{ size: 'M', colour: 'Black', sku: 'MUG-2-M', priceCents: 199900, stock: 0 }] : undefined,
+      }));
+      const headers = { 'Idempotency-Key': 'bulk-1' };
+      const started = await startBulk(shop.key, { products }, headers);
+      assert.deepEqual([started.type, started.items.length], ['bulk', 5]);
+      const job = await waitForJob(shop.key, started.id);
+      assert.equal(job.status, 'succeeded', JSON.stringify(job));
+      assert.deepEqual(job.items.map((i) => i.status), ['done', 'done', 'failed', 'done', 'done']);
+      assert.match(job.items[2].reason, /\$20/);
+      assert.equal(stepOf(job.items[2], 'details').status, 'failed');
+      assert.equal(stepOf(job.items[0], 'listing').status, 'done');
+      assert.deepEqual(job.progress, { done: 5, total: 5 });
+      assert.equal(await creditsUsed(shop.id), 8, '2 credits for each listing that was written');
+
+      const list = async () => (await call('GET', '/api/v1/products?search=Mug', { token: shop.key })).body;
+      let saved = await list();
+      assert.equal(saved.total, 4);
+      assert.ok(saved.products.every((p) => p.status === 'draft' && p.brand === 'Loom' && p.priceCents === 199900));
+      assert.equal(saved.products.find((p) => p.sku === 'MUG-1').stock, 0);
+      assert.deepEqual(saved.products.find((p) => p.sku === 'MUG-2').variants.map((v) => [v.options.map((o) => o.value), v.stock]), [[['M', 'Black'], 0]]);
+
+      assert.equal((await startBulk(shop.key, { products }, headers)).id, started.id);
+      assert.equal((await list()).total, 4, 'the same key makes no duplicates');
+
+      const path = `/api/v1/bulk/jobs/${started.id}`;
+      const retried = await call('POST', `${path}/retry`, { token: shop.key, body: { items: [{ index: 2, changes: { price: '₹20' } }] } });
+      assert.equal(retried.status, 202, JSON.stringify(retried.body));
+      const fixed = await waitForJob(shop.key, started.id);
+      assert.ok(fixed.items.every((i) => i.status === 'done'), JSON.stringify(fixed.items[2]));
+      assert.equal((await list()).total, 5);
+      assert.equal(await creditsUsed(shop.id), 10);
+      assert.equal((await call('POST', `${path}/retry`, { token: shop.key, body: {} })).body.error.code, 'NOTHING_FAILED');
+
+      assert.equal((await call('POST', `${path}/publish`, { token: shop.key, body: {} })).status, 400, 'approval must be explicit');
+      const { body: published } = await call('POST', `${path}/publish`, { token: shop.key, body: { items: [0, 1], confirm: true } });
+      assert.deepEqual(published.results.map((r) => r.published), [true, true], JSON.stringify(published));
+      saved = await list();
+      assert.equal(saved.products.filter((p) => p.status === 'published').length, 2);
+      assert.equal((await call('GET', path, { token: beta.key })).status, 404, 'other customers cannot see the job');
+      assert.equal((await call('GET', path, { token: shop.key })).body.items[0].steps.at(-1).status, 'done');
+    });
+
+    test('a bulk job makes images over MCP, waits for a person, and saves only what they chose', async () => {
+      world.reset();
+      const shop = await makeCustomer('Images');
+      const client = await connect(shop.key);
+      const started = await tool(client, 'run_catalog_workflow', {
+        products: [{ name: 'Aero X1', brand: 'Acme', price: '999' }, { name: 'Aero X2', price: '999' }], mode: 'images', instructions: 'Use a marble table.',
+      });
+      const job = await waitForJob(shop.key, started.id);
+      assert.equal(job.status, 'needs_review', JSON.stringify(job));
+      assert.equal(world.calls.image.length, 2, 'the image model was called once per product');
+      assert.ok(world.calls.image.every((c) => /Use a marble table/.test(JSON.stringify(c))));
+      assert.deepEqual(job.items.map((i) => i.imageModelCalls), [1, 1]);
+      const [image] = job.items[0].images;
+      const file = await call('GET', `/api/v1/images/${image.id}/content`, { token: shop.key, raw: true });
+      assert.ok(file.status === 200 && file.body.length > 1000);
+      const { job: after, problems } = await tool(client, 'review_bulk_images', { jobId: job.id, approve: [{ index: 0, imageIds: [image.id] }], discard: [1], confirm: true });
+      assert.deepEqual(problems, []);
+      assert.equal(after.status, 'succeeded', JSON.stringify(after));
+      const product = await tool(client, 'get_product', { productId: after.items[0].productId });
+      assert.deepEqual([product.status, product.images.length], ['draft', 1]);
+      assert.match(stepOf(after.items[0], 'authenticity').detail, /AI/);
+      await client.close();
+    });
+
+    test('product pages are read by the job, and one bad page does not stop the others', async () => {
+      world.reset();
+      const shop = await makeCustomer('Pages');
+      const started = await startBulk(shop.key, {
+        products: [{ name: 'Own mug', price: '100' }], importUrls: ['https://shop.example.org/aero-x1', 'http://127.0.0.1/admin'], mode: 'import',
+      });
+      const job = await waitForJob(shop.key, started.id);
+      assert.deepEqual(job.items.map((i) => i.status), ['done', 'done', 'failed'], JSON.stringify(job.items));
+      assert.equal(job.items[1].name, 'Aero X1');
+      assert.match(job.items[2].reason, /could not be read/);
+      assert.deepEqual(job.items.map((i) => stepOf(i, 'import').status), ['skipped', 'done', 'failed']);
+      assert.equal(await creditsUsed(shop.id), 0, 'importing uses no AI');
+      const again = await call('POST', `/api/v1/bulk/jobs/${job.id}/retry`, { token: shop.key, body: {} });
+      assert.equal(again.body.error.code, 'IMPORT_FAILED');
+      await call('POST', `/api/v1/bulk/jobs/${job.id}/retry`, { token: shop.key, body: { items: [{ index: 2, changes: { name: 'Typed by hand' } }] } });
+      assert.equal((await waitForJob(shop.key, job.id)).items[2].status, 'done');
+    });
+
+    test('a job without its AI pauses, goes on, and can be cancelled, and gives back unused credits', async () => {
+      world.reset();
+      const shop = await makeCustomer('Pause');
+      const products = [1, 2, 3].map((n) => ({ name: `Lamp ${n}`, price: '100' }));
+      world.listing = 'quota';
+      const started = await startBulk(shop.key, { products });
+      const paused = await waitForJob(shop.key, started.id);
+      assert.equal(paused.status, 'paused', JSON.stringify(paused));
+      assert.ok(paused.error.message);
+      world.reset();
+      const path = `/api/v1/bulk/jobs/${started.id}`;
+      assert.equal((await call('POST', `${path}/resume`, { token: shop.key, body: {} })).status, 202);
+      assert.equal((await waitForJob(shop.key, started.id)).status, 'succeeded');
+      assert.equal(await creditsUsed(shop.id), 6);
+
+      world.listing = 'quota';
+      const second = await startBulk(shop.key, { products: products.map((p) => ({ ...p, name: `${p.name} B` })) });
+      await waitForJob(shop.key, second.id);
+      const cancelled = await call('POST', `/api/v1/bulk/jobs/${second.id}/cancel`, { token: shop.key, body: {} });
+      assert.equal(cancelled.body.status, 'cancelled', JSON.stringify(cancelled.body));
+      assert.equal(await creditsUsed(shop.id), 6);
+      world.reset();
+    });
+
+    test('bulk work with AI needs the ai:run permission', async () => {
+      const { body: key } = await makeKey(alpha.id, { scopes: ['catalog:read', 'catalog:write'] });
+      const send = (mode) => call('POST', '/api/v1/bulk/jobs', { token: key.secret, body: { products: [{ name: 'Plain cup' }], mode } });
+      assert.equal((await send('listings')).body.error.code, 'INSUFFICIENT_SCOPE');
+      assert.equal((await send('import')).status, 202);
+    });
+
+    test('a rough description becomes suggestions, without invented facts', async () => {
+      world.reset();
+      world.copy = { name: 'Cotton T-shirt', brand: 'Nike', material: 'cotton', colour: ['black'], sizes: ['S', 'M'] };
+      const { status, body } = await call('POST', '/api/v1/products/suggest', { token: alpha.key, body: { prompt: 'Black cotton T-shirt from Loom in S and M' } });
+      assert.equal(status, 200, JSON.stringify(body));
+      const got = Object.fromEntries(body.suggestions.map((s) => [s.field, s.value]));
+      assert.equal(got.material, 'cotton');
+      assert.notEqual(got.brand, 'Nike');
+      world.reset();
+    });
+
+    test('the WooCommerce file keeps size and colour', async () => {
+      const made = await call('POST', '/api/v1/products', {
+        token: beta.key,
+        body: {
+          name: 'Woo tee', brand: 'Loom', sku: 'WT', price: '499',
+          variants: ['S', 'M'].flatMap((size) => ['Black', 'White'].map((colour) => ({ size, colour, sku: `WT-${size}-${colour}`, priceCents: 49900, stock: 0 }))),
+        },
+      });
+      const { body } = await call('GET', `/api/v1/exports/woocommerce.csv?productIds=${made.body.id}`, { token: beta.key, headers: { Accept: 'application/json' } });
+      assert.equal(body.exportedCount, 1, JSON.stringify(body));
+      for (const wanted of ['variable', 'Loom', 'Size', 'Colour', 'WT-S-Black', 'WT-M-White']) assert.ok(body.csv.includes(wanted), wanted);
+    });
+
+    test('only a live key with permission sends products to a store, and the answer of the store is kept', async () => {
+      const sandbox = await makeKey(alpha.id, { scopes: ['stores:publish'] });
+      assert.notEqual(sandbox.status, 201, 'a test key cannot get this permission');
+      const { body: key } = await makeKey('live', { scopes: ['catalog:read', 'catalog:write', 'stores:publish'] });
+      const { body: product } = await call('POST', '/api/v1/products', {
+        token: key.secret, body: { name: 'Store tee', brand: 'Loom', price: '499', variants: [{ size: 'S', colour: 'Black', sku: `ST-${name.length}`, priceCents: 49900, stock: 0 }] },
+      });
+      const send = (store, extra = {}) =>
+        call('POST', `/api/v1/stores/${store}/products`, { token: key.secret, body: { productIds: [product.id], confirm: true, ...extra } });
+      assert.equal((await send('shopify')).body.error.code, 'STORE_NOT_CONFIGURED');
+      assert.equal((await call('POST', '/api/v1/stores/shopify/products', { token: alpha.key, body: { productIds: ['x'], confirm: true } })).status, 403);
+
+      const shopify = createFakeShopify();
+      const woo = createFakeWoo();
+      const before = globalThis.fetch;
+      const env = {
+        SHOPIFY_STORE_DOMAIN: 'demo.myshopify.com', SHOPIFY_ADMIN_TOKEN: 'test-token',
+        WOOCOMMERCE_STORE_URL: woo.url, WOOCOMMERCE_CONSUMER_KEY: 'ck_test', WOOCOMMERCE_CONSUMER_SECRET: 'cs_test',
+      };
+      Object.assign(process.env, env);
+      globalThis.fetch = (input, init) => {
+        const fake = [shopify, woo].find((s) => s.owns(String(input)));
+        return fake ? fake.handle(String(input), init) : before(input, init);
+      };
+      try {
+        assert.equal((await send('shopify', { activate: true })).body.error.code, 'PRODUCT_NOT_PUBLISHED');
+        for (const [store, fake] of [['shopify', shopify], ['woocommerce', woo], ['shopify', shopify]]) {
+          const { status, body } = await send(store);
+          assert.equal(status, 202, JSON.stringify(body));
+          const job = await waitForJob(key.secret, body.id);
+          assert.equal(job.status, 'succeeded', JSON.stringify(job));
+          assert.ok(job.storeResults[0].storeProductId);
+          assert.equal(fake.products.size, 1, 'sending again updates the same product');
+        }
+      } finally {
+        globalThis.fetch = before;
+        for (const k of Object.keys(env)) delete process.env[k];
+      }
+    });
+
     test('MCP follows the protocol for new and old clients', async () => {
       for (const mode of [undefined, 'legacy']) {
         const client = await connect(alpha.key, mode);
@@ -387,7 +584,7 @@ for (const [name, start] of Object.entries(BACKENDS)) {
     test('the OpenAPI file describes every route', async () => {
       const { status, body } = await call('GET', '/api/v1/openapi.json');
       assert.equal(status, 200);
-      for (const [method, path] of [['get', '/products'], ['delete', '/products/{productId}'], ['post', '/images/generate'], ['post', '/references/search'], ['post', '/jobs/{jobId}/cancel']]) {
+      for (const [method, path] of [['get', '/products'], ['delete', '/products/{productId}'], ['post', '/images/generate'], ['post', '/references/search'], ['post', '/jobs/{jobId}/cancel'], ['post', '/bulk/jobs'], ['get', '/bulk/jobs/{jobId}'], ['post', '/bulk/jobs/{jobId}/cancel'], ['post', '/stores/{store}/products']]) {
         assert.ok(body.paths[path][method], `${method} ${path}`);
       }
       assert.ok(!JSON.stringify(body.paths['/products'].post.requestBody).includes('idempotencyKey'));
