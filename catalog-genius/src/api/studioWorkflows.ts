@@ -15,6 +15,8 @@ export const studioWorkflows = {
   create: async (input: {
     productId: string | null;
     productInfo: Partial<StudioProductInfo>;
+    /** Reviewed text that goes to the product as it is. */
+    copy?: object;
     instructions: string;
     settings: Partial<WorkflowSettings>;
   }) => (await post<{ workflow: StudioWorkflow }>('', input)).workflow,

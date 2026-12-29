@@ -3,6 +3,7 @@ import { HttpError } from '../httpError.mjs';
 import { VIEW_TYPE_LABELS } from '../studioGemini.mjs';
 import { differenceHash, enhanceImage, previewJpeg } from '../services/imageProcessing.mjs';
 import { assertRightsForPublishing, mergeRights, rightsFromReference, rightsFromUpload, rightsOfOutput } from '../services/imageRights.mjs';
+import { applyApprovedCopy, buildVariants } from '../services/approvedCopy.mjs';
 import { isReferenceEligible } from '../services/licensing.mjs';
 import { buildReferenceQueries, downloadReference, rankReferences, toReference } from '../services/references.mjs';
 import { listUsedSources } from '../services/workflowStore.mjs';
@@ -426,11 +427,13 @@ export const STUDIO_TOOLS = [
     async handler(_args, run, signal) {
       const { workflow, services } = run;
       const info = workflow.productInfo;
-      const listing = await services.generateListing({
+      const copy = workflow.approvedCopy;
+      const drafted = await services.generateListing({
         productNameInput: info.name,
         sellerNotes: [
           info.description,
-          info.colour && `Colour: ${info.colour}.`,
+          info.colour && `Colour: ${copy?.colours.join(', ') || info.colour}.`,
+          copy?.sizes.length && `Sizes: ${copy.sizes.join(', ')}.`,
           info.variant && `Variant: ${info.variant}.`,
           info.material && `Material: ${info.material}.`,
           info.dimensions && `Dimensions: ${info.dimensions}.`,
@@ -441,9 +444,11 @@ export const STUDIO_TOOLS = [
         category: info.category,
         vendor: info.brand,
         sku: info.model,
+        askingPrice: copy?.price || '',
         targetLanguage: workflow.settings.language,
       });
       signal?.throwIfAborted();
+      const listing = applyApprovedCopy(drafted, copy, info);
       workflow.listing = listing;
       return { title: listing.generatedTitle, model: listing.model, toConfirm: listing.listingConfidenceNotes || [] };
     },
@@ -502,7 +507,12 @@ export const STUDIO_TOOLS = [
               'vendor', 'generatedTags', 'seoTitle', 'seoDescription', 'attributes', 'listingConfidenceNotes', 'translations',
             ].map((key) => [key, listing[key]])
           )
-        : { generatedTitle: info.name, generatedDescription: info.description, generatedCategory: info.category || undefined, vendor: info.brand };
+        : applyApprovedCopy(
+            { generatedTitle: info.name, generatedDescription: info.description, generatedCategory: info.category || undefined, vendor: info.brand },
+            workflow.approvedCopy,
+            info
+          );
+      const variants = workflow.approvedCopy ? buildVariants(workflow.approvedCopy) : [];
 
       const reported = (output) => workflow.copyrightReport?.images.find((i) => i.imageId === output.imageId)?.rights;
       const rightsOf = (output) => reported(output) || rightsOfOutput(workflow, output);
@@ -530,6 +540,8 @@ export const STUDIO_TOOLS = [
           productNameInput: info.name,
           sellerNotes: info.description,
           sku: info.model,
+          askingPrice: workflow.approvedCopy?.price || '',
+          ...(variants.length && { variants }),
           stockQty: 0,
           isPublished: false,
           draftStatus: 'draft',

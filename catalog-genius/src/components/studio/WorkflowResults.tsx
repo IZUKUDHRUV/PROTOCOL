@@ -4,7 +4,8 @@ import type { ProductListing } from '../../types/catalog';
 import type { StudioWorkflow, WorkflowOutput } from '../../types/studioWorkflow';
 import { rightsLabel } from '../../utils/imageRights';
 import { PillButton } from '../ui/editorial';
-import { fieldClass, VIEW_LABELS } from './WorkflowForm';
+import { fieldClass } from './DraftField';
+import { VIEW_LABELS } from './WorkflowForm';
 import { LicenceBadge, SourceCard } from './WorkflowSources';
 
 const VALIDATION = {
@@ -259,7 +260,7 @@ export const WorkflowResults: React.FC<{
             <p className="text-xs text-muted">
               {target?.isPublished
                 ? 'This product is live, so the images you approve will appear in the shop straight away.'
-                : 'The product stays a draft. Set its price and publish it yourself when you are ready.'}
+                : 'The product stays a draft. Check its price and publish it yourself when you are ready.'}
             </p>
             <PillButton
               variant="primary"

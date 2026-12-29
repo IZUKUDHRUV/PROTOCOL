@@ -120,3 +120,12 @@ The rules are in `server/services/imageRights.mjs` and both backends use them. E
 - **Photos without a record** were there before this feature. They show as "Rights not recorded" and are never blocked or confirmed automatically.
 - **AI images** take the rights of the photos they were made from: every credit is kept and the strictest basis applies. An image made without photos has `basis: null`.
 - **Shoppers** only receive `credit`. Exports put credits at the end of the description.
+
+## Copywriting Agent
+
+Fills in the product form from a rough description. It is separate from the Copyright & Licensing Agent, which only assesses licences.
+
+- `POST /api/studio/copywriting/suggest` (admin) with `{ prompt, confirmed, fields?, previous? }`. It returns `suggestions`, `leftOut`, `toConfirm` and `model`, and saves nothing. Code: `server/agents/copywritingAgent.mjs`.
+- Uses `GEMINI_API_KEY` and `GEMINI_TEXT_MODEL`. Without a key it answers 503; there is no made-up fallback.
+- `server/services/copyFacts.mjs` compares every answer with the seller's own words. Brand, price, SKU, colours, sizes, material, dimensions and specifications must appear there, and sentences with other factual claims are removed. The word list is finite, so a person still reviews the text.
+- The form fills empty fields only (`src/utils/productDraft.ts`). Reviewed values are sent as `copy` when a workflow is created and are placed over the drafted listing by `server/services/approvedCopy.mjs`. Suggestions nobody reviewed are named in the product's `listingConfidenceNotes`.

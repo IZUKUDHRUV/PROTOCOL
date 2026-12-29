@@ -46,17 +46,18 @@ export function installWorld() {
     search: 'ok',
     images: 'ok',
     listing: 'ok',
+    copy: {}, // The Copywriting Agent's next answer, or { status } for a refusal.
     enhance: 'ok',
     failViews: 0,
     reviews: [], // Answers for the next image checks, merged over a perfect one.
     imageSize: { width: 1024, height: 1024 },
     imageDelayMs: 0,
-    calls: { search: [], image: [], review: [], fetched: [] },
+    calls: { search: [], image: [], review: [], copy: [], fetched: [] },
     reset() {
       Object.assign(world, {
         results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
-        search: 'ok', images: 'ok', listing: 'ok', enhance: 'ok', failViews: 0, reviews: [], imageDelayMs: 0,
-        imageSize: { width: 1024, height: 1024 }, calls: { search: [], image: [], review: [], fetched: [] },
+        search: 'ok', images: 'ok', listing: 'ok', copy: {}, enhance: 'ok', failViews: 0, reviews: [], imageDelayMs: 0,
+        imageSize: { width: 1024, height: 1024 }, calls: { search: [], image: [], review: [], copy: [], fetched: [] },
       });
     },
     restore() {
@@ -70,6 +71,10 @@ export function installWorld() {
     const body = JSON.parse(init.body);
     const schema = body.generationConfig?.responseSchema?.properties || {};
     const answer = (data) => json({ candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] });
+    if (JSON.stringify(body.contents).includes('<SELLER_DESCRIPTION>')) {
+      world.calls.copy.push(body);
+      return world.copy.status ? json({ error: { code: world.copy.status, message: 'provider detail' } }, world.copy.status) : answer(world.copy);
+    }
     if (schema.mismatches) {
       return answer({
         product: { shape: 'low-top shoe', colours: ['blue'], materials: ['mesh'], branding: 'Acme wordmark on the heel', distinctiveFeatures: ['white sole'] },
