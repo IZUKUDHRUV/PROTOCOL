@@ -15,6 +15,7 @@ export const BulkImageReview: React.FC<{
   const selections = items
     .map((item) => ({ index: item.index, imageIds: (item.images || []).filter((img) => ticked[img.imageId]).map((img) => img.imageId) }))
     .filter((s) => s.imageIds.length > 0);
+  const single = items.every((item) => (item.images?.length || 0) <= 1);
   const count = selections.reduce((sum, s) => sum + s.imageIds.length, 0);
   return (
     <div className="space-y-4 rounded-lg border border-line bg-sandstone p-4">
@@ -33,6 +34,7 @@ export const BulkImageReview: React.FC<{
           {count ? `Save ${count} ${count === 1 ? 'image' : 'images'} to ${selections.length} ${selections.length === 1 ? 'product' : 'products'}` : 'Tick images to save them'}
         </PillButton>
       </div>
+      <div className={`max-h-[48rem] overflow-y-auto ${single ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4' : 'space-y-4'}`}>
       {items.map((item) => (
         <section key={item.index} aria-label={item.name} className="space-y-2 rounded-lg border border-line bg-surface p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -40,7 +42,7 @@ export const BulkImageReview: React.FC<{
             <PillButton variant="ghost" disabled={disabled} onClick={() => onDiscard(item.index)}>Use none of these</PillButton>
           </div>
           {!item.images?.length && <p className="text-xs text-danger">{item.reason || 'The images are being loaded.'}</p>}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={single ? '' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4'}>
             {item.images?.map((img) => (
               <div key={img.imageId} className={`space-y-1.5 rounded-lg border p-2 ${ticked[img.imageId] ? 'border-terracotta' : 'border-line'}`}>
                 <a href={img.url} target="_blank" rel="noopener noreferrer" title="Open the full image">
@@ -71,6 +73,7 @@ export const BulkImageReview: React.FC<{
           {item.warnings?.map((w) => <p key={w} className="text-[11px] text-warning">{w}</p>)}
         </section>
       ))}
+      </div>
     </div>
   );
 };

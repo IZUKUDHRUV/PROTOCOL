@@ -196,6 +196,15 @@ function clampScore(value) {
   return Math.max(0, Math.min(100, Math.round(num)));
 }
 
+/** The SDK puts Google's whole JSON answer in the error text. People only need its message. */
+function plainMessage(text) {
+  try {
+    return JSON.parse(text).error.message || text;
+  } catch {
+    return text;
+  }
+}
+
 export function normalizeGeminiError(err, fallbackMessage = 'Gemini API request failed.') {
   if (err && (err.name === 'AbortError' || err.code === 'ABORT_ERR')) {
     return Object.assign(new Error('Generation canceled by admin.'), {
@@ -247,7 +256,7 @@ export function normalizeGeminiError(err, fallbackMessage = 'Gemini API request 
     );
   }
 
-  return Object.assign(new Error(rawMsg || fallbackMessage), {
+  return Object.assign(new Error(plainMessage(rawMsg) || fallbackMessage), {
     statusCode: status && status >= 400 && status < 600 ? status : 502,
     code: 'GEMINI_ERROR',
   });

@@ -99,11 +99,33 @@ All routes need an admin login. Errors are `{ "error", "code" }`.
 
 Reference uploads use the existing `POST /api/studio/sessions/:sessionId/references`, which needs `rights` (see Image rights).
 
+## Bulk AI Studio
+
+A batch is a saved list of products. Each product runs as one Automatic workflow, so there is no second image generator.
+Code: `shared/spreadsheet.mjs` and `shared/xlsx/` (files), `shared/bulkRows.mjs` (row rules and limits),
+`server/services/bulkBatches.mjs` (runs), `server/services/batchStore.mjs` (storage), `src/components/bulk/` (screen).
+
+- `POST /api/admin/bulk-batches` saves the rows. Photos follow one per request, then each product is started with
+  `POST /api/admin/bulk-batches/:id/items/:index/run`. Running a finished product again does nothing and costs nothing.
+- The open page starts at most 2 products at a time. A closed page can be continued later from the saved state.
+- Limits: 100 rows, 20 products with images that are not reviewed yet, 4 photos per product, 1 to 4 images per product.
+  Workflows with unreviewed bulk images are never removed by the 40-workflow clean-up.
+- Credits: 2 for AI text and 1 per image made, charged once and only for finished work. Importing without AI is free.
+- A missing key, used-up quota or too few credits pauses the batch. Other failures stop only their own product.
+- `providerCalls` on each product counts the real requests to the image model, including failed ones.
+- Generated images reach a product only through `POST .../approve`. Nothing is published.
+- Pictures in Excel are placed by their anchor in the sheet. Pictures without one clear row are shown to the user, and
+  unreadable ones are named with their sheet and row.
+- Exports read the saved products. A CSV file can hold only links to photos. The Excel export also holds the pictures, and
+  can be imported again. The `Product ID` column ties each row to its product.
+
 ## Data
 
 SQLite gets one new table, `studio_workflows`, created at start-up. On Vercel the same records are in `studioWorkflows` in the state document, limited to the newest 40. No existing table or record is changed.
 
 When images are stored in Redis, generated PNGs are saved at full size as high-quality JPEG (WebP if transparent), because the same small database holds the catalog. Uploads, and images in any other storage, are kept as they are.
+
+SQLite keeps batches in the `bulk_batches` table, which is created at start. The Vercel backend keeps them in `bulkBatches` in the state document.
 
 ## Tests
 

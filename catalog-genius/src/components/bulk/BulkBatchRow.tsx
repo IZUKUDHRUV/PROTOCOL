@@ -56,6 +56,7 @@ export const BulkBatchRow: React.FC<{
           <p className="font-medium">
             {item.name} {item.priceNeeded && <GoldPill className="ml-1">Price needed</GoldPill>}
           </p>
+          {item.title && item.title !== item.name && <p className="text-[11px]">Listing title: {item.title}</p>}
           <p className="text-[11px] text-muted">{describe(item)}</p>
           {item.status === 'running' && <p className="text-[11px] text-espresso">{item.stage || 'Starting'}</p>}
           {item.reason && <p className={`text-[11px] ${item.status === 'failed' ? 'text-danger' : 'text-muted'}`}>{item.reason}</p>}

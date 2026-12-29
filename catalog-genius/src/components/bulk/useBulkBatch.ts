@@ -82,7 +82,6 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
     setLooping(true);
     const taken = new Set<number>();
     const continues = new Map<number, number>();
-    const saved = new Set<string>();
     const open = () => loop.current === mine && latest.current?.id === id && latest.current.status === 'running';
     const next = () =>
       latest.current?.items.find((item) => {
@@ -95,8 +94,12 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
       while (open()) {
         const item = next();
         if (!item) {
-          if (taken.size === 0) return;
-          await wait(500); // A later row may be waiting for the one that runs now.
+          if (taken.size > 0) await wait(500); // A later row may be waiting for the one that runs now.
+          else if (latest.current?.items.some((i) => i.status === 'running')) {
+            // Started before the page was reloaded, and still going on the server.
+            await wait(POLL_MS);
+            await refresh(id).catch(() => null);
+          } else return;
           continue;
         }
         taken.add(item.index);
@@ -105,7 +108,6 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
           if (result) {
             setCredits(result.remainingCredits);
             showItem(id, result.item);
-            if (result.item.productId) saved.add(result.item.productId);
             if (result.pause) await refresh(id);
             if (result.item.status === 'waiting' && !result.pause) {
               continues.set(item.index, (continues.get(item.index) || 0) + 1);
@@ -134,8 +136,8 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
     await Promise.all(Array.from({ length: MAX_RUNNING }, worker));
     if (loop.current === mine) loop.current = null;
     setLooping(false);
-    await refresh(id).catch(() => null);
-    await refreshProducts(saved);
+    const final = await refresh(id).catch(() => null);
+    await refreshProducts(new Set(final?.items.flatMap((i) => i.productId || [])));
   };
 
   const sendPhotos = async (id: string, index: number, list: QueuedPhoto[], rights: RightsConfirmation | null) => {

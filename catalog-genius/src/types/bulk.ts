@@ -75,6 +75,8 @@ export interface BatchItem {
   rowNumber?: number;
   sheet?: string;
   name: string;
+  /** The title of the saved listing. */
+  title?: string | null;
   sku: string;
   status: 'waiting' | 'running' | 'needs_review' | 'done' | 'failed' | 'skipped' | 'cancelled';
   action?: 'created' | 'updated';

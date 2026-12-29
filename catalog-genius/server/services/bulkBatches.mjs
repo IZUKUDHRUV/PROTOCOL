@@ -329,7 +329,14 @@ function fieldsFrom(row, check, listing, mode, target) {
     ...(check.pricePaise > 0 && { askingPrice: formatPaise(check.pricePaise) }),
     ...(check.compareAtPaise > 0 && { compareAtPriceCents: check.compareAtPaise }),
   };
-  if (!row.category && listing?.model === 'grounded-offline-builder') delete fields.generatedCategory;
+  // The listing writer fills gaps with stock phrases. A gap is more honest than a made-up category or description.
+  if (!row.category && (listing?.model === 'grounded-offline-builder' || fields.generatedCategory === 'Featured Catalog > General')) {
+    delete fields.generatedCategory;
+    if (fields.productType === 'General') delete fields.productType;
+  }
+  for (const key of ['shortDescription', 'generatedDescription', 'seoDescription']) {
+    if (/curated for commerce storefront presentation/.test(fields[key] || '')) delete fields[key];
+  }
   return fields;
 }
 
@@ -638,7 +645,7 @@ async function processItem({ batch, item, earlier, user, services, emit }) {
   if (workflow && made < item.imagesPlanned) notes.push(`${made} of ${item.imagesPlanned} images were made.`);
   return {
     status: workflow ? 'needs_review' : 'done',
-    name: saved.generatedTitle || item.name,
+    title: saved.generatedTitle || null,
     productId: saved.id,
     action,
     usedAi: batch.mode === 'import' ? null : usedAi,
