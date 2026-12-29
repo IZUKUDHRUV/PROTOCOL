@@ -1,8 +1,8 @@
 import { HttpError } from '../httpError.mjs';
 
 /**
- * Reference photo search through SerpApi's Bing Images engine.
- * Docs: https://serpapi.com/bing-images-api
+ * Reference photo search through SerpApi's Google Images engine.
+ * Docs: https://serpapi.com/google-images-api
  *
  * SerpApi accepts the key only in the address, so request addresses must never be
  * logged or put in an error message. Results stay in memory for a few minutes.
@@ -35,12 +35,7 @@ function httpUrl(value) {
   }
 }
 
-/** "1920×1278" -> [1920, 1278] */
-function dimensions(value) {
-  const match = /^\s*(\d+)\s*[×x]\s*(\d+)/i.exec(String(value || ''));
-  const [width, height] = match ? [Number(match[1]), Number(match[2])] : [0, 0];
-  return width > 0 && height > 0 ? { width, height } : { width: null, height: null };
-}
+const size = (value) => (Number.isFinite(value) && value > 0 ? Math.round(value) : null);
 
 /** Results without a usable image or source page are dropped: neither can be checked or credited. */
 export function parseSerpApiImages(payload) {
@@ -49,9 +44,10 @@ export function parseSerpApiImages(payload) {
     .map((item) => ({
       title: text(item?.title, 200),
       imageUrl: httpUrl(item?.original),
-      sourceUrl: httpUrl(item?.source),
+      sourceUrl: httpUrl(item?.link),
       thumbnailUrl: httpUrl(item?.thumbnail),
-      ...dimensions(item?.size),
+      width: size(item?.original_width),
+      height: size(item?.original_height),
       providerConfidence: null,
     }))
     .filter((item) => item.imageUrl && item.sourceUrl);
@@ -142,16 +138,15 @@ export function createSerpApiImageSearch({
       if (hit && hit.expiresAt > now()) return { query: q, cached: true, results: structuredClone(hit.results) };
 
       const params = new URLSearchParams({
-        engine: 'bing_images',
+        engine: 'google_images',
         q,
-        count: String(limit),
-        photo: 'photo',
-        safeSearch: 'strict',
+        image_type: 'photo',
+        safe: 'active',
         api_key: apiKey,
       });
-      if (country) params.set('cc', country);
-      // Bing's "free to modify, share and use commercially" filter. A hint only: the copyright agent still checks each page.
-      if (freeToUse) params.set('license', 'L2_L3');
+      if (country) params.set('gl', country);
+      // Google's "free to use, share or modify, even commercially" filter. A hint only: the copyright agent still checks each page.
+      if (freeToUse) params.set('licenses', 'fmc');
       const url = `${ENDPOINT}?${params}`;
 
       let payload;

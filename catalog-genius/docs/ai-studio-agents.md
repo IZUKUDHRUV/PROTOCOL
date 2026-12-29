@@ -39,7 +39,7 @@ Every tool takes `workflowId`. Some also take `referenceId`, `imageId` or `planI
 
 ## Reference photos and licences
 
-`SERPAPI_API_KEY` turns on SerpApi's Bing Images search (`GET https://serpapi.com/search.json?engine=bing_images`). Google Images is not used. A run makes two or three searches, one of them limited to photos Bing lists as free to modify and use commercially. That filter is only a hint; every source is still checked. SerpApi takes the key in the address, so request addresses are never logged. Results are deduplicated by address and by look, ranked, and cut to six. Only thumbnails are downloaded before the licence check.
+`SERPAPI_API_KEY` turns on SerpApi's Google Images search (`GET https://serpapi.com/search.json?engine=google_images`). The app never reads Google pages itself. A run makes two or three searches, one of them limited to photos Google lists as free to modify and use commercially. That filter is only a hint; every source is still checked. SerpApi takes the key in the address, so request addresses are never logged. Results are deduplicated by address and by look, ranked, and cut to six. Only thumbnails are downloaded before the licence check.
 
 | Status | Meaning | Used? |
 | --- | --- | --- |

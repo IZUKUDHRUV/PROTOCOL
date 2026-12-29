@@ -83,7 +83,7 @@ export function toReference(result, info) {
   const { domain, type } = classifySource(result.sourceUrl, info.brand);
   return {
     id: `ref_${crypto.createHash('sha256').update(result.imageUrl).digest('hex').slice(0, 12)}`,
-    provider: 'serpapi_bing',
+    provider: 'serpapi_google',
     ...result,
     sourceDomain: domain,
     sourceType: type,

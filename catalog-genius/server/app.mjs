@@ -35,6 +35,7 @@ import { exportProductsToShopify } from './shopifyExport.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
 import { handleStudioRoute } from './studioRoutes.mjs';
+import { getSerpApiKey } from './services/serpApiImages.mjs';
 import { handlePlatformAdminRoute } from './platformRoutes.mjs';
 import {
   createSqliteStorefrontDesignStore,
@@ -264,7 +265,7 @@ export function createRequestHandler(db, options = {}) {
 
     try {
       if (method === 'GET' && path === '/api/health') {
-        return sendJson(res, 200, { ok: true, database: 'sqlite' });
+        return sendJson(res, 200, { ok: true, database: 'sqlite', photoSearchConfigured: Boolean(getSerpApiKey()) });
       }
 
       // ---- AUTHENTICATION ----

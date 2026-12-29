@@ -38,6 +38,7 @@ import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
 import { handleStudioRoute } from '../server/studioRoutes.mjs';
+import { getSerpApiKey } from '../server/services/serpApiImages.mjs';
 import { getMcpDiscoveryMetadata, handleMcpJsonRpc } from '../server/mcpServer.mjs';
 import { handlePlatformAdminRoute } from '../server/platformRoutes.mjs';
 import {
@@ -228,6 +229,7 @@ export default async function handler(req, res) {
       kvWarning: storage.warning,
       stateLock: storage.lock,
       authSecretConfigured: hasAuthSecret(),
+      photoSearchConfigured: Boolean(getSerpApiKey()),
     });
   }
 

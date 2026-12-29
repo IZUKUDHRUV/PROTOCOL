@@ -68,9 +68,9 @@ function setup({ geminiService = {}, imageSearch, settings = {}, services = {} }
 const openRun = (t) => ({ workflow: t.workflow, services: t.services, user: t.user, cache: { uploaded: null, external: new Map(), outputs: new Map() }, warn() {} });
 
 describe('SerpApi image search', () => {
-  const page = { search_metadata: { status: 'Success' }, images_results: [{ title: 'A', source: 'https://a.example/p', thumbnail: 'https://t.example/a', original: 'https://a.example/a.jpg', size: '900×700' }, { title: 'No image' }] };
+  const page = { search_metadata: { status: 'Success' }, images_results: [{ title: 'A', link: 'https://a.example/p', source: 'A Example', thumbnail: 'https://t.example/a', original: 'https://a.example/a.jpg', original_width: 900, original_height: 700 }, { title: 'No image' }] };
 
-  it('asks for Bing Images, reads results and reuses them for a short time', async () => {
+  it('asks for Google Images, reads results and reuses them for a short time', async () => {
     const calls = [];
     let time = 0;
     const search = createSerpApiImageSearch({ cache: new Map(), getApiKey: () => 'k', now: () => time, fetchImpl: async (url, init) => (calls.push({ url, init }), json(page)) });
@@ -78,13 +78,13 @@ describe('SerpApi image search', () => {
     assert.equal(first.results.length, 1);
     assert.deepEqual([first.results[0].width, first.results[0].height, first.results[0].sourceUrl], [900, 700, 'https://a.example/p']);
     const asked = new URL(calls[0].url).searchParams;
-    assert.deepEqual([asked.get('engine'), asked.get('api_key'), asked.get('license')], ['bing_images', 'k', null]);
+    assert.deepEqual([asked.get('engine'), asked.get('api_key'), asked.get('licenses')], ['google_images', 'k', null]);
     assert.equal((await search.search({ query: 'aero x1' })).cached, true);
     time = 11 * 60_000;
     assert.equal((await search.search({ query: 'aero x1' })).cached, false);
     assert.equal(calls.length, 2);
     await search.search({ query: 'aero x1', freeToUse: true });
-    assert.equal(new URL(calls[2].url).searchParams.get('license'), 'L2_L3', 'a filtered search is not answered from the unfiltered one');
+    assert.equal(new URL(calls[2].url).searchParams.get('licenses'), 'fmc', 'a filtered search is not answered from the unfiltered one');
     assert.deepEqual(parseSerpApiImages({}), []);
   });
 
@@ -102,7 +102,7 @@ describe('SerpApi image search', () => {
       await assert.rejects(run(async () => (n++, json({ error }, status))).search({ query: 'a' }), { code });
       assert.equal(n, 1);
     }
-    const none = json({ search_metadata: { status: 'Success' }, error: "Bing hasn't returned any results for this query." });
+    const none = json({ search_metadata: { status: 'Success' }, error: "Google hasn't returned any results for this query." });
     assert.deepEqual((await run(async () => none).search({ query: 'a' })).results, []);
     const broken = async (url) => { throw new Error(`failed ${url}`); };
     await assert.rejects(run(broken).search({ query: 'a' }), (err) => err.code === 'SERPAPI_NETWORK_ERROR' && !err.message.includes('secret-key'));

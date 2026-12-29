@@ -182,7 +182,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       const after = await owner.get(id);
       assert.deepEqual(after.references, []);
       assert.equal(after.usedSources.length, 2);
-      assert.equal(JSON.stringify(after.usedSources).includes('tse1.mm.bing.net'), false);
+      assert.equal(JSON.stringify(after.usedSources).includes('serpapi.com/searches'), false);
     });
 
     it('waits for a decision when asked to, and never lets a restricted photo through', async () => {

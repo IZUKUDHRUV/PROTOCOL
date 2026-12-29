@@ -111,25 +111,25 @@ export function installWorld() {
     const request = input instanceof Request ? input : null;
     const url = new URL(request ? request.url : String(input));
     if (url.hostname === '127.0.0.1') return realFetch(input, init);
-    if (url.hostname === 'serpapi.com') {
+    if (url.hostname === 'serpapi.com' && url.pathname === '/search.json') {
       world.calls.search.push({ url });
       if (world.search === 'quota') return json({ error: 'Your account has run out of searches.' }, 429);
       if (world.search === 'empty') {
-        return json({ search_metadata: { status: 'Success' }, error: "Bing hasn't returned any results for this query." });
+        return json({ search_metadata: { status: 'Success' }, error: "Google hasn't returned any results for this query." });
       }
       const results = world.results.map((name) => {
         const s = SOURCES[name];
         return {
-          title: s.title, link: 'https://www.bing.com/images/search', source: s.page, domain: new URL(s.page).hostname,
-          thumbnail: `https://tse1.mm.bing.net/${name}`, original: s.image, size: '1024×1024',
+          title: s.title, link: s.page, source: new URL(s.page).hostname,
+          thumbnail: `https://serpapi.com/searches/test/images/${name}`, original: s.image, original_width: 1024, original_height: 1024,
         };
       });
       return json({ search_metadata: { status: 'Success' }, images_results: results });
     }
     if (url.hostname === 'generativelanguage.googleapis.com') return gemini(init);
     world.calls.fetched.push(url.href);
-    if (url.hostname === 'tse1.mm.bing.net') {
-      return new Response(await picture(SOURCES[url.pathname.slice(1)].seed, { width: 200, height: 200 }), { headers: { 'Content-Type': 'image/jpeg' } });
+    if (url.hostname === 'serpapi.com') {
+      return new Response(await picture(SOURCES[url.pathname.split('/').at(-1)].seed, { width: 200, height: 200 }), { headers: { 'Content-Type': 'image/jpeg' } });
     }
     for (const s of Object.values(SOURCES)) {
       if (s.image === url.href) return new Response(await picture(s.seed), { headers: { 'Content-Type': 'image/jpeg' } });

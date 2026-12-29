@@ -161,7 +161,7 @@ export const STUDIO_TOOLS = [
   },
   {
     name: 'search_product_references',
-    description: 'Finds candidate reference photos with an image search (Bing Images through SerpApi). A result is not permission to reuse the photo.',
+    description: 'Finds candidate reference photos with an image search (Google Images through SerpApi). A result is not permission to reuse the photo.',
     input: workflowInput,
     output: z.object({ provider: z.string(), queriesRun: z.array(z.string()), references: z.array(shapes.referenceSummary) }),
     annotations: { ...readOnly, openWorldHint: true },
@@ -187,7 +187,7 @@ export const STUDIO_TOOLS = [
       workflow.usedSources = listUsedSources(workflow);
       workflow.references = [...seen.values()];
       workflow.searchDataPurged = false;
-      return { provider: 'serpapi_bing', queriesRun, references: workflow.references.map(summarizeReference) };
+      return { provider: 'serpapi_google', queriesRun, references: workflow.references.map(summarizeReference) };
     },
   },
   {
