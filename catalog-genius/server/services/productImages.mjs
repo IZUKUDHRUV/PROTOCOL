@@ -1,6 +1,9 @@
 import sharp from 'sharp';
+import { useDrawingFonts } from './drawingFonts.mjs';
 import { createExportMediaSignature, verifyExportMediaSignature } from '../orderAutomation.mjs';
 import { fetchPublicPage, readLimitedBytes, validatePublicHttpUrl } from '../urlImporter.mjs';
+
+useDrawingFonts();
 
 /**
  * Reads, checks and serves product photos. A photo is only ever called ready after its real

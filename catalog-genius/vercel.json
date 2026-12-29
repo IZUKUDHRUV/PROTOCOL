@@ -1,7 +1,9 @@
 {
   "functions": {
+    "api/index.mjs": { "includeFiles": "server/fonts/**" },
     "api/queues/jobs.mjs": {
       "maxDuration": 300,
+      "includeFiles": "server/fonts/**",
       "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "catalog-jobs" }]
     }
   },
