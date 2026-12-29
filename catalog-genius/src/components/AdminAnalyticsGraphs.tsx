@@ -90,7 +90,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
     () =>
       products.reduce((s, p) => {
         const unitCents = resolvePriceCents(p);
-        const stock = Math.max(1, p.stockQty ?? 1);
+        const stock = (p.stockQty ?? 0);
         return s + unitCents * stock;
       }, 0),
     [products]
@@ -100,7 +100,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
   const productValueChart = useMemo(() => {
     const items = (products.length > 0 ? products.slice(0, 7) : []).map((p) => {
       const unitCents = resolvePriceCents(p);
-      const stock = Math.max(1, p.stockQty ?? 1);
+      const stock = (p.stockQty ?? 0);
       const inventoryValueCents = unitCents * stock;
       const orderQty = orders.reduce(
         (sum, o) =>
@@ -195,7 +195,7 @@ export const AdminAnalyticsGraphs: React.FC<AdminAnalyticsGraphsProps> = ({
     const counts = new Map<string, number>();
     for (const p of products) {
       const cat = p.generatedCategory.split('>').pop()?.trim() || 'General';
-      counts.set(cat, (counts.get(cat) || 0) + Math.max(1, p.stockQty ?? 1));
+      counts.set(cat, (counts.get(cat) || 0) + (p.stockQty ?? 0));
     }
     const entries = Array.from(counts.entries())
       .map(([name, units]) => ({ name, units }))

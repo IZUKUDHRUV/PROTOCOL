@@ -2,12 +2,18 @@ import { syncProductDisclosures } from '../disclosureRoutes.mjs';
 import { HttpError } from '../httpError.mjs';
 import { createStateStudioStore } from '../studioStore.mjs';
 import { prepareProductImages } from './imageRights.mjs';
+import { keepWebPhotos, useKeptCopies } from './productImages.mjs';
 import { applyProductPatch, buildProductRecord } from './products.mjs';
 
 /** Products kept in a state document: the Vercel catalog, or one API customer's workspace. */
 export function createStateCatalog({ state, commit, user, disclosureStore, mediaStorage, network }) {
-  const settleImages = (args) =>
-    prepareProductImages({ ...args, user, studioStore: createStateStudioStore(state, commit), products: state.products, network });
+  const settleImages = async ({ incoming, existing, ...args }) => {
+    const studioStore = createStateStudioStore(state, commit);
+    const { images, leftOut } = await prepareProductImages({
+      ...args, existing, incoming: useKeptCopies(incoming, existing), user, studioStore, products: state.products, network,
+    });
+    return { images: await keepWebPhotos(images, { studioStore, mediaStorage, network }), leftOut };
+  };
 
   const find = (id) => {
     const index = state.products.findIndex((p) => p.id === id);

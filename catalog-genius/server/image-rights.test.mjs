@@ -10,6 +10,7 @@ import { resetStudioRateLimitsForTest } from './studioSecurity.mjs';
 import { clearSearchCacheForTest } from './services/serpApiImages.mjs';
 import { buildShopifyCsv } from './shopifyExport.mjs';
 import { BACKENDS } from './testing/backends.mjs';
+import { createFakeShopify } from './testing/fakeStores.mjs';
 import { readAnswer } from './testing/readAnswer.mjs';
 import { installWorld, picture } from './testing/outsideWorld.mjs';
 
@@ -39,10 +40,7 @@ before(async () => {
   world = installWorld();
   const outside = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
-    if (String(input).includes('.myshopify.com/')) {
-      shopify.push(JSON.parse(init.body).product);
-      return Response.json({ product: { id: shopify.length, title: 'ok' } });
-    }
+    if (shopify?.owns(String(input))) return shopify.handle(String(input), init);
     return outside(input, init);
   };
 });
@@ -104,7 +102,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
     after(() => new Promise((resolve) => backend.server.close(resolve)));
     beforeEach(() => {
       world.reset();
-      shopify = [];
+      shopify = createFakeShopify();
       resetStudioRateLimitsForTest();
       clearSearchCacheForTest();
     });
@@ -173,7 +171,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       const pushed = await pushToShopify(id, 'active');
       assert.equal(pushed.exported.length, 0);
       assert.match(pushed.errors[0].error, /front\.jpg/);
-      assert.equal(shopify.length, 0);
+      assert.equal(shopify.products.size, 0);
 
       const confirmed = await update(id, { images: [{ ...images[0], rightsConfirmation: OWN }] });
       assert.equal(confirmed.data.product.images[0].rights.confirmedBy, adminId);
@@ -323,7 +321,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       for (const secret of [note, 'confirmedBy', 'BRAND_PERMISSION']) assert.ok(!list.text.includes(secret), secret);
 
       await pushToShopify(product.id, 'draft');
-      assert.match(shopify[0].body_html, /Image credits:.*by Asha Rao, CC BY 4\.0.*<\/p>$/);
+      assert.match([...shopify.products.values()][0].descriptionHtml, /Image credits:.*by Asha Rao, CC BY 4\.0.*<\/p>$/);
       const csv = await admin('/api/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'export_shopify_csv', arguments: { productIds: [product.id] } } });
       assert.match(csv.data.result.structuredContent.csv, CREDIT);
     });

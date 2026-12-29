@@ -1,4 +1,7 @@
+import { imageCredits } from '../../shared/imageCredits.mjs';
 import type { ImageRights, ProductImage, ProductListing, RightsConfirmation, SellerRightsBasis } from '../types/catalog';
+
+export { imageCredits, isExportable, productCredits } from '../../shared/imageCredits.mjs';
 
 /** Display helpers. The rules themselves are enforced by server/services/imageRights.mjs. */
 export const BASIS_LABELS: Record<NonNullable<ImageRights['basis']>, string> = {
@@ -42,23 +45,6 @@ export function rightsLabel(rights?: ImageRights | null): string {
 
 export const isUnconfirmed = (img: ProductImage) => img.rights?.basis === 'UNCONFIRMED' && !img.rightsConfirmation;
 
-/** Shoppers receive `credit`. Admins receive the whole record, and older AI images keep credits with their sources. */
-export function imageCredits(img: ProductImage): string[] {
-  if (img.credit) return img.credit.split('\n');
-  if (img.rights) return (img.rights.creditLine || '').split('\n').filter(Boolean);
-  return [...new Set((img.provenance?.sources || []).map((s) => s.creditLine || '').filter(Boolean))];
-}
-
-export const productCredits = (product: ProductListing) => [...new Set(product.images.flatMap(imageCredits))];
-
-const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-/** The credits as an HTML paragraph for the end of an exported description, or an empty string. */
-export function creditsHtml(product: ProductListing): string {
-  const credits = productCredits(product);
-  return credits.length ? `<p>Image credits:<br/>${credits.map(escapeHtml).join('<br/>')}</p>` : '';
-}
-
 /** A product for a file that leaves the app: credits stay, and who confirmed what does not. */
 export const withoutPrivateRights = (product: ProductListing): ProductListing => ({
   ...product,
@@ -68,6 +54,3 @@ export const withoutPrivateRights = (product: ProductListing): ProductListing =>
     return credit ? { ...photo, credit } : photo;
   }),
 });
-
-/** Products that must not leave the app yet, because a new photo has no confirmed rights. */
-export const isExportable = (product: ProductListing) => !product.images.some((img) => img.rights?.basis === 'UNCONFIRMED');

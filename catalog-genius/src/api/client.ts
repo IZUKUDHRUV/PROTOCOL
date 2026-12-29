@@ -1,14 +1,18 @@
 import type { StorefrontDesign } from '../../shared/storefrontDesign.mjs';
+import type { ImageCheck } from '../../shared/storeCsv.mjs';
 import type { ApiKey, ApiUsage, ApiWorkspace, DeveloperOverview, McpServerInfo, NewApiKey } from '../types/developer';
 import {
   AdminImageDisclosureRecord,
   AdminUserRecord,
   AuthUser,
+  CheckoutSettings,
   GmailSettingsState,
   ImageProcessingAnalysis,
   ImageRights,
   MarketplaceGuidelineResult,
   Order,
+  OrderQuote,
+  OrderRequestItem,
   OrderStatus,
   ProductAttribute,
   ProductListing,
@@ -18,6 +22,7 @@ import {
   ReviewSentimentSummary,
   RightsConfirmation,
   SellerDeclarationOption,
+  ShippingMethod,
   StudioApprovalStatus,
   StudioConfig,
   StudioGeneratedImage,
@@ -28,6 +33,26 @@ import {
   StudioSession,
   StudioViewType,
 } from '../types/catalog';
+
+export interface StoreExportResult {
+  exported: Array<{
+    productId: string;
+    title: string;
+    adminUrl: string;
+    updated: boolean;
+    images: { ready: number; processing: number; failed: number };
+    /** What the store saved differently from what was sent. */
+    differences: string[];
+    warnings: string[];
+  }>;
+  errors: Array<{ productId: string; title: string; error: string }>;
+}
+
+/** Credentials saved on the server. Their values are never sent to the browser. */
+export interface StoreConnections {
+  shopify: { storeDomain: string; saved: boolean };
+  woocommerce: { storeUrl: string; saved: boolean };
+}
 
 const TOKEN_STORAGE_KEY = 'catalog_genius_token';
 let inMemoryToken: string | null = null;
@@ -189,10 +214,32 @@ export const api = {
     return res.orders;
   },
 
+  async quoteOrder(payload: {
+    items: OrderRequestItem[];
+    shippingMethod: ShippingMethod;
+    couponCode?: string;
+  }): Promise<OrderQuote> {
+    const res = await request<{ quote: OrderQuote }>('/api/checkout/quote', { method: 'POST', body: JSON.stringify(payload) });
+    return res.quote;
+  },
+
+  async getCheckoutSettings(): Promise<{ settings: CheckoutSettings; uses: Record<string, number> }> {
+    return request('/api/admin/checkout');
+  },
+
+  async saveCheckoutSettings(settings: CheckoutSettings): Promise<{ settings: CheckoutSettings }> {
+    return request('/api/admin/checkout', { method: 'PUT', body: JSON.stringify({ settings }) });
+  },
+
   async placeOrder(payload: {
-    items: Array<{ productId: string; quantity: number }>;
+    items: OrderRequestItem[];
     shippingName: string;
     shippingAddress: string;
+    shippingMethod: ShippingMethod;
+    paymentMethod: 'cod' | 'invoice';
+    couponCode?: string;
+    /** The total the shopper saw. The server refuses the order if it has changed. */
+    expectedTotalCents: number;
     customerEmail?: string;
     autoFulfill?: boolean;
   }): Promise<Order> {
@@ -284,29 +331,30 @@ export const api = {
     accessToken: string;
     productIds: string[];
     publishStatus: 'active' | 'draft';
-  }): Promise<{
-    exported: Array<{
-      productId: string;
-      shopifyProductId: number | string;
-      title: string;
-      adminUrl: string;
-    }>;
-    errors: Array<{ productId: string; title: string; error: string }>;
-  }> {
-    return request('/api/admin/export-shopify', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+  }): Promise<StoreExportResult> {
+    return request('/api/admin/export-shopify', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  async exportToWooCommerce(payload: {
+    storeUrl: string;
+    consumerKey: string;
+    consumerSecret: string;
+    productIds: string[];
+    publishStatus: 'active' | 'draft';
+    origin: string;
+  }): Promise<StoreExportResult> {
+    return request('/api/admin/export-woocommerce', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  async getStoreConnections(): Promise<StoreConnections> {
+    return request('/api/admin/store-connections');
   },
 
   async prepareShopifyCsvMedia(payload: {
     productIds: string[];
     origin: string;
-  }): Promise<{ signedUrlMap: Record<string, string> }> {
-    return request('/api/admin/shopify/prepare-csv', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+  }): Promise<{ imageChecks: Record<string, ImageCheck>; signedUrlMap: Record<string, string> }> {
+    return request('/api/admin/shopify/prepare-csv', { method: 'POST', body: JSON.stringify(payload) });
   },
 
   // ---- AI PRODUCT STUDIO (Gemini API) ----

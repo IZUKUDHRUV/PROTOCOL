@@ -39,7 +39,7 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
 }) => {
   const primary = product.images.find((i) => i.isPrimary) || product.images[0];
   const secondary = product.images.find((i) => i.id !== primary?.id);
-  const stock = product.stockQty ?? 1;
+  const stock = product.stockQty ?? 0;
   const priceCents = getPriceCents(product);
   const compareAtCents = getCompareAtCents(product);
   const discountPct = getDiscountPercent(product);

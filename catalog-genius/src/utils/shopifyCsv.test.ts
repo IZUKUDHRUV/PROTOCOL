@@ -89,7 +89,7 @@ describe('buildShopifyCsv', () => {
     expect(lines[1]).toContain('89.00');
     expect(lines[1]).toContain(',active');
     expect(lines[2]).toContain('https://cdn.example.com/lamp-detail.jpg,2,');
-    expect(lines[3]).toContain(',FALSE,');
+    expect(lines[3]).toContain(',false,');
     expect(lines[3]).toContain(',draft');
   });
 

@@ -135,6 +135,8 @@ export interface ProductVariant {
   option1Value: string;
   option2Name?: string;
   option2Value?: string;
+  option3Name?: string;
+  option3Value?: string;
   sku?: string;
   priceCents?: number;
   compareAtPriceCents?: number;
@@ -161,7 +163,8 @@ export interface ProductListing {
   askingPrice: string;
   priceCents?: number;
   compareAtPriceCents?: number;
-  stockQty?: number;
+  /** Null when nobody has given a count. With variants, the server keeps it equal to their total. */
+  stockQty?: number | null;
   marketplace: MarketplaceStyleId;
   tone: ListingTone;
   images: ProductImage[];
@@ -173,6 +176,7 @@ export interface ProductListing {
   productType?: string;
   vendor?: string;
   sku?: string;
+  barcode?: string;
   weightGrams?: number;
   generatedTags: string[];
   seoTitle?: string;
@@ -188,6 +192,17 @@ export interface ProductListing {
   isPublished?: boolean;
   isEdited: boolean;
   updatedAt: string;
+  /** Written by the server after a store export. */
+  storeLinks?: Partial<Record<'shopify' | 'woocommerce', StoreLink>>;
+}
+
+/** Where a product lives in an outside store, so the next export updates it. */
+export interface StoreLink {
+  store: string;
+  productId: string;
+  adminUrl?: string;
+  variants: Array<{ variantId: string | null; storeVariantId: string; sku: string }>;
+  syncedAt: string;
 }
 
 export interface MarketplacePreset {
@@ -201,8 +216,58 @@ export interface MarketplacePreset {
   accentClass: string;
 }
 
+export interface Coupon {
+  code: string;
+  type: 'percent' | 'fixed';
+  percent: number | null;
+  amountCents: number | null;
+  enabled: boolean;
+  startsAt: string | null;
+  expiresAt: string | null;
+  minSubtotalCents: number | null;
+  maxUses: number | null;
+  maxUsesPerCustomer: number | null;
+  /** Both empty: the coupon applies to everything. */
+  productIds: string[];
+  categories: string[];
+}
+
+export interface CheckoutSettings {
+  shipping: { standardCents: number; expressCents: number; freeStandardOverCents: number | null };
+  taxPercent: number;
+  coupons: Coupon[];
+}
+
+export type ShippingMethod = 'standard' | 'express';
+
+/** What the server charges for a bag. */
+export interface OrderQuote {
+  items: OrderItem[];
+  subtotalCents: number;
+  discountCents: number;
+  couponCode: string | null;
+  couponError: string | null;
+  shippingMethod: ShippingMethod;
+  shippingCents: number;
+  shippingOptions: Record<ShippingMethod, number>;
+  freeStandardOverCents: number | null;
+  taxPercent: number;
+  taxCents: number;
+  totalCents: number;
+}
+
+export interface OrderRequestItem {
+  productId: string;
+  variantId?: string;
+  option?: string;
+  quantity: number;
+}
+
 export interface OrderItem {
   productId: string;
+  variantId?: string;
+  option?: string;
+  sku?: string;
   title: string;
   quantity: number;
   unitPriceCents: number;
@@ -236,6 +301,15 @@ export interface Order {
   username: string;
   items: OrderItem[];
   totalCents: number;
+  /** The parts of the total. Orders from before 2026-12-29 do not have them. */
+  subtotalCents?: number;
+  discountCents?: number;
+  couponCode?: string | null;
+  shippingMethod?: ShippingMethod;
+  shippingCents?: number;
+  taxPercent?: number;
+  taxCents?: number;
+  paymentMethod?: 'cod' | 'invoice';
   shippingName: string;
   shippingAddress: string;
   status: OrderStatus;

@@ -25,16 +25,16 @@ import { analyzeImageForProcessing } from './imageProcessor.mjs';
 import {
   applyOrderStatusTransition,
   ensureOrderLogistics,
-  prepareShopifyCsvImageMap,
   runAutomatedFulfilmentCycle,
-  servePublishedProductImage,
 } from './orderAutomation.mjs';
 import { HttpError } from './httpError.mjs';
 import { beginLoginAttempt, createMemoryCounters } from './loginLimiter.mjs';
-import { prepareOrder } from './services/orders.mjs';
+import { createSqliteCheckoutStore } from './services/checkout.mjs';
+import { linesByProduct, prepareOrder, readOrderEmail } from './services/orders.mjs';
+import { keepWebPhotos, serveProductImage, useKeptCopies } from './services/productImages.mjs';
 import { prepareProductImages, toShopperProduct } from './services/imageRights.mjs';
-import { applyProductPatch, buildProductRecord } from './services/products.mjs';
-import { exportProductsToShopify } from './shopifyExport.mjs';
+import { applyProductPatch, buildProductRecord, takeStock } from './services/products.mjs';
+import { handleStoreRoute } from './services/storeRoutes.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
 import { handleStudioRoute } from './studioRoutes.mjs';
@@ -215,7 +215,7 @@ export function createRequestHandler(db, options = {}) {
       seller_notes: String(product.sellerNotes),
       asking_price: product.askingPrice,
       price_cents: product.priceCents,
-      stock_qty: product.stockQty,
+      stock_qty: product.stockQty ?? 0,
       marketplace: String(product.marketplace),
       tone: String(product.tone),
       images_json: JSON.stringify(product.images),
@@ -251,13 +251,21 @@ export function createRequestHandler(db, options = {}) {
     return hydrated;
   }
 
-  const settleImages = (args) =>
-    prepareProductImages({
+  const imageSources = { studioStore, mediaStorage: studioMediaStorage, network: options.workflowServices?.network };
+  const checkoutStore = createSqliteCheckoutStore(db);
+  const listOrders = () => db.prepare('SELECT * FROM orders').all().map(rowToOrder);
+
+  async function settleImages({ incoming, existing, ...args }) {
+    const { images, leftOut } = await prepareProductImages({
       ...args,
+      existing,
+      incoming: useKeptCopies(incoming, existing),
       studioStore,
       products: db.prepare('SELECT * FROM products').all().map(rowToProduct),
-      network: options.workflowServices?.network,
+      network: imageSources.network,
     });
+    return { images: await keepWebPhotos(images, imageSources), leftOut };
+  }
 
   async function createProduct(input, user, { leaveOutRestricted = false } = {}) {
     const incoming = Array.isArray(input?.images) ? input.images : [];
@@ -487,7 +495,8 @@ export function createRequestHandler(db, options = {}) {
         const row = db
           .prepare('SELECT * FROM products WHERE id = ?')
           .get(decodeURIComponent(prodMediaMatch[1]));
-        return servePublishedProductImage({
+        return serveProductImage({
+          ...imageSources,
           req,
           res,
           product: row ? rowToProduct(row) : null,
@@ -1067,22 +1076,22 @@ export function createRequestHandler(db, options = {}) {
 
       if (method === 'POST' && path === '/api/orders') {
         const body = await readJsonBody(req);
+        const findProduct = (id) => {
+          const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+          return row ? rowToProduct(row) : null;
+        };
         let prepared;
         db.exec('BEGIN IMMEDIATE;');
         try {
           prepared = prepareOrder({
             body,
             user,
-            findProduct: (id) => {
-              const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
-              return row ? rowToProduct(row) : null;
-            },
+            settings: checkoutStore.read(),
+            orders: listOrders(),
+            findProduct,
           });
-          for (const { productId, quantity } of prepared.lines) {
-            db.prepare('UPDATE products SET stock_qty = stock_qty - ? WHERE id = ?').run(
-              quantity,
-              productId
-            );
+          for (const [productId, lines] of linesByProduct(prepared.lines)) {
+            saveProduct(takeStock(findProduct(productId), lines), false);
           }
           const { order, logistics } = prepared;
           db.prepare(`
@@ -1136,7 +1145,7 @@ export function createRequestHandler(db, options = {}) {
           nextStatus,
           note: body.note ? String(body.note).slice(0, 240) : undefined,
           autoFulfill: typeof body.autoFulfill === 'boolean' ? body.autoFulfill : undefined,
-          customerEmail: body.customerEmail,
+          customerEmail: body.customerEmail === undefined ? undefined : readOrderEmail(body.customerEmail),
           automated: false,
         });
         return sendJson(res, 200, changed);
@@ -1289,52 +1298,27 @@ export function createRequestHandler(db, options = {}) {
         return sendJson(res, 200, result);
       }
 
-      // ---- ADMIN SHOPIFY CSV SIGNED URL MAPPER ----
-      if (method === 'POST' && path === '/api/admin/shopify/prepare-csv') {
-        if (user.role !== 'admin') {
-          return sendJson(res, 403, { error: 'Admin privileges required.' });
-        }
-        const body = await readJsonBody(req);
-        const productIds = Array.isArray(body.productIds) ? body.productIds : [];
-        const rows = db.prepare('SELECT * FROM products').all().map(rowToProduct);
-        const selectedProducts =
-          productIds.length > 0 ? rows.filter((p) => productIds.includes(p.id)) : rows;
-        const signedUrlMap = prepareShopifyCsvImageMap({
-          products: selectedProducts,
-          origin: String(body.origin || ''),
-        });
-        return sendJson(res, 200, { signedUrlMap });
-      }
-
-      // ---- ADMIN SHOPIFY EXPORT ----
-      if (method === 'POST' && path === '/api/admin/export-shopify') {
-        if (user.role !== 'admin') {
-          return sendJson(res, 403, { error: 'Admin privileges required.' });
-        }
-        const body = await readJsonBody(req, 20 * 1024 * 1024);
-        const productIds = Array.isArray(body.productIds) ? body.productIds : [];
-        const rows = db.prepare('SELECT * FROM products').all().map(rowToProduct);
-        const selectedProducts =
-          productIds.length > 0 ? rows.filter((p) => productIds.includes(p.id)) : rows;
-
-        try {
-          const out = await exportProductsToShopify({
-            storeDomain: body.storeDomain,
-            accessToken: body.accessToken,
-            products: selectedProducts,
-            publishStatus: body.publishStatus,
-          });
-          return sendJson(res, 200, out);
-        } catch (expErr) {
-          const statusCode =
-            expErr && typeof expErr === 'object' && 'statusCode' in expErr
-              ? Number(expErr.statusCode)
-              : 502;
-          return sendJson(res, statusCode, {
-            error: expErr instanceof Error ? expErr.message : 'Shopify export failed.',
-          });
-        }
-      }
+      // ---- STORE EXPORTS AND CHECKOUT PRICES ----
+      const storeHandled = await handleStoreRoute({
+        method,
+        pathName: path,
+        req,
+        res,
+        user,
+        readBody: readJsonBody,
+        sendJson,
+        listProducts: () => db.prepare('SELECT * FROM products').all().map(rowToProduct),
+        checkout: { ...checkoutStore, listOrders },
+        saveStoreLink: (productId, store, link) => {
+          const row = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+          if (!row) return;
+          const product = rowToProduct(row);
+          saveProduct({ ...product, storeLinks: { ...product.storeLinks, [store]: link } }, false);
+        },
+        sources: imageSources,
+        storeServices: options.storeServices,
+      });
+      if (storeHandled) return;
 
       return sendJson(res, 404, { error: 'Endpoint not found.' });
     } catch (err) {

@@ -33,6 +33,20 @@ interface AccountAndWishlistViewProps {
 
 const ORDER_STEPS = ['Confirmed', 'Packed', 'Shipped', 'Delivered'] as const;
 
+/** How the total was made up. Older orders have only a total. */
+const OrderBreakdown: React.FC<{ order: Order }> = ({ order }) => {
+  if (order.shippingCents === undefined) return null;
+  const rows: Array<[string, number]> = [[order.shippingMethod === 'express' ? 'Express shipping' : 'Standard shipping', order.shippingCents]];
+  if (order.discountCents) rows.unshift([`Discount (${order.couponCode})`, -order.discountCents]);
+  if (order.taxCents) rows.push([`Tax (${order.taxPercent}%)`, order.taxCents]);
+  return rows.map(([label, cents]) => (
+    <li key={label} className="flex items-center justify-between py-2 text-muted">
+      <span>{label}</span>
+      <span className="tabular-nums">{cents === 0 ? 'Free' : `${cents < 0 ? '-' : ''}${formatCents(Math.abs(cents))}`}</span>
+    </li>
+  ));
+};
+
 export const AccountAndWishlistView: React.FC<AccountAndWishlistViewProps> = ({
   initialSection,
   user,
@@ -154,7 +168,7 @@ export const AccountAndWishlistView: React.FC<AccountAndWishlistViewProps> = ({
                   />
                   <button
                     type="button"
-                    disabled={(p.stockQty ?? 1) <= 0}
+                    disabled={(p.stockQty ?? 0) <= 0}
                     onClick={() => {
                       onAddToBag(p);
                       onToggleWishlist(p);
@@ -244,13 +258,15 @@ export const AccountAndWishlistView: React.FC<AccountAndWishlistViewProps> = ({
                     {order.items.map((item, i) => (
                       <li key={i} className="flex items-center justify-between py-2">
                         <span className="text-espresso">
-                          {item.title} × {item.quantity}
+                          {item.title}
+                          {item.option ? ` (${item.option})` : ''} × {item.quantity}
                         </span>
                         <span className="tabular-nums font-medium text-espresso">
                           {formatCents(item.lineTotalCents)}
                         </span>
                       </li>
                     ))}
+                    <OrderBreakdown order={order} />
                   </ul>
                 </div>
               );

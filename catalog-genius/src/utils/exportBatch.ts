@@ -2,6 +2,7 @@ import { catalogCsv, catalogRows, CATALOG_HEADERS } from '../../shared/catalogTa
 import { writeWorkbook } from '../../shared/xlsx/writeWorkbook.mjs';
 import { api } from '../api/client';
 import type { ProductListing } from '../types/catalog';
+import type { ImageCheck } from '../../shared/storeCsv.mjs';
 import { downloadShopifyCsv } from './shopifyCsv';
 
 export type ExportKind = 'shopify' | 'catalog' | 'excel';
@@ -43,16 +44,26 @@ export async function exportBatch(kind: ExportKind, batchId: string, productIds:
   const products = (await api.listProducts()).filter((p) => wanted.has(p.id));
   if (products.length === 0) throw new Error('This batch has no saved products to export.');
   const { origin } = window.location;
-  const { signedUrlMap } = await api.prepareShopifyCsvMedia({ productIds: products.map((p) => p.id), origin });
+  const imageChecks: Record<string, ImageCheck> = {};
+  for (let i = 0; i < products.length; i += 10) {
+    // Every photo is opened by the server, so a dead link never goes into a file as if it worked.
+    const ids = products.slice(i, i + 10).map((p) => p.id);
+    Object.assign(imageChecks, (await api.prepareShopifyCsvMedia({ productIds: ids, origin })).imageChecks);
+  }
   const messages = products.length < wanted.size ? [`${wanted.size - products.length} products of this batch were deleted since.`] : [];
   const name = `bulk-${batchId.replace('batch_', '')}`;
   if (kind === 'shopify') {
-    const { warnings, validation } = downloadShopifyCsv(products, `${name}-shopify.csv`, { origin, signedUrlMap });
-    return [`Exported ${validation.productsIncluded} products for Shopify.`, ...messages, ...warnings];
+    const { warnings, validation } = downloadShopifyCsv(products, `${name}-shopify.csv`, { origin, imageChecks });
+    return [`Exported ${validation.productsIncluded} products for Shopify.`, ...messages, ...validation.errors, ...warnings];
   }
 
-  const linksOf = (p: ProductListing) =>
-    p.images.flatMap((img) => signedUrlMap[`${p.id}::${img.id}`] || (/^https?:/i.test(img.url) ? img.url : []));
+  const linksOf = (p: ProductListing) => p.images.flatMap((img) => imageChecks[`${p.id}::${img.id}`]?.url || []);
+  for (const p of products) {
+    for (const img of p.images) {
+      const check = imageChecks[`${p.id}::${img.id}`];
+      if (!check?.url) messages.push(`${p.productNameInput}: the link of "${img.name || img.angleLabel || img.id}" is left out. ${check?.reason || 'It could not be checked.'}`);
+    }
+  }
   if (kind === 'catalog') {
     save([`\uFEFF${catalogCsv(products, linksOf)}`], 'text/csv;charset=utf-8', `${name}.csv`);
     return [`Exported ${products.length} products.`, 'A CSV file holds links to the photos, not the photos themselves. Use Excel to take the photos with you.', ...messages];

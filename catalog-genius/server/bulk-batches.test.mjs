@@ -357,7 +357,7 @@ for (const [name, start] of Object.entries(BACKENDS)) {
       ];
       const batch = await create(rows, { mode: 'images' });
       const sentPhotos = () => world.calls.image.at(-1).contents.flatMap((c) => c.parts).filter((p) => p.inlineData).length;
-      const rightsOf = async (item) => (await product(item.productId)).images.map((i) => [i.url, i.rights.basis]);
+      const rightsOf = async (item) => (await product(item.productId)).images.map((i) => [i.originalUrl || i.url, i.rights.basis]);
 
       const licensed = (await run(batch, 0)).item;
       assert.deepEqual(await rightsOf(licensed), [[links[1], 'WEB_LICENCE']]);

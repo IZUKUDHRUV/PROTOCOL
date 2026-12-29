@@ -15,9 +15,7 @@ import { analyzeImageForProcessing } from '../server/imageProcessor.mjs';
 import {
   applyOrderStatusTransition,
   ensureOrderLogistics,
-  prepareShopifyCsvImageMap,
   runAutomatedFulfilmentCycle,
-  servePublishedProductImage,
 } from '../server/orderAutomation.mjs';
 import { HttpError } from '../server/httpError.mjs';
 import {
@@ -26,16 +24,19 @@ import {
   createRedisCounters,
 } from '../server/loginLimiter.mjs';
 import { getAuthSecret, hasAuthSecret } from '../server/runtimeEnv.mjs';
-import { prepareOrder } from '../server/services/orders.mjs';
+import { stateCheckoutSettings } from '../server/services/checkout.mjs';
+import { linesByProduct, prepareOrder, readOrderEmail } from '../server/services/orders.mjs';
+import { serveProductImage } from '../server/services/productImages.mjs';
 import { toShopperProduct } from '../server/services/imageRights.mjs';
+import { takeStock } from '../server/services/products.mjs';
 import { createStateCatalog } from '../server/services/stateCatalog.mjs';
+import { handleStoreRoute } from '../server/services/storeRoutes.mjs';
 import {
   getRedisCommand,
   getStorageStatus,
   openState,
   transaction,
 } from '../server/stateStore.mjs';
-import { exportProductsToShopify } from '../server/shopifyExport.mjs';
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
 import { handleStudioRoute } from '../server/studioRoutes.mjs';
@@ -480,7 +481,9 @@ export default async function handler(req, res) {
     const prodMediaMatch = /^\/api\/media\/product\/([^/]+)\/([^/]+)$/.exec(pathName);
     if (method === 'GET' && prodMediaMatch) {
       const prod = state.products.find((p) => p.id === decodeURIComponent(prodMediaMatch[1]));
-      return servePublishedProductImage({
+      return serveProductImage({
+        studioStore: createStateStudioStore(state, commit),
+        mediaStorage: studioMediaStorage,
         req,
         res,
         product: prod,
@@ -964,9 +967,12 @@ export default async function handler(req, res) {
       const body = await readJsonBody(req);
       const order = await transaction((latest) => {
         const findProduct = (id) => latest.products.find((p) => p.id === id);
-        const prepared = prepareOrder({ body, user, findProduct });
-        for (const { productId, quantity } of prepared.lines) {
-          findProduct(productId).stockQty -= quantity;
+        const prepared = prepareOrder({
+          body, user, findProduct, settings: stateCheckoutSettings(latest), orders: latest.orders,
+        });
+        for (const [productId, lines] of linesByProduct(prepared.lines)) {
+          const product = findProduct(productId);
+          Object.assign(product, takeStock(product, lines));
         }
         latest.orders.push(prepared.order);
         return prepared.order;
@@ -1006,7 +1012,7 @@ export default async function handler(req, res) {
         nextStatus,
         note: body.note ? String(body.note).slice(0, 240) : undefined,
         autoFulfill: typeof body.autoFulfill === 'boolean' ? body.autoFulfill : undefined,
-        customerEmail: body.customerEmail,
+        customerEmail: body.customerEmail === undefined ? undefined : readOrderEmail(body.customerEmail),
         automated: false,
       });
       state.orders[idx] = updated;
@@ -1149,54 +1155,29 @@ export default async function handler(req, res) {
       return sendJson(res, 200, result);
     }
 
-    // ---- ADMIN SHOPIFY CSV SIGNED URL MAPPER ----
-    if (method === 'POST' && pathName === '/api/admin/shopify/prepare-csv') {
-      if (user.role !== 'admin') {
-        return sendJson(res, 403, { error: 'Admin privileges required.' });
-      }
-      const body = await readJsonBody(req);
-      const productIds = Array.isArray(body.productIds) ? body.productIds : [];
-      const selectedProducts =
-        productIds.length > 0
-          ? state.products.filter((p) => productIds.includes(p.id))
-          : state.products;
-      const signedUrlMap = prepareShopifyCsvImageMap({
-        products: selectedProducts,
-        origin: String(body.origin || ''),
-      });
-      return sendJson(res, 200, { signedUrlMap });
-    }
-
-    // ---- ADMIN SHOPIFY EXPORT ----
-    if (method === 'POST' && pathName === '/api/admin/export-shopify') {
-      if (user.role !== 'admin') {
-        return sendJson(res, 403, { error: 'Admin privileges required.' });
-      }
-      const body = await readJsonBody(req);
-      const productIds = Array.isArray(body.productIds) ? body.productIds : [];
-      const selectedProducts =
-        productIds.length > 0
-          ? state.products.filter((p) => productIds.includes(p.id))
-          : state.products;
-
-      try {
-        const out = await exportProductsToShopify({
-          storeDomain: body.storeDomain,
-          accessToken: body.accessToken,
-          products: selectedProducts,
-          publishStatus: body.publishStatus,
-        });
-        return sendJson(res, 200, out);
-      } catch (expErr) {
-        const statusCode =
-          expErr && typeof expErr === 'object' && 'statusCode' in expErr
-            ? Number(expErr.statusCode)
-            : 502;
-        return sendJson(res, statusCode, {
-          error: expErr instanceof Error ? expErr.message : 'Shopify export failed.',
-        });
-      }
-    }
+    // ---- STORE EXPORTS AND CHECKOUT PRICES ----
+    const storeHandled = await handleStoreRoute({
+      method,
+      pathName,
+      req,
+      res,
+      user,
+      readBody: readJsonBody,
+      sendJson,
+      listProducts: () => state.products,
+      checkout: {
+        read: () => stateCheckoutSettings(state),
+        listOrders: () => state.orders,
+        write: (settings) => transaction((latest) => { latest.checkout = settings; }),
+      },
+      saveStoreLink: (productId, store, link) =>
+        transaction((latest) => {
+          const product = latest.products.find((p) => p.id === productId);
+          if (product) product.storeLinks = { ...product.storeLinks, [store]: link };
+        }),
+      sources: { studioStore: createStateStudioStore(state, commit), mediaStorage: studioMediaStorage },
+    });
+    if (storeHandled) return;
 
     return sendJson(res, 404, { error: 'Endpoint not found.' });
   } catch (err) {

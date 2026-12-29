@@ -422,7 +422,7 @@ async function saveRow({ batch, item, listing, target, links, uploads, services 
   const fields = fieldsFrom(row, check, listing, batch.mode, target);
   const notes = [];
   const gallery = (id, existing) => {
-    const known = new Set(existing.map((img) => img.url));
+    const known = new Set(existing.flatMap((img) => [img.url, img.originalUrl]));
     const added = [
       ...uploads.map((ref) => ({ url: ref.publicUrl, name: ref.originalFilename })),
       ...links.map((link) => ({ ...link, name: `${row.name} photo`, ...(batch.linkRights && /^https?:/i.test(link.url) && { rightsConfirmation: { ...batch.linkRights, confirmed: true } }) })),

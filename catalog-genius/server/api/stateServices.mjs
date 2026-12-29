@@ -3,6 +3,7 @@ import { HttpError } from '../httpError.mjs';
 import { applyOrderStatusTransition, ensureOrderLogistics } from '../orderAutomation.mjs';
 import { ensurePlatformState } from '../platformEngine.mjs';
 import { INITIAL_SAMPLE_PRODUCTS } from '../sampleCatalog.mjs';
+import { DEFAULT_CHECKOUT_SETTINGS } from '../services/checkout.mjs';
 import { prepareOrder } from '../services/orders.mjs';
 import { createStateCatalog } from '../services/stateCatalog.mjs';
 import { createStateWorkflowStore } from '../services/workflowStore.mjs';
@@ -22,6 +23,8 @@ export function createSampleWorkspace() {
       body: { items: [{ productId: product.id, quantity: 1 }], shippingName: 'Sample Customer', shippingAddress: '1 Sample Street, Bengaluru 560001', autoFulfill: false },
       user: { id: 'sample', username: 'sample-customer' },
       findProduct: () => product,
+      settings: DEFAULT_CHECKOUT_SETTINGS,
+      orders: [],
     });
     state.orders.push({ ...order, id: 'order-sample-1' });
   }

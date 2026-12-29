@@ -1,4 +1,5 @@
 import { resolvePriceCents } from '../../../shared/price.mjs';
+import { variantTable } from '../../../shared/productModel.mjs';
 import { ProductListing, ProductReview } from '../../types/catalog';
 
 export interface SavedAddress {
@@ -9,6 +10,20 @@ export interface SavedAddress {
   city: string;
   postalCode: string;
   isDefault?: boolean;
+}
+
+/** A product, or one of its variants, as a line in the bag. */
+export interface CartChoice {
+  variantId?: string;
+  /** What the shopper picked, such as "M / Black". */
+  option?: string;
+}
+
+/** The price and stock of a product or of the chosen variant. */
+export function getSellable(p: ProductListing, variantId?: string): { priceCents: number; stock: number } {
+  const row = variantId ? variantTable(p).variants.find((v) => v.id === variantId) : null;
+  if (variantId && !row) return { priceCents: 0, stock: 0 };
+  return { priceCents: row?.priceCents ?? getPriceCents(p), stock: row?.stockQty ?? p.stockQty ?? 0 };
 }
 
 export function getPriceCents(p: ProductListing): number {

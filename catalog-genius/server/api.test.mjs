@@ -126,7 +126,9 @@ describe('Catalog Genius Auth, RBAC & SQLite Database API', () => {
       }),
     });
     assert.equal(orderRes.status, 201);
-    assert.equal(orderRes.data.order.totalCents, 19900);
+    assert.equal(orderRes.data.order.subtotalCents, 19900);
+    assert.equal(orderRes.data.order.shippingCents, 14900);
+    assert.equal(orderRes.data.order.totalCents, 34800);
   });
 
   it('allows admin to list users and manage roles while blocking regular users', async () => {

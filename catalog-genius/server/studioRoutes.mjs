@@ -20,6 +20,7 @@ import {
   MAX_OUTPUTS_PER_REQUEST,
   sanitizeUntrustedText,
 } from './studioSecurity.mjs';
+import { MAX_COPY_PROMPT, suggestProductDetails } from './agents/copywritingAgent.mjs';
 import {
   createWorkflowServices,
   handleStudioWorkflowRoute,
@@ -193,6 +194,31 @@ async function handleStudioRouteInner({
         allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
       },
     });
+    return true;
+  }
+
+  // ---- COPYWRITING AGENT: suggestions for the product form, saves nothing ----
+  if (method === 'POST' && pathName === '/api/studio/copywriting/suggest') {
+    const rate = checkStudioRateLimit(user.id, 'copywriting');
+    if (!rate.allowed) {
+      sendJson(res, 429, { error: `Rate limit exceeded. Try again in ${rate.retryAfterSec}s.` }, { 'Retry-After': String(rate.retryAfterSec) });
+      return true;
+    }
+    const body = await readBody(req);
+    if (String(body.prompt || '').length > MAX_COPY_PROMPT) {
+      sendJson(res, 400, { error: `Use at most ${MAX_COPY_PROMPT} characters.` });
+      return true;
+    }
+    sendJson(
+      res,
+      200,
+      await suggestProductDetails({
+        prompt: body.prompt,
+        confirmed: body.confirmed,
+        fields: Array.isArray(body.fields) ? body.fields.map(String) : null,
+        previous: body.previous,
+      })
+    );
     return true;
   }
 

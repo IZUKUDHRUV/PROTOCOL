@@ -32,6 +32,7 @@ import {
   SellerDeclarationOption,
 } from '../types/catalog';
 import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
+import { StockField } from './StockField';
 import { ImageRightsForm, ImageRightsSection } from './ImageRightsForm';
 import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
 import { ImageDisclosureBadge } from './ImageDisclosureBadge';
@@ -537,14 +538,10 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
               <label htmlFor="builder-stock" className="mb-1 block text-xs font-medium text-muted">
                 Stock
               </label>
-              <input
+              <StockField
                 id="builder-stock"
-                type="number"
-                min={0}
-                value={listing.stockQty ?? 1}
-                onChange={(e) =>
-                  onChangeField('stockQty', Math.max(0, Number(e.target.value) || 0))
-                }
+                product={listing}
+                onSave={(stockQty) => onChangeField('stockQty', stockQty)}
                 className="w-full rounded-lg border border-line px-3 py-2 font-mono text-xs focus:border-terracotta focus:outline-none"
               />
             </div>

@@ -1,4 +1,5 @@
 import { resolvePriceCents } from './price.mjs';
+import { brandOf, skuOf, stockOf } from './productModel.mjs';
 import { optionValues, variantsToText } from './variantText.mjs';
 
 /**
@@ -23,12 +24,12 @@ const COLUMNS = [
   ['Product Name', (p) => p.productNameInput],
   ['Listing Title', (p) => p.generatedTitle],
   ['Description', (p) => p.generatedDescription],
-  ['Brand', (p) => p.vendor],
-  ['SKU', (p) => p.sku],
+  ['Brand', brandOf],
+  ['SKU', skuOf],
   ['Price', (p) => rupees(resolvePriceCents(p))],
   ['Compare-at Price', (p) => rupees(p.compareAtPriceCents)],
-  ['Stock', (p) => p.stockQty ?? null],
-  ['Stock Status', (p) => stockStatus(p.stockQty)],
+  ['Stock', stockOf],
+  ['Stock Status', (p) => stockStatus(stockOf(p))],
   ['Category', (p) => p.generatedCategory],
   ['Tags', (p) => (p.generatedTags || []).join(', ')],
   ['Colour', (p) => option(p, COLOUR)],

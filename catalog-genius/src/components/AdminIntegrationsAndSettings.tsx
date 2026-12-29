@@ -19,6 +19,7 @@ import {
 import { api } from '../api/client';
 import { AdminUserRecord, AuthUser, GmailSettingsState, StudioConfig } from '../types/catalog';
 import type { McpServerInfo } from '../types/developer';
+import { CheckoutSettingsPanel } from './CheckoutSettingsPanel';
 import { ThemePreference, useThemeMode } from './ThemeToggle';
 
 interface IntegrationsProps {
@@ -229,11 +230,11 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
               onClick={onOpenShopifyExport}
               className="rounded-full border border-line px-3 py-1 text-xs font-medium"
             >
-              Download Woo CSV
+              Open Exporter
             </button>
           </div>
           <p className="text-xs text-muted">
-            Canonical product listings, variants, SEO fields, and hosted image links export seamlessly to WordPress / WooCommerce Product CSV without disturbing Shopify&apos;s primary schema.
+            Send products with their sizes, colours, SKUs and stock straight to your store with a WooCommerce API key, or download an import file.
           </p>
         </div>
       </div>
@@ -795,6 +796,8 @@ export const AdminSettingsPanel: React.FC<SettingsPanelProps> = ({
           </div>
         </div>
       </div>
+
+      <CheckoutSettingsPanel />
 
       {/* User Accounts Table */}
       <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-soft">

@@ -97,6 +97,16 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS product_media (
+      id TEXT PRIMARY KEY,
+      mime_type TEXT NOT NULL,
+      byte_size INTEGER NOT NULL,
+      storage_path TEXT NOT NULL,
+      public_url TEXT NOT NULL,
+      source_url TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS studio_sessions (
       id TEXT PRIMARY KEY,
       product_id TEXT REFERENCES products(id) ON DELETE SET NULL,
@@ -330,14 +340,15 @@ export function rowToProduct(row) {
   } catch {
     extra = {};
   }
+  const { stockNotGiven, ...fields } = extra;
   return {
-    ...extra,
+    ...fields,
     id: row.id,
     productNameInput: row.product_name_input,
     sellerNotes: row.seller_notes,
     askingPrice: row.asking_price,
     priceCents: row.price_cents,
-    stockQty: row.stock_qty,
+    stockQty: stockNotGiven ? null : row.stock_qty,
     marketplace: row.marketplace,
     tone: row.tone,
     images: JSON.parse(row.images_json),
@@ -371,12 +382,16 @@ export function extractProductExtra(product = {}) {
     'translations',
     'listingConfidenceNotes',
     'approvalStatus',
+    'barcode',
+    'storeLinks',
   ];
   for (const key of keys) {
     if (product[key] !== undefined) {
       extra[key] = product[key];
     }
   }
+  // The stock_qty column cannot be empty, so a missing count is recorded here.
+  if (product.stockQty === null) extra.stockNotGiven = true;
   return extra;
 }
 
