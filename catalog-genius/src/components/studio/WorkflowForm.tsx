@@ -42,6 +42,7 @@ export interface WorkflowFormValues {
     unconfirmed: FieldName[];
   };
   instructions: string;
+  referenceUrls: string[];
   files: File[];
   /** Set whenever there are files. */
   rights: RightsConfirmation | null;
@@ -118,6 +119,7 @@ export const WorkflowForm: React.FC<{
   const [rights, setRights] = useState(EMPTY_RIGHTS);
   const [views, setViews] = useState<StudioViewType[]>(['white-background', 'three-quarter']);
   const [aspectRatio, setAspectRatio] = useState('1:1');
+  const [links, setLinks] = useState('');
   const [findReferences, setFindReferences] = useState(true);
   const [askMe, setAskMe] = useState(false);
 
@@ -231,6 +233,7 @@ export const WorkflowForm: React.FC<{
             unconfirmed: waiting,
           },
           instructions: values.instructions,
+          referenceUrls: links.split(/\s+/).filter(Boolean),
           files,
           rights: confirmation,
           settings: { views, aspectRatio, findReferences, uncertainPolicy: askMe ? 'ask' : 'skip' },
@@ -376,6 +379,19 @@ export const WorkflowForm: React.FC<{
           </select>
         </Field>
 
+        {searchConfigured !== false && (
+          <Field label="Product page links" optional>
+            <textarea
+              rows={2}
+              value={links}
+              onChange={(e) => setLinks(e.target.value)}
+              placeholder="https://www.brand.com/product"
+              className={fieldClass}
+            />
+            <span className="block text-xs text-muted">One per line, up to 5. These pages are opened first to find reference photos.</span>
+          </Field>
+        )}
+
         <div className="space-y-2 text-xs text-espresso">
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={findReferences} onChange={(e) => setFindReferences(e.target.checked)} className="mt-0.5 accent-terracotta" />
@@ -386,7 +402,7 @@ export const WorkflowForm: React.FC<{
               )}
             </span>
           </label>
-          {findReferences && (
+          {(findReferences || links.trim()) && (
             <label className="flex items-start gap-2 pl-5">
               <input type="checkbox" checked={askMe} onChange={(e) => setAskMe(e.target.checked)} className="mt-0.5 accent-terracotta" />
               <span>

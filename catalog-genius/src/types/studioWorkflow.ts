@@ -44,12 +44,23 @@ export interface WorkflowSource {
 
 export interface WorkflowReference extends WorkflowSource {
   title: string;
-  thumbnailUrl: string;
+  thumbnailUrl: string | null;
+  imageUrl: string;
+  extractedName?: string | null;
+  extractedColour?: string | null;
   score: number;
   scoreReasons: string[];
   selected: boolean;
   usedInGeneration: boolean;
   eligible: boolean;
+}
+
+export interface WorkflowResearch {
+  scrapes: number;
+  sessions: number;
+  cached: boolean;
+  sources: Array<{ domain: string; url: string; stage: string; outcome: string; detail: string }>;
+  rejectedImages: Array<{ domain: string; reason: string }>;
 }
 
 export interface WorkflowOutput {
@@ -105,6 +116,8 @@ export interface StudioWorkflow {
   stages: WorkflowStage[];
   references: WorkflowReference[];
   usedSources: WorkflowSource[];
+  /** Missing in runs from before product pages were opened. */
+  research?: WorkflowResearch | null;
   prompt: { text: string; editedByUser: boolean } | null;
   outputs: WorkflowOutput[];
   listing: { generatedTitle: string; model: string } | null;

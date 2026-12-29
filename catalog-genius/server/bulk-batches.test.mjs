@@ -12,6 +12,8 @@ process.env.ADMIN_PASSWORD = 'password123';
 
 const { BACKENDS } = await import('./testing/backends.mjs');
 const { installWorld, picture } = await import('./testing/outsideWorld.mjs');
+const { differenceHash, hashDistance } = await import('./services/imageProcessing.mjs');
+const { referenceResearch } = await import('./services/steelReferences.mjs');
 const { resetStudioRateLimitsForTest } = await import('./studioSecurity.mjs');
 const { transaction } = await import('./stateStore.mjs');
 const { createStateWorkflowStore } = await import('./services/workflowStore.mjs');
@@ -88,6 +90,89 @@ for (const [name, start] of Object.entries(BACKENDS)) {
       world.reset();
       resetStudioRateLimitsForTest();
       process.env.GEMINI_API_KEY = 'test-key';
+      delete process.env.STEEL_API_KEY;
+      referenceResearch.clearCache();
+    });
+
+    const licensed = (n, seed, licence = 'by/4.0') => {
+      const page = `https://photos${n}.example.net/item`;
+      return {
+        page, image: `${page}.jpg`, title: `Item ${n}`, seed,
+        html: licence && `<script type="application/ld+json">{"@type":"ImageObject","contentUrl":"${page}.jpg","license":"https://creativecommons.org/licenses/${licence}/","creator":{"name":"Asha"}}</script>`,
+      };
+    };
+    const photosSent = async (body) =>
+      Promise.all(body.contents.flatMap((c) => c.parts || c).filter((p) => p.inlineData).map((p) => differenceHash(Buffer.from(p.inlineData.data, 'base64'))));
+    const looksLike = async (hash, seed) => hashDistance(hash, await differenceHash(await picture(seed))) <= 5;
+
+    it('gives every spreadsheet row its own research, prompt and images, and one failure does not stop the others', async () => {
+      process.env.STEEL_API_KEY = 'test-steel-key';
+      const skus = Array.from({ length: 3 }, newSku);
+      world.pages = [licensed(1, 71), licensed(2, 72), licensed(3, 73)];
+      const csv = [
+        'Product Name,Brand,Model,Colour,SKU,Price,Stock,Image Prompt,Reference URLs',
+        `Copper Lamp,Glow,CL-1,Copper,${skus[0]},1200,0,Show the cord,${world.pages[0].page}`,
+        `Teak Stool,Oak,TS-2,Brown,${skus[1]},900,4,,${world.pages[1].page}`,
+        `Wool Rug,Loom,WR-3,Red,${skus[2]},700,2,Show the weave,${world.pages[2].page}`,
+      ].join('\n');
+      const [sheet] = (await parseSpreadsheet(new TextEncoder().encode(csv), 'goods.csv')).sheets;
+      const rows = rowsFromSheet(sheet);
+      assert.deepEqual([rows[0].instructions, rows[0].referenceUrls, rows[0].model, rows[0].imageUrl], ['Show the cord', world.pages[0].page, 'CL-1', '']);
+      world.refuse = 'Wool Rug';
+      const batch = await create(rows, { mode: 'images', instruction: 'Neutral grey background everywhere.' });
+      await runAll(batch);
+      const done = await get(batch);
+      assert.deepEqual(done.items.map((i) => i.status), ['needs_review', 'needs_review', 'failed']);
+
+      const calls = Object.fromEntries(['Copper Lamp', 'Teak Stool'].map((n) => [n, world.calls.image.filter((b) => JSON.stringify(b.contents).includes(n))]));
+      for (const [n, own, seed, other] of [['Copper Lamp', 'Show the cord', 71, 'Show the weave'], ['Teak Stool', 'TS-2', 72, 'Show the cord']]) {
+        assert.equal(calls[n].length, 1, `the image model is called once for ${n}`);
+        const prompt = JSON.stringify(calls[n][0].contents);
+        assert.ok(prompt.includes('Neutral grey background everywhere.') && prompt.includes(own) && !prompt.includes(other));
+        const sent = await photosSent(calls[n][0]);
+        assert.equal(sent.length, 1);
+        assert.ok(await looksLike(sent[0], seed), `${n} is made from the photo on its own page`);
+      }
+      assert.deepEqual(done.items.map((i) => i.research?.pages), [1, 1, 1]);
+      assert.equal(done.researchPages, world.calls.steel.length, 'the count shown is the number of real requests');
+      assert.equal(done.imageModelCalls, world.calls.image.length);
+      const lamp = await product(done.items[0].productId);
+      assert.deepEqual([lamp.sku, lamp.stockQty, lamp.isPublished], [skus[0], 0, false]);
+      assert.equal(lamp.attributes.find((a) => a.key === 'Model').value, 'CL-1');
+      assert.equal((await products()).filter((p) => skus.includes(p.sku)).length, 2, 'images never become products of their own');
+
+      const { data } = await act(batch, 'approve', { selections: done.items.slice(0, 2).map((i) => ({ index: i.index, imageIds: i.images.map((x) => x.imageId) })) });
+      assert.ok(data.results.every((r) => r.ok), JSON.stringify(data.results));
+      const [image] = (await product(done.items[1].productId)).images;
+      assert.equal(image.provenance.sources[0].sourceUrl, world.pages[1].page);
+      assert.match(image.provenance.sources[0].creditLine, /Asha/);
+    });
+
+    it('uses a photo without a licence only when the seller says their rights cover the links, and never a restricted one', async () => {
+      process.env.STEEL_API_KEY = 'test-steel-key';
+      world.pages = [licensed(4, 74, ''), licensed(5, 75, 'by-nc/4.0')];
+      const rows = world.pages.map((p, i) => ({ name: `Item ${i + 4}`, sku: newSku(), price: '100', stock: '1', referenceUrls: p.page }));
+      const without = await create(rows, { mode: 'images' });
+      await runAll(without);
+      assert.deepEqual((await Promise.all(world.calls.image.map(photosSent))).map((p) => p.length), [0, 0]);
+      await discardAll(without);
+
+      world.calls.image = [];
+      const covered = await create(rows.map((r) => ({ ...r, sku: newSku() })), { mode: 'images', linkRights: OWN });
+      await runAll(covered);
+      const sent = await Promise.all(world.calls.image.map(photosSent));
+      assert.deepEqual(sent.map((p) => p.length), [1, 0], 'the non-commercial photo stays out');
+      assert.ok(await looksLike(sent[0][0], 74));
+      assert.equal(JSON.stringify((await get(covered))).includes('linkRights'), false);
+      await discardAll(covered);
+    });
+
+    it('says when product links could not be used', async () => {
+      const batch = await create([{ name: 'Plain Cup', sku: newSku(), price: '10', stock: '1', referenceUrls: 'https://a.example/p' }], { mode: 'images' });
+      await runAll(batch);
+      const [item] = (await get(batch)).items;
+      assert.ok(item.notes.some((n) => n.includes('photo search is not set up')), JSON.stringify(item.notes));
+      await discardAll(batch);
     });
 
     it('imports an Excel file with a picture per row, exports it, imports it again and finds nothing changed', async () => {

@@ -10,6 +10,10 @@ const HEADER_RULES = [
   { field: 'seoTitle', pattern: /^(seo|meta)\s*title$/i },
   { field: 'seoDescription', pattern: /^(seo|meta)\s*description$/i },
   { field: 'compareAtPrice', pattern: /\bcompare\b.*\bprice\b/i },
+  // Before the photo rule: "Image Prompt" is a wish, not a photo link.
+  { field: 'instructions', pattern: /^(?:(?:ai|image|photo|additional|special) )?(?:generation )?(?:prompts?|instructions?)$/i },
+  { field: 'referenceUrls', pattern: /^(?:product )?(?:reference|source|product)s?(?: page| product)? (?:urls?|links?)$|^references$/i },
+  { field: 'model', pattern: /^(?:product )?model(?: (?:name|number|no\.?|code))?$|^mpn$/i },
   // Known columns that look like another field, for example in a Shopify export.
   { field: 'ignore', pattern: /\b(seo|meta|alt|compare|supplier|customer|tracker|policy|status|minimum|reorder|credits?|position)\b/i },
   { field: 'sku', pattern: /\bsku\b|stock\s*keeping|item\s*code/i },
@@ -26,7 +30,6 @@ const HEADER_RULES = [
   { field: 'options', pattern: /^(other )?options?$/i },
   { field: 'description', pattern: /description|^(body|details|notes)\b/i },
   { field: 'specs', pattern: /^(spec(ification)?s?|attributes|features)$/i },
-  { field: 'instructions', pattern: /^(instructions?|prompt)$/i },
   { field: 'name', pattern: /\b(name|title)\b|^product$/i },
 ];
 
@@ -149,10 +152,10 @@ export async function parseSpreadsheet(bytes, fileName) {
 
 /** Fields that hold one value. If several columns are mapped to one, the first filled cell counts. */
 const SINGLE_FIELDS = {
-  productId: 'Product ID', name: 'Product Name', title: 'Listing Title', brand: 'Brand / Vendor', category: 'Category', sku: 'SKU',
+  productId: 'Product ID', model: 'Model', name: 'Product Name', title: 'Listing Title', brand: 'Brand / Vendor', category: 'Category', sku: 'SKU',
   price: 'Price', compareAtPrice: 'Compare-at Price', stock: 'Stock', variants: 'Variants', seoTitle: 'SEO Title', seoDescription: 'SEO Description',
 };
-const JOIN = { imageUrl: '\n', tags: ', ', description: '\n' };
+const JOIN = { imageUrl: '\n', referenceUrls: '\n', tags: ', ', description: '\n' };
 
 export function columnWarnings(headers, mapping) {
   const warnings = Object.entries(SINGLE_FIELDS).flatMap(([field, label]) => {
@@ -167,7 +170,7 @@ export function columnWarnings(headers, mapping) {
 }
 
 const EMPTY_ROW = {
-  name: '', description: '', category: '', vendor: '', price: '', compareAtPrice: '', stock: '', sku: '', imageUrl: '', title: '',
+  name: '', description: '', category: '', vendor: '', price: '', compareAtPrice: '', stock: '', sku: '', model: '', imageUrl: '', referenceUrls: '', title: '',
   colour: '', size: '', material: '', specs: '', options: '', variants: '', tags: '', seoTitle: '', seoDescription: '', instructions: '',
 };
 export const newRow = (values = {}) => ({ ...EMPTY_ROW, duplicateAction: 'skip', ...values });

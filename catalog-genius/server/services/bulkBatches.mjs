@@ -14,6 +14,7 @@ import { chargeCredits, readRow } from './bulkCreate.mjs';
 import { checkWebPhoto, confirmRights, readRightsConfirmation } from './imageRights.mjs';
 import { DEFAULT_INTENDED_USE } from './licensing.mjs';
 import { downloadReference } from './references.mjs';
+import { MAX_REFERENCE_URLS, readReferenceUrls } from './steelReferences.mjs';
 import { addStudioReferences, storeReference } from './studioReferences.mjs';
 
 /**
@@ -26,6 +27,12 @@ const LEASE_MS = 300_000; // As long as Vercel lets one request run.
 const PAUSES = new Set([...STOPS_GENERATION, 'RATE_LIMITED']);
 const LIVE_NOTE = 'This product is live, so its text and photos were not changed.';
 const NO_AI_NOTE = 'Built from your details, without AI.';
+
+/** At most three, because one person may have three image workflows running. */
+export const getMaxRunning = () => {
+  const value = Number(process.env.BULK_CONCURRENCY);
+  return Number.isInteger(value) && value >= 1 ? Math.min(value, 3) : MAX_RUNNING;
+};
 
 const now = () => new Date().toISOString();
 const isRunning = (item) => item.status === 'running' && Date.parse(item.lease?.expiresAt) > Date.now();
@@ -194,6 +201,7 @@ async function publicBatch(batch, services, { withImages = true } = {}) {
     credits: items.reduce((sum, i) => sum + i.credits, 0),
     imageModelCalls: items.reduce((sum, i) => sum + i.providerCalls.total, 0),
     imageModel: usesImages(batch) ? getActiveImageModel() : null,
+    researchPages: items.reduce((sum, i) => sum + (i.research?.pages || 0), 0),
   };
 }
 
@@ -265,6 +273,7 @@ function attributesOf(row) {
     ['Colour', optionValues(variants, /^colou?rs?$/i).length ? '' : row.colour],
     ['Size', optionValues(variants, /^sizes?$/i).length ? '' : row.size],
     ['Material', row.material],
+    ['Model', row.model],
   ];
   for (const line of `${row.options}\n${row.specs}`.split(/\n| · /)) {
     const match = /^\s*([^:]{1,50}):\s*(.+)$/.exec(line);
@@ -284,7 +293,7 @@ function productInfoOf(row) {
     category: sanitizeUntrustedText(row.category, 120),
     brand: sanitizeUntrustedText(row.vendor, 100),
     description: sanitizeUntrustedText(row.description, 1500),
-    model: '',
+    model: sanitizeUntrustedText(row.model, 100),
     // One photo can only show one colour. The listing hears about all of them below.
     colour: sanitizeUntrustedText(colours[0], 80),
     variant: '',
@@ -508,8 +517,8 @@ export async function runBatchItem({ batchId, index, user, services, onUpdate = 
   if (isRunning(current) || !['waiting', 'running'].includes(current.status)) return { item: publicItem(current), ran: false };
   assertMayRun(before);
   const others = (await services.batchStore.listByOwner(user.id)).flatMap((b) => b.items.filter((i) => isRunning(i) && !(b.id === batchId && i.index === index)));
-  if (others.length >= MAX_RUNNING) {
-    throw new HttpError(429, `${MAX_RUNNING} products are already running. Wait for one to finish.`, { code: 'TOO_MANY_RUNS', headers: { 'Retry-After': '10' } });
+  if (others.length >= getMaxRunning()) {
+    throw new HttpError(429, `${getMaxRunning()} products are already running. Wait for one to finish.`, { code: 'TOO_MANY_RUNS', headers: { 'Retry-After': '10' } });
   }
   const earlier = current.earlierRow === null ? null : before.items[current.earlierRow];
   if (earlier && (earlier.status === 'waiting' || earlier.status === 'running')) {
@@ -526,7 +535,7 @@ export async function runBatchItem({ batchId, index, user, services, onUpdate = 
       return;
     }
     assertMayRun(batch);
-    if (batch.items.filter(isRunning).length >= MAX_RUNNING) {
+    if (batch.items.filter(isRunning).length >= getMaxRunning()) {
       full = true;
       ran = false;
       return;
@@ -620,6 +629,7 @@ async function processItem({ batch, item, earlier, user, services, emit }) {
 
   const session = item.photos.length || usesImages(batch) ? await sessionFor(batch, item, user, services) : null;
   const { photos: links, notes } = await collectLinks({ batch, item, session, target, services });
+  notes.push(...linkNotes(batch, row, services));
   const uploads = session ? (await services.studioStore.listReferences(session.id)).filter((r) => item.photos.some((p) => p.referenceId === r.id)) : [];
 
   let listing = null;
@@ -657,6 +667,16 @@ async function processItem({ batch, item, earlier, user, services, emit }) {
     // Some images were made before the quota ran out: keep them, and stop the rest of the batch.
     ...(PAUSES.has(workflow?.errorCode) && { pause: { code: workflow.errorCode, message: workflow.providerCalls.at(-1)?.message || 'The image model stopped answering.' } }),
   };
+}
+
+/** Says why product links of a row were not opened. */
+function linkNotes(batch, row, services) {
+  if (!usesImages(batch) || !row.referenceUrls) return [];
+  if (!services.referenceResearch?.isConfigured()) return ['The product links of this row were not opened, because photo search is not set up.'];
+  const given = row.referenceUrls.split(/[\s;|]+/).filter(Boolean).length;
+  const usable = readReferenceUrls(row.referenceUrls).length;
+  if (!usable) return ['The product links of this row are not full web addresses, so they were not opened.'];
+  return given > MAX_REFERENCE_URLS ? [`Only the first ${MAX_REFERENCE_URLS} product links of this row were opened.`] : [];
 }
 
 async function writeText({ batch, row, target, services }) {
@@ -711,6 +731,8 @@ async function runImages({ batch, item, session, user, services, emit }) {
           enhance: true,
         },
         intendedUse: DEFAULT_INTENDED_USE,
+        referenceUrls: readReferenceUrls(item.row.referenceUrls),
+        linkRights: batch.linkRights,
         batch: { id: batch.id, index: item.index, released: false },
       })
     );
@@ -718,7 +740,9 @@ async function runImages({ batch, item, session, user, services, emit }) {
   item.workflowId = id;
   const note = (w) => {
     item.providerCalls = w.providerCalls || [];
-    item.progress = { workflowId: id, providerCalls: item.providerCalls };
+    const { scrapes: pages, sessions, cached } = w.research || {};
+    item.research = w.research ? { pages, sessions, cached, photos: Math.max(w.references.length, item.research?.photos || 0) } : null;
+    item.progress = { workflowId: id, providerCalls: item.providerCalls, research: item.research };
     emit({ stage: w.stages.find((s) => s.status === 'running')?.label || null, imagesMade: new Set(w.outputs.map((o) => o.planIndex)).size });
   };
   if (workflow.status !== 'completed') {
@@ -740,7 +764,7 @@ export async function retryBatchItem({ batchId, index, changes = {}, photos, wit
     if (item.status !== 'failed') throw conflict('Only a failed row can be tried again.', 'ROW_NOT_FAILED');
     const { rowNumber, productId, sheet } = item.row;
     const row = readRow({ ...item.row, ...changes, rowNumber, productId, sheet });
-    const textChanged = JSON.stringify([productInfoOf(row), row.instructions]) !== JSON.stringify([productInfoOf(item.row), item.row.instructions]);
+    const textChanged = JSON.stringify([productInfoOf(row), row.instructions, row.referenceUrls]) !== JSON.stringify([productInfoOf(item.row), item.row.instructions, item.row.referenceUrls]);
     const photosChanged = withoutMissingPhotos || photos?.length > 0;
     if (withoutMissingPhotos) item.photos = item.photos.filter((p) => p.referenceId);
     if (photos?.length) item.photos = [...item.photos.filter((p) => p.referenceId), ...readPhotoList(photos)];

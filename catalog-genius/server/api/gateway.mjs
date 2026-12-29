@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import { HttpError } from '../httpError.mjs';
 import { ensurePlatformState } from '../platformEngine.mjs';
 import { createStateBatchStore } from '../services/batchStore.mjs';
-import { assertOperationAllowed, assertPlan, hiddenTools, isAiOff } from '../services/integrations.mjs';
+import { assertOperationAllowed, assertPlan, hiddenTools, isAiOff, isResearchOff } from '../services/integrations.mjs';
+import { NO_RESEARCH } from '../services/steelReferences.mjs';
 import { LIVE_WORKSPACE, SCOPES } from './accounts.mjs';
 import { createSampleWorkspace, createStateServices } from './stateServices.mjs';
 import { createJobs } from './jobs.mjs';
@@ -54,8 +55,12 @@ export function createGateway({ documents, accounts, usage, mediaStorage, gemini
 
   /** `user` is who the work is done for. A sandbox has no user of its own, so it is its own owner. */
   async function openServices(workspace, user) {
-    const aiOff = isAiOff(await getPlatform());
-    return { ...(await openStores(workspace, user)), aiOff };
+    const platform = await getPlatform();
+    return {
+      ...(await openStores(workspace, user)),
+      aiOff: isAiOff(platform),
+      ...(isResearchOff(platform) && { referenceResearch: NO_RESEARCH }),
+    };
   }
 
   async function openStores(workspace, user) {

@@ -13,8 +13,11 @@ export interface BulkDraftItem extends BulkRowInput {
   compareAtPrice: string;
   stock: string;
   sku: string;
+  model: string;
   /** Photo links, one per line. */
   imageUrl: string;
+  /** Product pages to look for reference photos on, one per line. */
+  referenceUrls: string;
   sourceUrl?: string;
   title: string;
   colour: string;
@@ -70,6 +73,13 @@ export interface BatchImage {
   validation: { status: string; explanation: string; problems?: string[] } | null;
 }
 
+export interface ResearchCounts {
+  pages: number;
+  sessions: number;
+  photos: number;
+  cached: boolean;
+}
+
 export interface BatchItem {
   index: number;
   rowNumber?: number;
@@ -95,6 +105,8 @@ export interface BatchItem {
   photos: Array<{ key: string; name: string; uploaded: boolean }>;
   credits: number;
   providerCalls: { total: number; failed: number; last: { model: string; ok: boolean | null; message: string | null } | null };
+  /** What the search for reference photos really did. */
+  research?: ResearchCounts | null;
   images?: BatchImage[];
   warnings?: string[];
   /** The original row, sent while it is failed. */
@@ -114,4 +126,5 @@ export interface Batch {
   credits: number;
   imageModelCalls: number;
   imageModel: string | null;
+  researchPages: number;
 }

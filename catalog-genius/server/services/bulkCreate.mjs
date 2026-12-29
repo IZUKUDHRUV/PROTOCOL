@@ -8,7 +8,7 @@ import { generateGroundedProductListing } from '../listingGenerator.mjs';
 import { readRightsConfirmation } from './imageRights.mjs';
 
 const TEXT_FIELDS = [
-  'name', 'description', 'category', 'vendor', 'price', 'compareAtPrice', 'stock', 'sku', 'imageUrl', 'sourceUrl', 'title', 'colour', 'size',
+  'name', 'description', 'category', 'vendor', 'price', 'compareAtPrice', 'stock', 'sku', 'model', 'imageUrl', 'referenceUrls', 'sourceUrl', 'title', 'colour', 'size',
   'material', 'specs', 'options', 'variants', 'tags', 'seoTitle', 'seoDescription', 'instructions', 'sheet',
 ];
 const MAX_TEXT = 20_000;

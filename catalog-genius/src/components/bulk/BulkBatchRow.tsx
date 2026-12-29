@@ -30,6 +30,10 @@ function describe(item: BatchItem) {
   if (item.usedAi) parts.push('text written by AI');
   if (item.approvedImages) parts.push(`${item.approvedImages} ${item.approvedImages === 1 ? 'image' : 'images'} added`);
   if (item.providerCalls.total) parts.push(`${item.providerCalls.total} ${item.providerCalls.total === 1 ? 'call' : 'calls'} to the image model${item.providerCalls.failed ? `, ${item.providerCalls.failed} failed` : ''}`);
+  if (item.research) {
+    const { pages, photos, cached } = item.research;
+    parts.push(`${photos} reference ${photos === 1 ? 'photo' : 'photos'} found${cached && !pages ? ' in recent results' : ` on ${pages} opened ${pages === 1 ? 'page' : 'pages'}`}`);
+  }
   if (item.credits) parts.push(`${item.credits} credits`);
   return parts.join(' · ');
 }

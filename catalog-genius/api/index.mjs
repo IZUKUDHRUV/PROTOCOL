@@ -40,7 +40,7 @@ import {
 import { createStudioGeminiService } from '../server/studioGemini.mjs';
 import { createStudioMediaStorage } from '../server/studioMedia.mjs';
 import { handleStudioRoute } from '../server/studioRoutes.mjs';
-import { getSerpApiKey } from '../server/services/serpApiImages.mjs';
+import { getSteelApiKey } from '../server/services/steelClient.mjs';
 import { checkQueue, createVercelApi } from '../server/api/vercelApi.mjs';
 import { handlePlatformAdminRoute } from '../server/platformRoutes.mjs';
 import {
@@ -48,7 +48,7 @@ import {
   handleStorefrontDesignRoute,
 } from '../server/services/storefrontDesign.mjs';
 import { handleGoogleSignIn } from '../server/googleSignIn.mjs';
-import { assertRouteAllowed, isAiOff } from '../server/services/integrations.mjs';
+import { assertRouteAllowed, isAiOff, isResearchOff } from '../server/services/integrations.mjs';
 import { recordVersion, restoredProduct } from '../server/services/productHistory.mjs';
 import { assertPublishable } from '../server/services/products.mjs';
 import { ensurePlatformState } from '../server/platformEngine.mjs';
@@ -235,7 +235,7 @@ export default async function handler(req, res) {
       kvWarning: storage.warning,
       stateLock: storage.lock,
       authSecretConfigured: hasAuthSecret(),
-      photoSearchConfigured: Boolean(getSerpApiKey()),
+      photoSearchConfigured: Boolean(getSteelApiKey()),
       geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
     });
   }
@@ -527,6 +527,7 @@ export default async function handler(req, res) {
           mediaStorage: studioMediaStorage,
           geminiService: createStudioGeminiService(),
           aiOff: isAiOff(platform),
+          researchOff: isResearchOff(platform),
           disclosureStore,
           // A run can take minutes, so products are read again and not from this request's copy.
           listProducts: async () => [...(await openState()).state.products].reverse(),
@@ -556,6 +557,7 @@ export default async function handler(req, res) {
         disclosureStore,
         workflowServices: {
           workflowStore: createStateWorkflowStore(state),
+          researchOff: isResearchOff(state.platform),
           createProduct,
           updateProduct,
         },

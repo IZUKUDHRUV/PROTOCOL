@@ -17,7 +17,9 @@ import { readImageInput } from '../services/imageInput.mjs';
 import { checkImportedPhotos, confirmRights, publishingBlock, readRightsConfirmation, unconfirmedRights } from '../services/imageRights.mjs';
 import { validateProductImage } from '../services/imageValidation.mjs';
 import { assessReference, inspectSource } from '../services/licensing.mjs';
-import { buildReferenceQueries, classifySource, rankReferences, toReference } from '../services/references.mjs';
+import { classifySource, rankReferences } from '../services/references.mjs';
+import { getSteelApiKey } from '../services/steelClient.mjs';
+import { MAX_REFERENCE_URLS, readReferenceUrls } from '../services/steelReferences.mjs';
 import { generateStudioView, storeStudioImage } from '../services/studioGeneration.mjs';
 import { getGeminiImageModel, getImageModelCapabilities, VIEW_TYPE_LABELS } from '../studioGemini.mjs';
 import { MAX_OUTPUTS_PER_REQUEST } from '../studioSecurity.mjs';
@@ -100,6 +102,8 @@ const productFields = {
   seoDescription: text(500, 'Description for search engines.').optional(),
 };
 const idempotencyKey = z.string().min(1).max(200).optional().describe('Any unique text. Repeating a request with the same key returns the first result instead of doing it twice.');
+const referenceUrls = z.array(webAddress).max(MAX_REFERENCE_URLS);
+
 const productInfo = z.strictObject({
   name: z.string().min(1).max(140),
   brand: z.string().max(100).optional(),
@@ -180,6 +184,10 @@ const requireImageModel = ({ geminiService }) => {
     throw fail(503, 'IMAGE_MODEL_NOT_CONFIGURED', 'The image model is not configured on this server.');
   }
   requireGemini(); // Checks and enhancement run on Gemini whichever model makes the images.
+};
+
+const requireResearch = () => {
+  if (!getSteelApiKey()) throw fail(503, 'STEEL_NOT_CONFIGURED', 'Photo search is not configured on this server.');
 };
 
 const UPLOAD_SESSION = 'studio-api-uploads';
@@ -755,13 +763,14 @@ export const OPERATIONS = [
       aspectRatio: z.enum(getImageModelCapabilities().supportedAspectRatios).default('1:1'),
       language: z.enum(['en', 'hi', 'kn']).default('en').describe('Language of the draft listing.'),
       findReferences: z.boolean().default(false).describe('Search the web for reference photos. Only photos with a suitable licence are used.'),
+      referenceUrls: referenceUrls.optional().describe('Product pages to look for reference photos on. Opened even when findReferences is false.'),
       enhance: z.boolean().default(true),
       referenceImages: z.array(referenceInput).max(4).optional().describe('Your own photos of the product. They make the result much closer to the real item.'),
     },
     output: jobView,
-    credits: ({ views, findReferences }) => views.length * CREDITS.image + CREDITS.listing + (findReferences ? CREDITS.search * 3 : 0),
+    credits: ({ views, findReferences, referenceUrls }) => views.length * CREDITS.image + CREDITS.listing + (findReferences || referenceUrls?.length ? CREDITS.search * 3 : 0),
     assertReady: requireImageModel,
-    async run({ product, productId, referenceImages = [], instructions = '', ...settings }, context) {
+    async run({ product, productId, referenceImages = [], referenceUrls: pages = [], instructions = '', ...settings }, context) {
       const { services, caller, jobs, credits, signal } = context;
       if (Boolean(product) === Boolean(productId)) throw fail(400, 'INVALID_INPUT', 'Give either product or productId.');
       let info = product;
@@ -776,7 +785,7 @@ export const OPERATIONS = [
       const images = [];
       for (const { rights, ...source } of referenceImages) images.push({ rights, image: await readImageInput(source, { services, signal }) });
       const workflow = await createStudioWorkflow({
-        input: { productInfo: info, productId, instructions, settings: { ...settings, uncertainPolicy: 'skip' } }, services, user: caller.user,
+        input: { productInfo: info, productId, instructions, referenceUrls: pages, settings: { ...settings, uncertainPolicy: 'skip' } }, services, user: caller.user,
       });
       for (const [i, { image, rights }] of images.entries()) {
         await storeReference({ services, user: caller.user, sessionId: workflow.sessionId, image, rights, isPrimary: i === 0 });
@@ -936,31 +945,72 @@ export const OPERATIONS = [
   {
     name: 'search_product_references', group: 'AI and images', title: 'Search reference photos', scopes: ['ai:run'], annotations: READ_WEB,
     http: ['POST', '/references/search'],
-    description: 'Finds candidate reference photos of a product with an image search and ranks them. A result is not permission to use the photo: check it with assess_image_licence.',
-    input: { product: productInfo, freeToUseOnly: z.boolean().default(false).describe('Ask the search for photos marked as free to use. This is only a hint.') },
+    description: 'Opens product pages (yours first, then the brand’s site, shops and open photo libraries) and returns ranked reference photos with the product facts of each page. A result is not permission to use the photo: check it with assess_image_licence. It can take up to two minutes.',
+    input: {
+      product: productInfo,
+      referenceUrls: referenceUrls.optional().describe('Product pages to open first.'),
+      searchWeb: z.boolean().default(true).describe('false opens only referenceUrls.'),
+      freeToUseOnly: z.boolean().default(false).describe('Return only photos from open photo libraries. Their licence still has to be checked.'),
+    },
     output: z.object({
       query: z.string(),
       references: z.array(z.object({
         id: z.string(), title: z.string(), imageUrl: z.string(), sourceUrl: z.string(), sourceDomain: z.string(), sourceType: z.string(),
         width: z.number().nullable(), height: z.number().nullable(), score: z.number(), scoreReasons: z.array(z.string()),
+        pageTitle: nullable, imageAlt: nullable, extractedName: nullable, extractedBrand: nullable, extractedModel: nullable, extractedColour: nullable,
+        extractionStatus: z.string(), retrievedAt: z.string(),
       })),
+      sources: z.array(z.object({ domain: z.string(), outcome: z.string(), detail: z.string() })).describe('Every site that was tried, with the reason when it gave nothing.'),
+      rejectedImages: z.array(z.object({ domain: z.string(), reason: z.string() })),
+      pagesOpened: z.number(),
       notice: z.string(),
     }),
     credits: () => CREDITS.search,
-    async run({ product, freeToUseOnly }, { services, signal }) {
+    assertReady: requireResearch,
+    async run({ product, referenceUrls: pages = [], searchWeb, freeToUseOnly }, { services, signal }) {
+      if (!searchWeb && !pages.length) throw fail(400, 'INVALID_INPUT', 'Give referenceUrls, or let the search use the web.');
       const info = sanitizeProductInfoInput(product);
-      const wanted = freeToUseOnly ? 'open_licence' : 'specific';
-      const { query } = buildReferenceQueries(info).find((q) => q.purpose === wanted);
-      const { results } = await services.imageSearch.search({ query, count: 20, freeToUse: freeToUseOnly, signal });
-      const { references } = await rankReferences(results.map((r) => toReference(r, info)), info, { ...services.network, signal });
+      const { references: found, queries, research } = await services.referenceResearch.discover({
+        info, referenceUrls: readReferenceUrls(pages), searchWeb, network: services.network, signal,
+      });
+      const wanted = freeToUseOnly ? found.filter((r) => r.sourceType === 'open_licence') : found;
+      const { references, rejected } = await rankReferences(wanted, info, { ...services.network, signal });
+      const FACTS = ['pageTitle', 'imageAlt', 'extractedName', 'extractedBrand', 'extractedModel', 'extractedColour'];
       return {
-        query,
+        query: queries[0] || '',
         references: references.map((r) => ({
           id: r.id, title: r.title, imageUrl: r.imageUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, sourceType: r.sourceType,
           width: r.width, height: r.height, score: r.score, scoreReasons: r.scoreReasons,
+          ...Object.fromEntries(FACTS.map((k) => [k, r[k] ?? null])),
+          extractionStatus: r.extractionStatus, retrievedAt: r.retrievedAt,
         })),
+        sources: research.sources.map(({ domain, outcome, detail }) => ({ domain, outcome, detail })),
+        rejectedImages: rejected.map(({ domain, reason }) => ({ domain, reason })),
+        pagesOpened: research.scrapes,
         notice: 'These photos belong to others. Check the licence before you use one.',
       };
+    },
+  },
+  {
+    name: 'scrape_product_page', group: 'AI and images', title: 'Read a product page', scopes: ['ai:run'], annotations: READ_WEB,
+    http: ['POST', '/references/page'],
+    description: 'Opens one public product page in a cloud browser and returns the product facts and photo addresses it states. Pages that robots.txt closes, or that ask for a login or a CAPTCHA, are refused.',
+    input: { url: webAddress.describe('The product page.') },
+    output: z.object({
+      url: z.string(), title: nullable, isProduct: z.boolean(),
+      product: z.object({ name: nullable, brand: nullable, model: nullable, colour: nullable, description: nullable }),
+      images: z.array(z.object({ imageUrl: z.string(), width: z.number().nullable(), height: z.number().nullable(), alt: nullable })),
+      notice: z.string(),
+    }),
+    credits: () => CREDITS.search,
+    assertReady: requireResearch,
+    async run({ url }, { services, signal }) {
+      const page = await services.referenceResearch.readPage(url, { network: services.network, signal }).catch((err) => {
+        if (Number.isInteger(err?.statusCode) || signal?.aborted) throw err;
+        throw fail(400, 'PAGE_NOT_READABLE', err.message); // The address itself was refused.
+      });
+      const { title, isProduct, product, images } = page;
+      return { url: page.url, title, isProduct, product, images, notice: 'The photos belong to others. Check the licence before you use one.' };
     },
   },
   {

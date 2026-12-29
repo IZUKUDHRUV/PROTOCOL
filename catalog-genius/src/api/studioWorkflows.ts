@@ -18,6 +18,7 @@ export const studioWorkflows = {
     /** Reviewed text that goes to the product as it is. */
     copy?: object;
     instructions: string;
+    referenceUrls?: string[];
     settings: Partial<WorkflowSettings>;
   }) => (await post<{ workflow: StudioWorkflow }>('', input)).workflow,
   cancel: async (id: string) => (await post<{ workflow: StudioWorkflow }>(`/${id}/cancel`)).workflow,

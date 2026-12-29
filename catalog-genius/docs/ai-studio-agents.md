@@ -39,7 +39,35 @@ Every tool takes `workflowId`. Some also take `referenceId`, `imageId` or `planI
 
 ## Reference photos and licences
 
-`SERPAPI_API_KEY` turns on SerpApi's Google Images search (`GET https://serpapi.com/search.json?engine=google_images`). The app never reads Google pages itself. A run makes two or three searches, one of them limited to photos Google lists as free to modify and use commercially. That filter is only a hint; every source is still checked. SerpApi takes the key in the address, so request addresses are never logged. Results are deduplicated by address and by look, ranked, and cut to six. Only thumbnails are downloaded before the licence check.
+`STEEL_API_KEY` turns on product research with [Steel](https://docs.steel.dev), a cloud browser service. It is step 2 of the AI Studio agent (`search_product_references`), not an agent of its own. Steel is not a search engine, so the app decides where to look:
+
+1. Links the seller gave (**Product page links**, or the **Reference URLs** column in Bulk Studio).
+2. Source pages already recorded on the product's photos.
+3. The brand's own site: `www.<brand>.com`, kept only if the page names the brand, then its product links or its own search page.
+4. A public web search (DuckDuckGo's plain HTML page). User posts and paid stock libraries are never opened. `REFERENCE_WEB_SEARCH=off` skips this step.
+5. Openly licensed photos from the Wikimedia Commons API, which needs no browser.
+
+It stops after step 3 or 4 once three pages with photos were found; step 5 always runs. Without a Steel key the whole step is skipped and images are made from uploads and details.
+
+| File | Role |
+| --- | --- |
+| `server/services/steelClient.mjs` | The only code that talks to Steel: scrape, one search session, release, limits, retries, error codes, logs |
+| `server/services/robots.mjs` | Reads and follows `robots.txt` |
+| `server/services/pageExtraction.mjs` | Product facts, photos, links and search forms out of a page |
+| `server/services/steelReferences.mjs` | The order above, time and page limits, cache, source log |
+| `server/services/references.mjs` | Checks that photos open, removes repeats, ranks |
+
+**Scrape or session.** Pages are read with Steel's quick scrape. A browser session opens only when a brand's site has a search box but no search address, at most once per product. It uses Steel's commands API over HTTP, so no Playwright or browser is needed on Vercel. The session is released in a `finally` block, also after a cancel, and has a 60-second life of its own in case the server stops.
+
+**Limits.** 8 pages and 75 seconds per product, 3 open requests and 18 starts a minute per server process. Vercel may run several processes, so Steel's own limit can still answer 429; that is retried once if Steel asks for 15 seconds or less. A refused key, used-up credit or repeated 429 stops further requests at once. Results are cached in memory for 30 minutes.
+
+**Closed sites.** Every page is checked against `robots.txt` first. A login, a CAPTCHA or a refusal (401, 403, 429 and so on) is recorded under **Where we looked** and the next source is tried. No proxy, CAPTCHA solving or stealth option is used, and private addresses are refused.
+
+**Photos.** Each candidate is opened once to check its status, type, size and content, and its bytes are dropped. Broken, blank, repeated and small photos (under 200 pixels) are left out with a reason. Paid stock photos are not downloaded. A photo is downloaded again for the image model only after the licence check allows it, three at most. External photos are never saved as product photos.
+
+Each reference holds the page address, domain, page title, photo address, measured size, alt text, the name, brand, model and colour that the page states, how it was found (`origin`), `extractionStatus` and the time. What a page does not state is `null`.
+
+`workflow.research` counts the real Steel requests and sessions of a run. Each request is logged as `steel.request` with its kind, host, result and time, never with the key or full address.
 
 | Status | Meaning | Used? |
 | --- | --- | --- |
@@ -49,9 +77,11 @@ Every tool takes `workflowId`. Some also take `referenceId`, `imageId` or `planI
 | `UNKNOWN` | No licence found | Same as above |
 | `RESTRICTED` | Terms forbid this use, or paid stock | Never |
 
+A seller can confirm their rights for the links they give in a Bulk Studio file. That covers unclear photos from those pages, never `RESTRICTED` ones.
+
 This is an assessment of evidence, not legal advice. "Official brand" is inferred from the domain name only.
 
-Search results are not kept longer than needed. They are cached in memory for 10 minutes. A saved run drops them when its images are approved or it is cancelled, and otherwise after one hour without changes. The source link and licence assessment of photos that were used are kept.
+Search results are not kept longer than needed. They are cached in memory for 30 minutes. A saved run drops them when its images are approved or it is cancelled, and otherwise after one hour without changes. The source link and licence assessment of photos that were used are kept.
 
 ## Step 5: checks and corrections
 
@@ -107,7 +137,11 @@ Code: `shared/spreadsheet.mjs` and `shared/xlsx/` (files), `shared/bulkRows.mjs`
 
 - `POST /api/admin/bulk-batches` saves the rows. Photos follow one per request, then each product is started with
   `POST /api/admin/bulk-batches/:id/items/:index/run`. Running a finished product again does nothing and costs nothing.
-- The open page starts at most 2 products at a time. A closed page can be continued later from the saved state.
+- Columns for research and prompts: **Image Prompt** or **Generation Instructions** (this row's wish), **Reference URLs** (product pages, up to 5)
+  and **Model**. Each row's prompt is built from the style, its own wish, the instruction for every product, its details and its references.
+- Links in **Reference URLs** are always opened. The wider search runs only if it is switched on and the row has no photo of its own.
+- `research` on each product and `researchPages` on the batch count the pages that were really opened.
+- The open page starts at most 2 products at a time (`BULK_CONCURRENCY`, 1 to 3). A closed page can be continued later from the saved state.
 - Limits: 100 rows, 20 products with images that are not reviewed yet, 4 photos per product, 1 to 4 images per product.
   Workflows with unreviewed bulk images are never removed by the 40-workflow clean-up.
 - Credits: 2 for AI text and 1 per image made, charged once and only for finished work. Importing without AI is free.
@@ -129,7 +163,7 @@ SQLite keeps batches in the `bulk_batches` table, which is created at start. The
 
 ## Tests
 
-`npm test` runs everything. `server/studio-workflow.test.mjs` runs the same scenarios on both backends. SerpApi, Gemini and source websites are simulated there by `server/testing/outsideWorld.mjs`; no test calls a live service.
+`npm test` runs everything. `server/studio-workflow.test.mjs` runs the same scenarios on both backends. Steel, Gemini and source websites are simulated there by `server/testing/outsideWorld.mjs`; no test calls a live service. `server/steel-research.test.mjs` covers the research on its own, with the real Steel SDK and simulated answers. For a live check, use **Test connection** at Steel under **MCP & Connectors**: it opens one page for real.
 
 ## Image rights
 

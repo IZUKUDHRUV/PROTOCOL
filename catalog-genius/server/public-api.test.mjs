@@ -7,7 +7,7 @@ import { createFakeShopify, createFakeWoo } from './testing/fakeStores.mjs';
 import { installWorld, picture } from './testing/outsideWorld.mjs';
 
 process.env.GEMINI_API_KEY = 'test-key';
-process.env.SERPAPI_API_KEY = 'test-key';
+process.env.STEEL_API_KEY = 'test-key';
 const world = installWorld();
 after(() => world.restore?.());
 
@@ -317,6 +317,17 @@ for (const [name, start] of Object.entries(BACKENDS)) {
       const client = await connect(alpha.key);
       const { references } = await tool(client, 'search_product_references', { product: { name: 'Aero X1', brand: 'Acme' } });
       assert.ok(references.length > 0);
+      assert.ok(references.every((r) => r.sourceUrl && r.retrievedAt && r.extractionStatus));
+      world.robots['forum.example.com'] = 'User-agent: *\nDisallow: /';
+      const own = await tool(client, 'search_product_references', { product: { name: 'Aero X1' }, referenceUrls: ['https://shop.example.org/aero-x1'], searchWeb: false });
+      assert.deepEqual([...new Set(own.references.map((r) => r.sourceDomain))], ['shop.example.org']);
+      const page = await tool(client, 'scrape_product_page', { url: 'https://shop.example.org/aero-x1' });
+      assert.equal(page.product.name, 'Aero X1');
+      assert.equal(page.product.brand, null, 'what the page does not state stays empty');
+      for (const [url, code] of [['http://127.0.0.1/admin', 'PAGE_NOT_READABLE'], ['https://nothing.example/x', 'PAGE_NOT_FOUND']]) {
+        const refused = await call('POST', '/api/v1/references/page', { token: alpha.key, body: { url } });
+        assert.equal(refused.body.error.code, code);
+      }
       const licence = await tool(client, 'assess_image_licence', { sourceUrl: 'https://photos.example.net/aero-x1', imageUrl: 'https://photos.example.net/aero-x1.jpg' });
       assert.match(JSON.stringify(licence), /creativecommons/);
       const checked = await tool(client, 'validate_product_image', { image: { data }, product: { name: 'Aero X1' }, referenceImages: [{ data }] });

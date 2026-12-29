@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { HttpError } from '../httpError.mjs';
 import { getGeminiImageModel, getGeminiTextModel } from '../studioGemini.mjs';
+import { referenceResearch } from './steelReferences.mjs';
 import { shopifyCredentials, wooCredentials } from './storeRoutes.mjs';
 
 /**
@@ -70,6 +71,15 @@ const SERVICES = {
       return `The key works for ${models.join(' and ')}. No image was made.`;
     },
   },
+  steel: {
+    settings: ['STEEL_API_KEY'],
+    tools: ['search_product_references', 'scrape_product_page'],
+    routes: [/^\/api\/admin\/references\/discover$/],
+    async test() {
+      await referenceResearch.test({ signal: AbortSignal.timeout(45_000) });
+      return 'Steel opened a test page and returned its content.';
+    },
+  },
   web_importer: { settings: [], tools: ['import_product_from_url'], routes: [/^\/api\/admin\/import-url$/] },
 };
 
@@ -107,9 +117,10 @@ export async function testIntegration(id, fetchFn = globalThis.fetch) {
   }
 }
 
-const NAMES = { shopify: 'Shopify', woocommerce: 'WooCommerce', gemini_studio: 'Gemini', web_importer: 'The product importer' };
+const NAMES = { shopify: 'Shopify', woocommerce: 'WooCommerce', gemini_studio: 'Gemini', steel: 'Steel', web_importer: 'The product importer' };
 const refuseOff = (id) => new HttpError(403, `${NAMES[id]} is switched off under MCP & Connectors.`, { code: 'INTEGRATION_OFF' });
 
+export const isResearchOff = (platform) => isOff(platform, 'steel');
 export const isAiOff = (platform) => isOff(platform, 'gemini_studio');
 
 /** Refuses a request of the web app that needs an integration which is switched off. */

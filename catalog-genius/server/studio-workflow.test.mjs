@@ -4,13 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { resetStudioRateLimitsForTest } from './studioSecurity.mjs';
-import { clearSearchCacheForTest } from './services/serpApiImages.mjs';
+import { differenceHash, hashDistance } from './services/imageProcessing.mjs';
+import { referenceResearch } from './services/steelReferences.mjs';
 import { BACKENDS } from './testing/backends.mjs';
 import { installWorld, picture } from './testing/outsideWorld.mjs';
 
 const ENV = {
   GEMINI_API_KEY: 'test-gemini-key',
-  SERPAPI_API_KEY: 'test-serpapi-key',
+  STEEL_API_KEY: 'test-steel-key',
   ADMIN_USERNAME: 'owner_admin',
   ADMIN_PASSWORD: 'password123',
 };
@@ -91,7 +92,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
     beforeEach(() => {
       world.reset();
       resetStudioRateLimitsForTest();
-      clearSearchCacheForTest();
+      referenceResearch.clearCache();
     });
 
     const stage = (workflow, id) => workflow.stages.find((s) => s.id === id);
@@ -104,19 +105,29 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.deepEqual(workflow.stages.map((s) => s.status), Array(9).fill('done'));
       assert.ok(updates.some((u) => stage(u, 'generate_images').status === 'running'), 'progress is streamed as it happens');
 
-      assert.equal(world.calls.search[0].url.searchParams.get('api_key'), 'test-serpapi-key');
+      assert.ok(world.calls.steel.length > 0 && world.calls.steel.every((c) => c.key === 'test-steel-key'));
+      assert.equal(workflow.research.scrapes, world.calls.steel.length, 'the count shown is the number of real requests');
+      assert.equal(workflow.research.sessions, 0, 'no browser session when plain pages are enough');
       const byDomain = Object.fromEntries(workflow.references.map((r) => [r.sourceDomain, r]));
       assert.equal(byDomain['blog.example.org'], undefined, 'the copy of the official photo is removed');
       assert.equal(byDomain['acme.com'].sourceType, 'official_brand');
       assert.equal(byDomain['acme.com'].assessment.status, 'REVIEW_REQUIRED');
       assert.equal(byDomain['photos.example.net'].assessment.status, 'ATTRIBUTION_REQUIRED');
       assert.equal(byDomain['pexels.com'].assessment.status, 'PERMITTED');
-      assert.equal(byDomain['shutterstock.com'].assessment.status, 'RESTRICTED');
+      assert.equal(byDomain['shutterstock.com'], undefined, 'stock libraries are not even candidates');
       assert.equal(byDomain['forum.example.com'].assessment.status, 'UNKNOWN');
       assert.deepEqual(workflow.references.filter((r) => r.usedInGeneration).map((r) => r.sourceDomain).sort(), ['pexels.com', 'photos.example.net']);
-      for (const blocked of ['image.shutterstock.com', 'forum.example.com/aero-x1.jpg', 'cdn.acme.com']) {
-        assert.ok(!world.calls.fetched.some((u) => u.includes(blocked)), `${blocked} is never downloaded`);
+      // Candidates are opened once to see that they work. The image model may only ever see the two allowed ones.
+      const allowed = await Promise.all([2, 3].map(async (seed) => differenceHash(await picture(seed))));
+      for (const body of world.calls.image) {
+        const sent = body.contents.flatMap((c) => c.parts || c).filter((p) => p.inlineData);
+        assert.equal(sent.length, 2);
+        for (const { inlineData } of sent) {
+          const hash = await differenceHash(Buffer.from(inlineData.data, 'base64'));
+          assert.ok(allowed.some((ok) => hashDistance(hash, ok) <= 5), 'only photos with a suitable licence reach the image model');
+        }
       }
+      assert.ok(!world.calls.fetched.some((u) => u.includes('shutterstock')), 'stock libraries are never opened');
 
       const originals = workflow.outputs.filter((o) => o.kind === 'generated');
       const enhanced = workflow.outputs.filter((o) => o.kind === 'enhanced');
@@ -127,7 +138,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.ok(workflow.warnings.some((w) => w.includes('Asha Rao')), 'the credit line is shown');
       assert.ok(workflow.copyrightReport.images.every((i) => i.status === 'ATTRIBUTION_REQUIRED'));
       assert.equal((await owner.call(enhanced[0].url)).status, 200);
-      assert.equal(JSON.stringify(updates).includes('test-serpapi-key'), false);
+      assert.equal(JSON.stringify(updates).includes('test-steel-key'), false);
 
       const second = await owner.run(id);
       assert.equal(second.status, 409, 'a finished workflow does not run again');
@@ -153,7 +164,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       const after = await owner.get(id);
       assert.deepEqual(after.references, []);
       assert.equal(after.usedSources.length, 2);
-      assert.equal(JSON.stringify(after.usedSources).includes('serpapi.com/searches'), false);
+      assert.equal(JSON.stringify(after.usedSources).includes('.jpg'), false, 'photo addresses of others are not kept');
     });
 
     it('waits for a decision when asked to, and never lets a restricted photo through', async () => {
@@ -167,7 +178,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       const unknown = find('forum.example.com').id;
       assert.equal((await owner.run(id)).status, 409);
       assert.equal((await owner.post(id, 'references/review', { approvedIds: [unknown] })).data.code, 'RIGHTS_NOT_CONFIRMED');
-      const bad = await owner.post(id, 'references/review', { approvedIds: [find('shutterstock.com').id], confirmRights: true });
+      const bad = await owner.post(id, 'references/review', { approvedIds: [find('nc.example.net').id], confirmRights: true });
       assert.equal(bad.data.code, 'NOT_REVIEWABLE');
       assert.equal((await owner.post(id, 'references/review', { approvedIds: [unknown], confirmRights: true })).status, 200);
       const done = (await owner.run(id)).workflow;
@@ -184,19 +195,19 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.equal(stage(result.workflow, 'check_licensing').status, 'skipped');
 
       world.search = 'quota';
-      world.calls.search = [];
-      clearSearchCacheForTest();
+      world.calls.steel = [];
+      referenceResearch.clearCache();
       result = await owner.run((await owner.create({ settings })).id);
       assert.equal(result.workflow.status, 'completed');
       assert.equal(stage(result.workflow, 'discover_references').status, 'failed');
-      assert.equal(world.calls.search.length, 1, 'a used-up quota is not retried');
+      assert.equal(world.calls.steel.length, 1, 'a used-up quota is not retried, and stops the search');
       assert.equal(result.workflow.outputs.at(-1).validation.status, 'needs_review');
 
-      delete process.env.SERPAPI_API_KEY;
+      delete process.env.STEEL_API_KEY;
       try {
         result = await owner.run((await owner.create({ settings })).id);
       } finally {
-        process.env.SERPAPI_API_KEY = ENV.SERPAPI_API_KEY;
+        process.env.STEEL_API_KEY = ENV.STEEL_API_KEY;
       }
       assert.equal(stage(result.workflow, 'discover_references').status, 'skipped');
       assert.match(stage(result.workflow, 'discover_references').detail, /not set up/);

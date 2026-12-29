@@ -1,3 +1,5 @@
+import { rankReferences } from './services/references.mjs';
+import { readReferenceUrls } from './services/steelReferences.mjs';
 import { scrapeProductFromUrl } from './urlImporter.mjs';
 
 function classifyReferenceSource(urlStr = '') {
@@ -26,9 +28,46 @@ export async function discoverProductReferences({
   specs = '',
   sourceUrl = '',
   fetchFn = globalThis.fetch,
+  research = null,
 }) {
   const query = [brand, productName, model, category].filter(Boolean).join(' ').trim();
   const retrievedAt = new Date().toISOString();
+
+  if (research?.isConfigured()) {
+    const info = { name: productName, brand, model, category, description: specs };
+    const referenceUrls = readReferenceUrls(sourceUrl);
+    if (sourceUrl && !referenceUrls.length) {
+      return { query, provider: 'steel', awaitingCredentials: false, error: 'Enter a full address that starts with https://.', message: 'Enter a full address that starts with https://.', references: [] };
+    }
+    try {
+      const found = await research.discover({ info, referenceUrls, searchWeb: Boolean(productName) });
+      const { references } = await rankReferences(found.references, info);
+      const failed = found.research.sources.find((s) => s.stage === 'seller_link' && s.outcome !== 'found');
+      return {
+        query,
+        provider: 'steel',
+        awaitingCredentials: false,
+        research: found.research,
+        ...(!references.length && failed && { error: failed.detail }),
+        references: references.map((ref, i) => ({
+          id: ref.id,
+          imageUrl: ref.imageUrl,
+          sourceUrl: ref.sourceUrl,
+          sourceName: ref.sourceDomain,
+          sourceTier: ref.sourceType,
+          rank: i + 1,
+          productAssociation: ref.extractedName || ref.title,
+          variantAssociation: ref.extractedColour || ref.extractedModel || 'Not stated',
+          retrievedAt: ref.retrievedAt,
+          licenseNote: 'Found on a public page. Its licence is checked when the product runs.',
+          verified: false,
+        })),
+      };
+    } catch (err) {
+      if (!Number.isInteger(err?.statusCode)) throw err;
+      return { query, provider: 'steel', awaitingCredentials: false, error: err.message, message: err.message, references: [] };
+    }
+  }
 
   // 1. If a direct public product URL is provided, extract via SSRF-safe JSON-LD/OpenGraph
   if (sourceUrl && String(sourceUrl).trim()) {
@@ -66,7 +105,7 @@ export async function discoverProductReferences({
     }
   }
 
-  // 2. Permitted Search API (Google Custom Search JSON API or Serper if configured)
+  // 2. Google Custom Search, for a server that has it and not Steel
   const cseKey = String(process.env.GOOGLE_CSE_API_KEY || '').trim();
   const cseCx = String(process.env.GOOGLE_CSE_CX || '').trim();
   if (cseKey && cseCx && query && typeof fetchFn === 'function') {
@@ -112,9 +151,9 @@ export async function discoverProductReferences({
     query,
     provider: 'unconfigured',
     awaitingCredentials: true,
-    requiredEnvVars: ['GOOGLE_CSE_API_KEY', 'GOOGLE_CSE_CX'],
+    requiredEnvVars: ['STEEL_API_KEY'],
     message:
-      'Automatic external reference search awaits GOOGLE_CSE_API_KEY and GOOGLE_CSE_CX (Google Custom Search JSON API). Supply a direct product URL or upload reference photos directly.',
+      'Photo search needs STEEL_API_KEY on the server. Give a direct product address, or upload reference photos.',
     references: [],
   };
 }

@@ -8,6 +8,7 @@ import {
   matchCatalogProducts,
 } from './platformEngine.mjs';
 import { integrationView, testIntegration } from './services/integrations.mjs';
+import { referenceResearch } from './services/steelReferences.mjs';
 import { retryBulkRow, runBulkCreateJob } from './services/bulkCreate.mjs';
 import { discoverProductReferences, planOrchestrationSteps } from './orchestrator.mjs';
 
@@ -308,11 +309,12 @@ export async function handlePlatformAdminRoute({
       category: String(body?.category || ''),
       specs: String(body?.specs || ''),
       sourceUrl: String(body?.sourceUrl || ''),
+      research: referenceResearch,
     });
     appendIntegrationLog(platform, {
       integrationId: 'reference_discovery',
       action: result.provider,
-      status: result.awaitingCredentials ? 'awaiting_credentials' : 'ok',
+      status: result.awaitingCredentials ? 'awaiting_credentials' : result.error ? 'error' : 'ok',
       detail: `Discovered ${result.references.length} reference(s) for "${productName || body?.sourceUrl}"`,
     });
     await saveState(state);

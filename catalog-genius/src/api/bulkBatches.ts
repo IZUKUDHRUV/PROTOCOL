@@ -16,7 +16,7 @@ export interface RunResult {
 const post = <T>(path: string, body: unknown = {}) => request<T>(`${BASE}${path}`, { method: 'POST', body: JSON.stringify(body) });
 
 export const bulkBatches = {
-  list: () => request<{ batches: Batch[]; remainingCredits: number; searchConfigured: boolean }>(BASE),
+  list: () => request<{ batches: Batch[]; remainingCredits: number; searchConfigured: boolean; maxRunning: number }>(BASE),
   get: (id: string) => request<Reply>(`${BASE}/${id}`),
   create: async (rows: Array<BulkDraftItem & { photos: PhotoSlot[] }>, settings: BatchSettings) =>
     (await post<{ batch: Batch }>('', { rows, settings })).batch,

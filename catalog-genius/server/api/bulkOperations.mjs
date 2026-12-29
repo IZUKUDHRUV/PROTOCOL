@@ -7,6 +7,7 @@ import { HttpError } from '../httpError.mjs';
 import { checkMarketplaceGuidelines } from '../listingGenerator.mjs';
 import { approveBatchImages, cancelBatch, createBatch, discardBatchImages, getBatch, resumeBatch, retryBatchItem, runBatchItem } from '../services/bulkBatches.mjs';
 import { publishingBlock } from '../services/imageRights.mjs';
+import { MAX_REFERENCE_URLS } from '../services/steelReferences.mjs';
 import { aiLabelOf } from './productView.mjs';
 import { scrapeProductFromUrl } from '../urlImporter.mjs';
 
@@ -17,6 +18,7 @@ const RUN_LIMIT_MS = 280_000; // Vercel ends a run at 300 seconds.
 const RUN_FOR_MS = 60_000; // A run starts no new product after this, so it ends well inside Vercel's limit.
 
 const imageUrls = z.array(z.url({ protocol: /^https?$/, error: 'must be a full http(s) address' }).max(2000).regex(/^\S+$/)).max(4);
+const referenceUrls = z.array(z.url({ protocol: /^https?$/, error: 'must be a full http(s) address' }).max(2000).regex(/^\S+$/)).max(MAX_REFERENCE_URLS);
 // Prices and names are checked per product, so one bad row never refuses the others.
 const rowFields = (variants) => ({
   name: z.string().max(200).describe('Product name.'),
@@ -26,6 +28,7 @@ const rowFields = (variants) => ({
   price: z.string().max(40).optional().describe('Price in rupees, such as "1999".'),
   stock: z.number().int().optional().describe('Units in stock. 0 means out of stock.'),
   sku: z.string().max(120).optional(),
+  model: z.string().max(100).optional().describe('Model name or number.'),
   colour: z.string().max(200).optional(),
   size: z.string().max(200).optional(),
   material: z.string().max(200).optional(),
@@ -33,6 +36,7 @@ const rowFields = (variants) => ({
   tags: z.array(z.string().min(1).max(60)).max(30).optional(),
   variants: variants.optional(),
   imageUrls: imageUrls.optional().describe('Public addresses of photos of this product.'),
+  referenceUrls: referenceUrls.optional().describe('Product pages to look for reference photos on. Used when mode is images.'),
   sourceUrl: z.string().max(2000).optional().describe('The page the photos come from.'),
   instructions: z.string().max(900).optional().describe('Wishes for this product only.'),
   whenItExists: z.enum(DUPLICATE_ACTIONS).optional().describe('What to do when the SKU or product is already there. Default: skip.'),
@@ -46,7 +50,7 @@ export const bulkInput = ({ variants, rights }) => ({
   style: z.enum(STYLE_TEMPLATES.map((t) => t.id)).default('white-background'),
   imagesPerProduct: z.number().int().min(1).max(MAX_IMAGES_PER_PRODUCT).default(1),
   findReferences: z.boolean().default(false).describe('Search the web for reference photos with a suitable licence.'),
-  photoRights: rights.optional().describe('Your right to use all the photos in imageUrls.'),
+  photoRights: rights.optional().describe('Your right to use all the photos in imageUrls and on the pages in referenceUrls.'),
 });
 
 export const retryInput = ({ variants }) => ({
@@ -70,17 +74,19 @@ export const itemView = z.object({
   productId: nullable,
   usedAi: z.boolean().nullable(),
   imageModelCalls: z.number(),
+  researchPages: z.number().describe('Pages opened to find reference photos.'),
   images: z.array(z.object({ id: z.string(), url: z.string(), altText: z.string(), check: nullable })),
   guidelines: z.object({ ready: z.boolean(), score: z.number(), failed: z.array(z.string()) }).nullable().describe('Marketplace check of the saved draft.'),
 });
 
-const toRow = ({ brand, specifications, tags, stock, imageUrls: urls, whenItExists, variants, ...rest }, toVariants) => ({
+const toRow = ({ brand, specifications, tags, stock, imageUrls: urls, referenceUrls: pages, whenItExists, variants, ...rest }, toVariants) => ({
   ...rest,
   ...(brand !== undefined && { vendor: brand }),
   ...(specifications !== undefined && { specs: specifications }),
   ...(tags && { tags: tags.join(', ') }),
   ...(stock !== undefined && { stock: String(stock) }),
   ...(urls && { imageUrl: urls.join('\n') }),
+  ...(pages && { referenceUrls: pages.join('\n') }),
   ...(whenItExists && { duplicateAction: whenItExists }),
   ...(variants && { variants: variantsToText(toVariants(variants)) }),
 });
@@ -234,7 +240,7 @@ function viewImport(job) {
     ...pages.map((page) => ({ name: page.row?.name || page.url, sku: page.row?.sku || null, page })),
   ].map(({ page, ...item }, index) => ({
     index, ...item, status: 'waiting', step: page && !page.row && !page.error ? 'Waiting to read the page' : null, reason: page?.error || null, notes: [],
-    productId: null, usedAi: null, imageModelCalls: 0, images: [], guidelines: null,
+    productId: null, usedAi: null, imageModelCalls: 0, researchPages: 0, images: [], guidelines: null,
     steps: STEPS.map((id) => (id !== 'import' ? step(id, 'pending') : !page ? step(id, 'skipped', 'You sent the details.') : page.error ? step(id, 'failed', page.error) : step(id, page.row ? 'done' : 'pending'))),
   }));
   return { progress: { done: 0, total: items.length }, items };
@@ -263,7 +269,7 @@ export async function viewBatch({ job, user, services, imageUrl }) {
     const page = job.target.pages[item.index - job.target.firstPage] || null;
     return {
       index: item.index, name: item.name, sku: item.sku || null, status: item.status, step: item.stage || null, reason: item.reason || null,
-      notes: item.notes || [], productId: item.productId || null, usedAi: item.usedAi ?? null, imageModelCalls: item.providerCalls.total,
+      notes: item.notes || [], productId: item.productId || null, usedAi: item.usedAi ?? null, imageModelCalls: item.providerCalls.total, researchPages: item.research?.pages || 0,
       images: (item.images || []).map((i) => ({ id: i.imageId, url: imageUrl(i.imageId), altText: i.altText || '', check: i.validation?.status || null })),
       guidelines,
       steps: stepsOf({ item, mode: batch.mode, page, product, guidelines, reviewed: item.status === 'done' }),

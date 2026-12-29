@@ -3,7 +3,8 @@ import type { ProductListing } from '../src/types/catalog';
 
 export type CatalogColumnField =
   | 'ignore' | 'productId' | 'name' | 'title' | 'brand' | 'category' | 'description' | 'specs' | 'colour' | 'size' | 'material'
-  | 'sku' | 'price' | 'compareAtPrice' | 'stock' | 'options' | 'variants' | 'tags' | 'seoTitle' | 'seoDescription' | 'imageUrl' | 'instructions';
+  | 'sku' | 'price' | 'compareAtPrice' | 'stock' | 'options' | 'variants' | 'tags' | 'seoTitle' | 'seoDescription' | 'imageUrl' | 'instructions'
+  | 'model' | 'referenceUrls';
 export type ColumnMapping = Record<number, CatalogColumnField>;
 
 export interface SheetPicture {

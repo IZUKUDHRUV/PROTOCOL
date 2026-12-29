@@ -13,7 +13,7 @@ import { readApprovedCopy } from './services/approvedCopy.mjs';
 import { analyzeImageForProcessing } from './imageProcessor.mjs';
 import { generateGroundedProductListing } from './listingGenerator.mjs';
 import { readRightsConfirmation } from './services/imageRights.mjs';
-import { createSerpApiImageSearch } from './services/serpApiImages.mjs';
+import { NO_RESEARCH, readReferenceUrls, referenceResearch } from './services/steelReferences.mjs';
 import { DEFAULT_INTENDED_USE } from './services/licensing.mjs';
 import { getGeminiImageModel, getImageModelCapabilities, VIEW_TYPE_LABELS } from './studioGemini.mjs';
 import { checkStudioRateLimit, MAX_OUTPUTS_PER_REQUEST, sanitizeUntrustedText } from './studioSecurity.mjs';
@@ -23,12 +23,9 @@ const SESSION_PREFIX = 'studio-wf-';
 const HEARTBEAT_MS = 15_000;
 const MAX_INSTRUCTIONS = 1200;
 
-// One client per server process, so its short-lived result cache is shared between requests.
-const referenceImageSearch = createSerpApiImageSearch();
-
 export function createWorkflowServices(services) {
   return {
-    imageSearch: referenceImageSearch,
+    referenceResearch: services.researchOff ? NO_RESEARCH : referenceResearch,
     analyzeImage: analyzeImageForProcessing,
     generateListing: generateGroundedProductListing,
     network: {},
@@ -158,6 +155,7 @@ export async function createStudioWorkflow({ input, services, user }) {
       productInfo,
       approvedCopy,
       instructions: sanitizeUntrustedText(input.instructions, MAX_INSTRUCTIONS),
+      referenceUrls: readReferenceUrls(input.referenceUrls),
       settings: readSettings(input.settings),
       intendedUse: DEFAULT_INTENDED_USE,
     })
@@ -208,7 +206,7 @@ export async function handleStudioWorkflowRoute({ method, pathName, req, res, us
   if (pathName === BASE && method === 'GET') {
     const workflows = await workflowStore.listByOwner(user.id);
     sendJson(res, 200, {
-      searchConfigured: services.imageSearch.isConfigured(),
+      searchConfigured: services.referenceResearch.isConfigured(),
       workflows: workflows.map((w) => {
         const { status, version, productInfo, outputs, approval, createdAt, updatedAt, id } = toPublicWorkflow(w);
         return {

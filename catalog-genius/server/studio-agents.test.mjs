@@ -5,7 +5,6 @@ import { createWorkflowRecord, runWorkflow } from './agents/workflowOrchestrator
 import { createDatabase, hashPassword } from './db.mjs';
 import { AGENT_TOOLS, connectAgent } from './mcp/agentServer.mjs';
 import { buildCorrectionPrompt, getMaxCorrections, judgeImage, pickBestAttempt } from './services/fidelityCheck.mjs';
-import { createSerpApiImageSearch, parseSerpApiImages } from './services/serpApiImages.mjs';
 import { compactImage, differenceHash, enhanceImage, hashDistance, inspectImage } from './services/imageProcessing.mjs';
 import { assessReference, isReferenceEligible, parseCreativeCommons, readPageLicence } from './services/licensing.mjs';
 import { buildReferenceQueries, classifySource } from './services/references.mjs';
@@ -19,7 +18,7 @@ const INFO = {
 const REF = { id: 'ref_1', title: 'Shoe', sourceUrl: 'https://a.example/p', sourceDomain: 'a.example', sourceType: 'other' };
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers });
 
-function setup({ geminiService = {}, imageSearch, settings = {}, services = {} } = {}) {
+function setup({ geminiService = {}, referenceResearch, settings = {}, services = {} } = {}) {
   const db = createDatabase(':memory:', { seedProducts: false });
   db.prepare('INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)').run(
     'admin', hashPassword('password123'), 'Admin', 'admin', new Date().toISOString()
@@ -39,7 +38,7 @@ function setup({ geminiService = {}, imageSearch, settings = {}, services = {} }
       workflowStore,
       network: {},
       retryBaseMs: 1,
-      imageSearch: imageSearch || { isConfigured: () => false },
+      referenceResearch: referenceResearch || { isConfigured: () => false },
       generateListing: async () => ({ generatedTitle: 'Aero X1', model: 'test' }),
       geminiService: { cancelRequest: () => true, reviewProductFidelity: async () => null, ...geminiService },
       mediaStorage: {
@@ -68,57 +67,10 @@ function setup({ geminiService = {}, imageSearch, settings = {}, services = {} }
 
 const openRun = (t) => ({ workflow: t.workflow, services: t.services, user: t.user, cache: { uploaded: null, external: new Map(), outputs: new Map() }, warn() {} });
 
-describe('SerpApi image search', () => {
-  const page = { search_metadata: { status: 'Success' }, images_results: [{ title: 'A', link: 'https://a.example/p', source: 'A Example', thumbnail: 'https://t.example/a', original: 'https://a.example/a.jpg', original_width: 900, original_height: 700 }, { title: 'No image' }] };
-
-  it('asks for Google Images, reads results and reuses them for a short time', async () => {
-    const calls = [];
-    let time = 0;
-    const search = createSerpApiImageSearch({ cache: new Map(), getApiKey: () => 'k', now: () => time, fetchImpl: async (url, init) => (calls.push({ url, init }), json(page)) });
-    const first = await search.search({ query: ' Aero  X1 ' });
-    assert.equal(first.results.length, 1);
-    assert.deepEqual([first.results[0].width, first.results[0].height, first.results[0].sourceUrl], [900, 700, 'https://a.example/p']);
-    const asked = new URL(calls[0].url).searchParams;
-    assert.deepEqual([asked.get('engine'), asked.get('api_key'), asked.get('licenses')], ['google_images', 'k', null]);
-    assert.equal((await search.search({ query: 'aero x1' })).cached, true);
-    time = 11 * 60_000;
-    assert.equal((await search.search({ query: 'aero x1' })).cached, false);
-    assert.equal(calls.length, 2);
-    await search.search({ query: 'aero x1', freeToUse: true });
-    assert.equal(new URL(calls[2].url).searchParams.get('licenses'), 'fmc', 'a filtered search is not answered from the unfiltered one');
-    assert.deepEqual(parseSerpApiImages({}), []);
-  });
-
-  it('retries an outage but not a limit, and never shows the key', async () => {
-    const run = (fetchImpl, extra) => createSerpApiImageSearch({ cache: new Map(), getApiKey: () => 'secret-key', retryBaseMs: 1, fetchImpl, ...extra });
-    let n = 0;
-    await run(async () => (++n < 2 ? json({ error: 'Server error' }, 503) : json(page))).search({ query: 'a' });
-    assert.equal(n, 2);
-    for (const [error, status, code] of [
-      ['Your account has run out of searches.', 429, 'SERPAPI_QUOTA_EXHAUSTED'],
-      ['You are exceeding your hourly throughput limit.', 429, 'SERPAPI_RATE_LIMITED'],
-      ['Invalid API key.', 401, 'SERPAPI_AUTH_ERROR'],
-    ]) {
-      n = 0;
-      await assert.rejects(run(async () => (n++, json({ error }, status))).search({ query: 'a' }), { code });
-      assert.equal(n, 1);
-    }
-    const none = json({ search_metadata: { status: 'Success' }, error: "Google hasn't returned any results for this query." });
-    assert.deepEqual((await run(async () => none).search({ query: 'a' })).results, []);
-    const broken = async (url) => { throw new Error(`failed ${url}`); };
-    await assert.rejects(run(broken).search({ query: 'a' }), (err) => err.code === 'SERPAPI_NETWORK_ERROR' && !err.message.includes('secret-key'));
-    const hang = (_url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
-    const keepAlive = setTimeout(() => {}, 5000); // Timeout signals do not keep Node running by themselves.
-    await assert.rejects(run(hang, { timeoutMs: 5 }).search({ query: 'a' }), { code: 'SERPAPI_TIMEOUT' });
-    clearTimeout(keepAlive);
-    await assert.rejects(createSerpApiImageSearch({ getApiKey: () => '' }).search({ query: 'a' }), { code: 'SERPAPI_NOT_CONFIGURED' });
-  });
-});
-
 describe('Reference sources and licences', () => {
   it('builds searches only from what the seller typed', () => {
     const queries = buildReferenceQueries(INFO).map((q) => q.query);
-    assert.equal(queries[0], 'Acme Aero X1 blue product photo');
+    assert.equal(queries[0], 'Acme Aero X1 blue');
     assert.deepEqual(buildReferenceQueries({ name: '' }), []);
   });
 

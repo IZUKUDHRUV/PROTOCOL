@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
 import { fetchPublicPage, readLimitedBytes, validatePublicHttpUrl } from '../urlImporter.mjs';
-import { differenceHash, hashDistance, toModelInput } from './imageProcessing.mjs';
+import { differenceHash, hashDistance, inspectImage, toModelInput } from './imageProcessing.mjs';
 
 /** Finds, compares and ranks reference photos. Whether one may be used is licensing.mjs's decision. */
 export const MAX_REFERENCES = 6;
+const PARALLEL_CHECKS = 4;
 const MAX_IMAGE_BYTES = 7 * 1024 * 1024;
-const MAX_THUMBNAIL_BYTES = 1024 * 1024;
+const MIN_REFERENCE_SIDE = 200;
 const SAME_PICTURE_DISTANCE = 5;
 
 const RETAILERS = new Set([
@@ -63,15 +64,12 @@ export function buildReferenceQueries(info = {}) {
       .filter((word) => word && !seen.has(word.toLowerCase()) && seen.add(word.toLowerCase()))
       .join(' ');
   };
-  const { name = '', brand = '', model = '', colour = '', variant = '', category = '' } = info;
+  const { name = '', brand = '', model = '', colour = '', variant = '' } = info;
   if (!name) return [];
-  const specific = join(brand, name, model, colour, variant);
-  const queries = [
-    { purpose: 'specific', query: join(specific, 'product photo') },
+  return [
+    { purpose: 'web', query: join(brand, name, model, colour, variant) },
     { purpose: 'open_licence', query: join(brand, name, model) },
-    { purpose: 'broad', query: join(brand, name, category) },
   ];
-  return queries.filter((q, i) => queries.findIndex((other) => other.query === q.query && other.purpose === q.purpose) === i);
 }
 
 function canonicalImageUrl(value) {
@@ -83,10 +81,10 @@ export function toReference(result, info) {
   const { domain, type } = classifySource(result.sourceUrl, info.brand);
   return {
     id: `ref_${crypto.createHash('sha256').update(result.imageUrl).digest('hex').slice(0, 12)}`,
-    provider: 'serpapi_google',
     ...result,
     sourceDomain: domain,
-    sourceType: type,
+    // A stock library's picture stays one, whichever page shows it.
+    sourceType: classifySource(result.imageUrl).type === 'paid_stock' ? 'paid_stock' : type,
     retrievedAt: new Date().toISOString(),
     score: 0,
     scoreReasons: [],
@@ -107,7 +105,7 @@ function share(wanted, haystack) {
 
 /** Scores one candidate from 0 to 1. Details the seller left blank are not counted. */
 export function scoreReference(ref, info, similarity = null) {
-  const words = new Set(tokens(`${ref.title} ${decodeURIComponentSafe(ref.sourceUrl)} ${decodeURIComponentSafe(ref.imageUrl)}`));
+  const words = new Set(tokens(`${[ref.title, ref.pageTitle, ref.imageAlt, ref.extractedName, ref.extractedBrand, ref.extractedModel, ref.extractedColour].filter(Boolean).join(' ')} ${decodeURIComponentSafe(ref.sourceUrl)} ${decodeURIComponentSafe(ref.imageUrl)}`));
   const short = Math.min(ref.width || 0, ref.height || 0);
   const factors = [
     ['Product name', 0.3, share(info.name, words)],
@@ -116,7 +114,7 @@ export function scoreReference(ref, info, similarity = null) {
     ['Colour or variant', 0.1, share(`${info.colour || ''} ${info.variant || ''}`, words)],
     ['Source', 0.15, RELIABILITY[ref.sourceType]],
     ['Image size', 0.1, short ? Math.min(1, short / 1000) : 0.3],
-    ['Search confidence', 0.05, { high: 1, medium: 0.6, low: 0.2 }[ref.providerConfidence] ?? 0.5],
+    ['Link from you', 0.3, ref.origin === 'seller_link' ? 1 : null],
     ['Looks like your photo', 0.15, similarity],
   ].filter(([, , value]) => value !== null && value !== undefined);
   const total = factors.reduce((sum, [, weight]) => sum + weight, 0);
@@ -155,9 +153,25 @@ export async function downloadReference(ref, options) {
   return toModelInput(await fetchImage(ref.imageUrl, { ...options, maxBytes: MAX_IMAGE_BYTES, timeoutMs: 15_000 }));
 }
 
+/** Downloads a candidate once to see that it is a real, usable photo. The bytes are not kept. */
+async function checkCandidate(ref, options) {
+  if (ref.sourceType === 'paid_stock') return { ref }; // Never usable, so it is not downloaded.
+  try {
+    const buffer = await fetchImage(ref.imageUrl, { ...options, maxBytes: MAX_IMAGE_BYTES, timeoutMs: 8000 });
+    if (!buffer.length) return { ref, problem: 'The image is empty.' };
+    const { width, height, blank } = await inspectImage(buffer);
+    if (blank) return { ref, problem: 'The image is blank.' };
+    if (Math.min(width, height) < MIN_REFERENCE_SIDE) return { ref, problem: `The image is only ${width} by ${height} pixels.` };
+    return { ref: { ...ref, width, height }, hash: await differenceHash(buffer) };
+  } catch (err) {
+    const known = /^The source|^Private|^Target|^Could not resolve/.test(err?.message || '');
+    return { ref, problem: known ? err.message : 'The image could not be downloaded or is damaged.' };
+  }
+}
+
 /**
- * Removes repeats by address and by look, then returns the best few. Only the small
- * search thumbnails are downloaded here.
+ * Removes repeats by address and by look, and photos that cannot be opened, then returns the best few.
+ * `rejected` says which photos were unusable and why.
  */
 export async function rankReferences(references, info, { fetchFn, signal, uploadedHashes = [], allowLocalHttp } = {}) {
   const byUrl = new Map();
@@ -170,34 +184,35 @@ export async function rankReferences(references, info, { fetchFn, signal, upload
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_REFERENCES * 2);
 
-  const hashes = await Promise.all(
-    ranked.map(async (ref) => {
-      if (!ref.thumbnailUrl) return null;
-      try {
-        return await differenceHash(
-          await fetchImage(ref.thumbnailUrl, { fetchFn, signal, allowLocalHttp, maxBytes: MAX_THUMBNAIL_BYTES, timeoutMs: 4000 })
-        );
-      } catch {
-        return null; // Unreadable thumbnail: the address check still applies.
-      }
-    })
-  );
-  signal?.throwIfAborted();
+  const checked = [];
+  for (let i = 0; i < ranked.length; i += PARALLEL_CHECKS) {
+    checked.push(...(await Promise.all(ranked.slice(i, i + PARALLEL_CHECKS).map((ref) => checkCandidate(ref, { fetchFn, signal, allowLocalHttp })))));
+    signal?.throwIfAborted();
+  }
 
   const kept = [];
   const keptHashes = [];
-  ranked.forEach((ref, i) => {
-    const hash = hashes[i];
-    if (hash && keptHashes.some((other) => hashDistance(hash, other) <= SAME_PICTURE_DISTANCE)) return;
+  const rejected = [];
+  let repeats = 0;
+  for (const { ref, hash, problem } of checked) {
+    if (problem) {
+      rejected.push({ domain: ref.sourceDomain, imageUrl: ref.imageUrl, reason: problem });
+      continue;
+    }
+    if (hash && keptHashes.some((other) => hashDistance(hash, other) <= SAME_PICTURE_DISTANCE)) {
+      repeats += 1;
+      continue;
+    }
     if (hash) keptHashes.push(hash);
     const similarity =
       hash && uploadedHashes.length
         ? 1 - Math.min(...uploadedHashes.map((other) => hashDistance(hash, other))) / 64
         : null;
     kept.push({ ...ref, ...scoreReference(ref, info, similarity) });
-  });
+  }
   return {
     references: kept.sort((a, b) => b.score - a.score).slice(0, MAX_REFERENCES),
-    duplicatesRemoved: references.length - byUrl.size + (ranked.length - kept.length),
+    duplicatesRemoved: references.length - byUrl.size + repeats,
+    rejected,
   };
 }

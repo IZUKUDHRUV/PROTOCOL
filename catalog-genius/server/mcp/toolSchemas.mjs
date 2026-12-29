@@ -30,12 +30,30 @@ export const referenceSummary = z.object({
   sourceType: z.string(),
   width: z.number().nullable(),
   height: z.number().nullable(),
+  origin: nullableText,
+  pageTitle: nullableText,
+  imageAlt: nullableText,
+  extractedName: nullableText,
+  extractedBrand: nullableText,
+  extractedModel: nullableText,
+  extractedColour: nullableText,
+  extractionStatus: nullableText,
   score: z.number(),
   scoreReasons: z.array(z.string()),
   status: z.enum(LICENCE_STATUSES).nullable(),
   eligible: z.boolean(),
   decision: nullableText,
   usedInGeneration: z.boolean(),
+});
+
+/** What the research really did: requests to Steel, and what each site answered. */
+export const researchSummary = z.object({
+  scrapes: z.number(),
+  sessions: z.number(),
+  sessionsReleased: z.number(),
+  cached: z.boolean(),
+  problem: z.object({ code: z.string(), message: z.string() }).nullable(),
+  sources: z.array(z.object({ domain: z.string(), url: z.string(), stage: z.string(), outcome: z.string(), detail: z.string() })),
 });
 
 export const licenceEvidence = z.object({

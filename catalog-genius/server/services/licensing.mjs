@@ -188,6 +188,8 @@ export async function inspectSource(ref, { fetchFn = globalThis.fetch, signal, a
     if (file) {
       return { ...base, ...(await readCommonsLicence(decodeURIComponent(file[1]).replace(/_/g, ' '), { fetchFn, signal })) };
     }
+    // Steel read this page already, with its scripts run. What it says about the licence was noted then.
+    if (ref.pageEvidence) return { ...base, ...ref.pageEvidence };
     const { html, url } = await fetchPublicHtml(ref.sourceUrl, { fetchFn, signal, allowLocalHttp });
     return { ...base, ...readPageLicence(html, url, ref.imageUrl) };
   } catch (err) {

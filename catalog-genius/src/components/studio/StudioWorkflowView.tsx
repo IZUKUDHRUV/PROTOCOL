@@ -9,7 +9,7 @@ import { PillButton } from '../ui/editorial';
 import { WorkflowForm, WorkflowFormValues } from './WorkflowForm';
 import { WorkflowProgress } from './WorkflowProgress';
 import { WorkflowResults } from './WorkflowResults';
-import { ReferenceReview } from './WorkflowSources';
+import { ReferenceReview, ResearchLog } from './WorkflowSources';
 
 const STATUS_TEXT: Record<WorkflowStatus, string> = {
   queued: 'Ready to start',
@@ -198,6 +198,7 @@ export const StudioWorkflowView: React.FC<{
             <WorkflowProgress stages={workflow.stages} />
           </div>
         )}
+        {workflow.research && workflow.research.sources.length > 0 && <div className="mt-4"><ResearchLog research={workflow.research} /></div>}
         {workflow.status === 'running' && (
           <p className="mt-4 text-xs text-muted">You can leave this page. The run goes on, and you will find it under Recent.</p>
         )}

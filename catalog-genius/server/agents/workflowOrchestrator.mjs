@@ -32,8 +32,8 @@ const LEASE_MARGIN_MS = 15_000;
 
 /** [longest a call may take, least time that must be left to start it] */
 const TOOL_TIME = {
-  search_product_references: [90_000, 20_000],
-  rank_reference_images: [30_000, 10_000],
+  search_product_references: [100_000, 30_000],
+  rank_reference_images: [45_000, 15_000],
   inspect_source_licence: [15_000, 5_000],
   analyze_reference_image: [60_000, 20_000],
   generate_product_images: [150_000, 90_000],
@@ -60,7 +60,7 @@ class RunStopped extends Error {
   }
 }
 
-export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, productInfo, approvedCopy = null, instructions, settings, intendedUse, batch = null }) {
+export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, productInfo, approvedCopy = null, instructions, settings, intendedUse, referenceUrls = [], linkRights = null, batch = null }) {
   return {
     id,
     ownerUserId,
@@ -78,6 +78,10 @@ export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, pr
       id: stageId, label, status: 'pending', detail: null, startedAt: null, finishedAt: null,
     })),
     context: null,
+    // Product pages the seller named, and what they confirmed about the photos behind them.
+    referenceUrls,
+    linkRights,
+    research: null,
     references: [],
     usedSources: [],
     searchDataPurged: false,
@@ -103,14 +107,16 @@ export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, pr
 
 /** What the browser may see. A crashed run shows as interrupted once its lease ends. */
 export function toPublicWorkflow(workflow) {
-  const { lease, ownerUserId, ...rest } = workflow;
+  const { lease, ownerUserId, linkRights: _rights, ...rest } = workflow;
   return {
     ...rest,
     status: workflow.status === 'running' && !hasLease(workflow) ? 'interrupted' : workflow.status,
-    references: workflow.references.map(({ evidence: _evidence, ...ref }) => ({ ...ref, eligible: isReferenceEligible(ref) })),
+    references: workflow.references.map(({ evidence: _evidence, pageEvidence: _page, ...ref }) => ({ ...ref, eligible: isReferenceEligible(ref) })),
     usedSources: listUsedSources(workflow),
   };
 }
+
+const wantsReferences = (workflow) => workflow.settings.findReferences || workflow.referenceUrls?.length > 0;
 
 /** Prepares a new version. Earlier images stay in `outputs` and can still be approved. */
 export function startNewVersion(workflow, { plan, prompt, fromStage = 'prepare_prompt', event = 'regenerated' }) {
@@ -118,7 +124,7 @@ export function startNewVersion(workflow, { plan, prompt, fromStage = 'prepare_p
   workflow.plan = plan;
   if (prompt) workflow.prompt = { text: prompt, editedByUser: true };
   restartFrom(workflow, fromStage);
-  if (fromStage === 'prepare_prompt' && workflow.searchDataPurged && workflow.settings.findReferences) {
+  if (fromStage === 'prepare_prompt' && workflow.searchDataPurged && wantsReferences(workflow)) {
     restartFrom(workflow, 'discover_references');
   }
   workflow.status = 'queued';
@@ -366,15 +372,25 @@ function createSteps({ run, studio, copyright, save, emit }) {
     },
 
     async discover_references() {
-      if (!workflow.settings.findReferences) return { status: 'skipped', detail: 'You turned off the search for reference photos.' };
-      if (!run.services.imageSearch.isConfigured()) {
+      if (!wantsReferences(workflow)) return { status: 'skipped', detail: 'You turned off the search for reference photos.' };
+      if (!run.services.referenceResearch.isConfigured()) {
         run.warn('Photo search is not set up, so no reference photos were searched for.');
-        return { status: 'skipped', detail: 'Photo search (SerpApi) is not set up on the server.' };
+        return { status: 'skipped', detail: 'Photo search (Steel) is not set up on the server.' };
       }
       try {
         const { found, kept } = await studio.discoverReferences();
         await save();
-        return { detail: found ? `Found ${count(found, 'photo')} and kept the best ${kept.length}.` : 'No matching photos were found.' };
+        const { sources = [], problem } = workflow.research || {};
+        if (problem) run.warn(`The search for reference photos stopped early: ${problem.message}`);
+        for (const s of sources) {
+          if (s.stage === 'seller_link' && s.outcome !== 'found') run.warn(`Your link to ${s.domain} gave no photo: ${s.detail}`);
+        }
+        const looked = new Set(sources.map((s) => s.domain)).size;
+        return {
+          detail: found
+            ? `Found ${count(found, 'photo')} on ${count(new Set(workflow.references.map((r) => r.sourceDomain)).size || looked, 'site')} and kept the best ${kept.length}.`
+            : `No matching photos were found on ${count(looked, 'site')}.`,
+        };
       } catch (err) {
         if (stops(err)) throw err;
         workflow.references = [];
@@ -388,6 +404,14 @@ function createSteps({ run, studio, copyright, save, emit }) {
       if (pending) {
         const { failed } = await copyright.assessReferences();
         if (failed) run.warn(`${count(failed, 'photo')} could not be checked and will not be used.`);
+      }
+      // The seller's answer covers only the pages they named, never a restricted photo.
+      for (const ref of workflow.references) {
+        if (!workflow.linkRights || ref.origin !== 'seller_link' || ref.decision) continue;
+        if (!['UNKNOWN', 'REVIEW_REQUIRED'].includes(ref.assessment?.status)) continue;
+        Object.assign(ref, {
+          decision: 'approved', decidedBy: workflow.ownerUserId, decidedAt: now(), rights: { ...workflow.linkRights, sourceUrl: ref.sourceUrl },
+        });
       }
       const undecided = workflow.references.filter(
         (r) => ['UNKNOWN', 'REVIEW_REQUIRED'].includes(r.assessment?.status) && !r.decision

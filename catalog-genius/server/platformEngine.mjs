@@ -102,6 +102,15 @@ export const DEFAULT_MCP_INTEGRATIONS = [
     lastSyncAt: null,
   },
   {
+    id: 'steel',
+    name: 'Steel Product Research',
+    category: 'AI Generation',
+    enabled: true,
+    description: 'Opens brand and shop pages in a cloud browser to find reference photos and product facts.',
+    tools: ['search_product_references', 'scrape_product_page'],
+    lastSyncAt: null,
+  },
+  {
     id: 'web_importer',
     name: 'URL Product Scraper',
     category: 'Catalog Ingestion',
@@ -136,6 +145,10 @@ export function ensurePlatformState(state) {
   }
   if (!Array.isArray(state.platform.mcpIntegrations) || state.platform.mcpIntegrations.length === 0) {
     state.platform.mcpIntegrations = structuredClone(DEFAULT_MCP_INTEGRATIONS);
+  }
+  // A list saved by an earlier version does not know newer integrations.
+  for (const item of DEFAULT_MCP_INTEGRATIONS) {
+    if (!state.platform.mcpIntegrations.some((x) => x.id === item.id)) state.platform.mcpIntegrations.push(structuredClone(item));
   }
   // WooCommerce was saved as "off" by default when the switch did nothing. Only an admin's own choice counts.
   for (const item of state.platform.mcpIntegrations) if (!item.enabled && !item.lastSyncAt) item.enabled = true;

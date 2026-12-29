@@ -7,14 +7,14 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { mergeRights, prepareProductImages, publishingBlock, toShopperProduct } from './services/imageRights.mjs';
 import { createDatabase } from './db.mjs';
 import { resetStudioRateLimitsForTest } from './studioSecurity.mjs';
-import { clearSearchCacheForTest } from './services/serpApiImages.mjs';
+import { referenceResearch } from './services/steelReferences.mjs';
 import { buildShopifyCsv } from './shopifyExport.mjs';
 import { BACKENDS } from './testing/backends.mjs';
 import { createFakeShopify } from './testing/fakeStores.mjs';
 import { readAnswer } from './testing/readAnswer.mjs';
 import { installWorld, picture } from './testing/outsideWorld.mjs';
 
-const ENV = { GEMINI_API_KEY: 'test-gemini-key', SERPAPI_API_KEY: 'test-serpapi-key', ADMIN_USERNAME: 'owner_admin', ADMIN_PASSWORD: 'password123' };
+const ENV = { GEMINI_API_KEY: 'test-gemini-key', STEEL_API_KEY: 'test-steel-key', ADMIN_USERNAME: 'owner_admin', ADMIN_PASSWORD: 'password123' };
 const OWN = { basis: 'OWN_PHOTO', confirmed: true };
 const CREDIT = /by Asha Rao, CC BY 4\.0/;
 const WEB = {
@@ -104,7 +104,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       world.reset();
       shopify = createFakeShopify();
       resetStudioRateLimitsForTest();
-      clearSearchCacheForTest();
+      referenceResearch.clearCache();
     });
 
     it('refuses an upload without confirmation and saves nothing', async () => {

@@ -1,6 +1,6 @@
 import { HttpError } from './httpError.mjs';
 import {
-  addBatchPhoto, approveBatchImages, cancelBatch, createBatch, discardBatchImages, getBatch, listBatches, resumeBatch, retryBatchItem,
+  addBatchPhoto, approveBatchImages, cancelBatch, createBatch, discardBatchImages, getBatch, getMaxRunning, listBatches, resumeBatch, retryBatchItem,
   runBatchItem, setDuplicateAction,
 } from './services/bulkBatches.mjs';
 import { createWorkflowServices, enforceRateLimit, scopeStudioStore, streamProgress } from './studioWorkflowRoutes.mjs';
@@ -20,7 +20,8 @@ export async function handleBulkBatchRoute({ method, pathName, req, res, user, r
       sendJson(res, 200, {
         batches: await listBatches(context),
         remainingCredits: await services.batchStore.credits(),
-        searchConfigured: services.imageSearch.isConfigured(),
+        searchConfigured: services.referenceResearch.isConfigured(),
+        maxRunning: getMaxRunning(),
       });
       return true;
     }

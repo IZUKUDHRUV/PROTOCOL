@@ -12,4 +12,4 @@ Users read `/developers`. This page is for people who change the code.
 - `server/api/storeOperations.mjs` sends products to Shopify or WooCommerce with the credentials in the server's environment (`SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_TOKEN`, `WOOCOMMERCE_STORE_URL`, `WOOCOMMERCE_CONSUMER_KEY`, `WOOCOMMERCE_CONSUMER_SECRET`). It needs a live key with `stores:publish`.
 - Test workspaces never send email and cannot publish to a store.
 
-No environment variables are needed beyond those of the app. Images need `GEMINI_API_KEY` and photo search needs `SERPAPI_API_KEY`; without them the API answers 503 with a `..._NOT_CONFIGURED` code.
+No environment variables are needed beyond those of the app. Images need `GEMINI_API_KEY` and photo search needs `STEEL_API_KEY`; without them the API answers 503 with a `..._NOT_CONFIGURED` code.

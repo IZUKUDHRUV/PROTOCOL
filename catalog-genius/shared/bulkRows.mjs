@@ -11,6 +11,7 @@ export const BULK_MODES = ['images', 'listings', 'import'];
 export const MAX_IMAGE_PRODUCTS = 20;
 export const MAX_IMAGES_PER_PRODUCT = 4;
 export const MAX_PHOTOS_PER_ROW = 4;
+/** Products that run at the same time. The server can change it with BULK_CONCURRENCY. */
 export const MAX_RUNNING = 2;
 
 export const STYLE_TEMPLATES = [

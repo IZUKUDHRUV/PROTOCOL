@@ -4,22 +4,26 @@ import { usernameFor } from './googleSignIn.mjs';
 import { createFakeShopify } from './testing/fakeStores.mjs';
 import { BACKENDS } from './testing/backends.mjs';
 
-const ENV = ['ADMIN_USERNAME', 'ADMIN_PASSWORD', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SHOPIFY_STORE_DOMAIN', 'SHOPIFY_ADMIN_TOKEN', 'GEMINI_API_KEY'];
+const ENV = ['ADMIN_USERNAME', 'ADMIN_PASSWORD', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SHOPIFY_STORE_DOMAIN', 'SHOPIFY_ADMIN_TOKEN', 'GEMINI_API_KEY', 'STEEL_API_KEY'];
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 const realFetch = globalThis.fetch;
 let google = {};
 let shopify;
 let shopifyStatus = 200;
+let steelStatus = 200;
 
 before(() => {
   Object.assign(process.env, { ADMIN_USERNAME: 'owner_admin', ADMIN_PASSWORD: 'password123', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
-  for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_ADMIN_TOKEN', 'GEMINI_API_KEY']) delete process.env[k];
+  for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_ADMIN_TOKEN', 'GEMINI_API_KEY', 'STEEL_API_KEY']) delete process.env[k];
   shopify = createFakeShopify();
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url.startsWith('http://127.0.0.1')) return realFetch(input, init);
     if (url.startsWith('https://oauth2.googleapis.com/')) return Response.json({ access_token: 'token' });
     if (url.startsWith('https://www.googleapis.com/')) return Response.json(google);
+    if (url === 'https://api.steel.dev/v1/scrape') {
+      return steelStatus === 200 ? Response.json({ content: { html: '<h1>Example Domain</h1>' }, metadata: { statusCode: 200 } }) : Response.json({ code: 'invalid_api_key', message: 'secret detail' }, { status: steelStatus });
+    }
     if (shopify.owns(url)) return shopifyStatus === 200 ? Response.json({ data: { shop: { name: 'Demo' } } }) : Response.json({ errors: 'no' }, { status: shopifyStatus });
     return new Response('gone', { status: 404 });
   };
@@ -81,6 +85,29 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       } finally {
         delete process.env.SHOPIFY_STORE_DOMAIN;
         delete process.env.SHOPIFY_ADMIN_TOKEN;
+      }
+    });
+
+    it('tests Steel with a real request, and can switch it off', async () => {
+      assert.equal((await integration('steel')).status, 'not_configured');
+      process.env.STEEL_API_KEY = 'steel-secret';
+      try {
+        steelStatus = 401;
+        const refused = (await testIt('steel')).data;
+        assert.equal(refused.integration.status, 'error');
+        assert.match(refused.integration.message, /STEEL_API_KEY/);
+        assert.ok(!/secret/.test(JSON.stringify(refused)));
+        steelStatus = 200;
+        assert.equal((await testIt('steel')).data.integration.status, 'connected');
+        const configured = async () => (await call('/api/admin/bulk-batches')).data.searchConfigured;
+        assert.equal(await configured(), true);
+        await toggle('steel', false);
+        assert.equal(await configured(), false);
+        assert.equal((await call('/api/studio/workflows')).data.searchConfigured, false);
+        assert.equal((await call('/api/admin/references/discover', { method: 'POST', body: { productName: 'Mug' } })).data.code, 'INTEGRATION_OFF');
+        await toggle('steel', true);
+      } finally {
+        delete process.env.STEEL_API_KEY;
       }
     });
 

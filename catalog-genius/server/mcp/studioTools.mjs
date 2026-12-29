@@ -5,7 +5,7 @@ import { differenceHash, enhanceImage, previewJpeg } from '../services/imageProc
 import { assertRightsForPublishing, mergeRights, rightsFromReference, rightsFromUpload, rightsOfOutput } from '../services/imageRights.mjs';
 import { applyApprovedCopy, buildVariants } from '../services/approvedCopy.mjs';
 import { isReferenceEligible } from '../services/licensing.mjs';
-import { buildReferenceQueries, downloadReference, rankReferences, toReference } from '../services/references.mjs';
+import { buildReferenceQueries, downloadReference, rankReferences } from '../services/references.mjs';
 import { listUsedSources } from '../services/workflowStore.mjs';
 import {
   generateStudioView,
@@ -185,38 +185,42 @@ export const STUDIO_TOOLS = [
   },
   {
     name: 'search_product_references',
-    description: 'Finds candidate reference photos with an image search (Google Images through SerpApi). A result is not permission to reuse the photo.',
+    description:
+      'Reads product pages with Steel and collects candidate reference photos: the seller’s links, known source pages, the brand’s site, shops and open photo libraries. A result is not permission to reuse the photo.',
     input: workflowInput,
-    output: z.object({ provider: z.string(), queriesRun: z.array(z.string()), references: z.array(shapes.referenceSummary) }),
+    output: z.object({ queriesRun: z.array(z.string()), references: z.array(shapes.referenceSummary), research: shapes.researchSummary }),
     annotations: { ...readOnly, openWorldHint: true },
     async handler(_args, run, signal) {
       const { workflow, services } = run;
-      const queries = workflow.context?.queries || buildReferenceQueries(workflow.productInfo);
-      const found = [];
-      const queriesRun = [];
-      let specificCount = 0;
-      for (const { purpose, query } of queries) {
-        // The broader search only runs when the precise one found little.
-        if (purpose === 'broad' && specificCount >= 3) continue;
-        const { results } = await services.imageSearch.search({ query, count: 20, freeToUse: purpose === 'open_licence', signal });
-        queriesRun.push(query);
-        if (purpose === 'specific') specificCount = results.length;
-        found.push(...results);
-      }
-      const seen = new Map();
-      for (const result of found) {
-        const ref = toReference(result, workflow.productInfo);
-        if (!seen.has(ref.id)) seen.set(ref.id, ref);
-      }
+      const product = workflow.productId && (await services.studioStore.getProduct(workflow.productId));
+      const savedUrls = [...new Set((product?.images || []).map((img) => img.rights?.sourceUrl || img.sourceUrl).filter((u) => /^https?:/i.test(u || '')))];
+      const { references, queries, research } = await services.referenceResearch.discover({
+        info: workflow.productInfo,
+        referenceUrls: workflow.referenceUrls || [],
+        savedUrls,
+        searchWeb: workflow.settings.findReferences,
+        productId: workflow.productId,
+        network: services.network,
+        signal,
+      });
       workflow.usedSources = listUsedSources(workflow);
-      workflow.references = [...seen.values()];
+      workflow.references = references;
       workflow.searchDataPurged = false;
-      return { provider: 'serpapi_google', queriesRun, references: workflow.references.map(summarizeReference) };
+      // Totals of the whole workflow: a new version may search again.
+      const before = workflow.research;
+      workflow.research = {
+        ...research,
+        scrapes: research.scrapes + (before?.scrapes || 0),
+        sessions: research.sessions + (before?.sessions || 0),
+        sessionsReleased: research.sessionsReleased + (before?.sessionsReleased || 0),
+        rejectedImages: [],
+      };
+      return { queriesRun: queries, references: references.map(summarizeReference), research: workflow.research };
     },
   },
   {
     name: 'rank_reference_images',
-    description: 'Removes duplicate photos, scores the rest on product match, source, size and likeness, and keeps the best few.',
+    description: 'Checks that each photo opens and is large enough, removes duplicates, scores the rest on product match, source, size and likeness, and keeps the best few.',
     input: workflowInput,
     output: z.object({ duplicatesRemoved: z.number(), references: z.array(shapes.referenceSummary) }),
     annotations: { ...readOnly, openWorldHint: true },
@@ -236,6 +240,7 @@ export const STUDIO_TOOLS = [
         uploadedHashes,
       });
       workflow.references = ranked.references;
+      if (workflow.research) workflow.research.rejectedImages = ranked.rejected.map(({ domain, reason }) => ({ domain, reason }));
       return { duplicatesRemoved: ranked.duplicatesRemoved, references: ranked.references.map(summarizeReference) };
     },
   },
@@ -624,6 +629,9 @@ export function summarizeReference(ref) {
     sourceType: ref.sourceType,
     width: ref.width,
     height: ref.height,
+    ...Object.fromEntries(
+      ['origin', 'pageTitle', 'imageAlt', 'extractedName', 'extractedBrand', 'extractedModel', 'extractedColour', 'extractionStatus'].map((k) => [k, ref[k] ?? null])
+    ),
     score: ref.score,
     scoreReasons: ref.scoreReasons,
     status: ref.assessment?.status || null,

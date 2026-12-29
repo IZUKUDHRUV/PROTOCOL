@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import type { LicenceStatus, WorkflowReference, WorkflowSource } from '../../types/studioWorkflow';
+import type { LicenceStatus, WorkflowReference, WorkflowResearch, WorkflowSource } from '../../types/studioWorkflow';
 import type { RightsConfirmation } from '../../types/catalog';
 import { EMPTY_RIGHTS, toConfirmation } from '../../utils/imageRights';
 import { ImageRightsForm } from '../ImageRightsForm';
@@ -27,7 +27,7 @@ export const LicenceBadge: React.FC<{ status: LicenceStatus }> = ({ status }) =>
   </span>
 );
 
-const isReference = (s: WorkflowSource): s is WorkflowReference => 'thumbnailUrl' in s;
+const isReference = (s: WorkflowSource): s is WorkflowReference => 'imageUrl' in s;
 
 export const SourceCard: React.FC<{ source: WorkflowSource; used: boolean; children?: React.ReactNode }> = ({
   source,
@@ -37,9 +37,9 @@ export const SourceCard: React.FC<{ source: WorkflowSource; used: boolean; child
   const a = source.assessment;
   return (
     <li className="flex min-w-0 gap-3 rounded-lg border border-line bg-paper p-3">
-      {isReference(source) && source.thumbnailUrl && (
+      {isReference(source) && (
         <img
-          src={source.thumbnailUrl}
+          src={source.thumbnailUrl || source.imageUrl}
           alt=""
           referrerPolicy="no-referrer"
           loading="lazy"
@@ -78,6 +78,23 @@ export const SourceCard: React.FC<{ source: WorkflowSource; used: boolean; child
     </li>
   );
 };
+
+/** Which sites were tried, including the ones that gave nothing. */
+export const ResearchLog: React.FC<{ research: WorkflowResearch }> = ({ research }) => (
+  <details className="text-xs">
+    <summary className="cursor-pointer font-medium text-espresso">
+      Where we looked: {research.sources.length} {research.sources.length === 1 ? 'step' : 'steps'}, {research.scrapes} {research.scrapes === 1 ? 'page' : 'pages'} opened
+    </summary>
+    <ul className="mt-2 space-y-1 text-muted">
+      {research.sources.map((s, i) => (
+        <li key={i} className="[overflow-wrap:anywhere]"><span className="text-espresso">{s.domain}</span>: {s.detail}</li>
+      ))}
+      {research.rejectedImages.map((r, i) => (
+        <li key={`r${i}`} className="[overflow-wrap:anywhere]"><span className="text-espresso">{r.domain}</span>: photo left out. {r.reason}</li>
+      ))}
+    </ul>
+  </details>
+);
 
 /** The user decides about unclear photos only. Restricted ones cannot be chosen. */
 export const ReferenceReview: React.FC<{

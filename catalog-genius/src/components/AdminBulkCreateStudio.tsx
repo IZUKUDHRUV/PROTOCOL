@@ -268,7 +268,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
   const imageCount = mode === 'images' ? runs.length * imagesPerProduct : 0;
   const cost = (mode === 'import' ? 0 : runs.length * CREDITS_PER_LISTING) + imageCount * CREDITS_PER_IMAGE;
   const hasUploads = queue.some((r) => r.photos.length > 0);
-  const hasLinks = queue.some((r) => splitImageLinks(r.row.imageUrl).length > 0);
+  const hasLinks = queue.some((r) => splitImageLinks(r.row.imageUrl).length > 0 || Boolean(r.row.referenceUrls));
   const linksCovered = hasLinks && coverLinks;
   const confirmation = toConfirmation(rights);
   const openBatch = batch && (batch.status === 'running' || batch.status === 'paused') && batch.counts.waiting + batch.counts.running > 0;
@@ -362,7 +362,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
         {mode !== 'import' && (
           <label className="block space-y-1.5">
             <span className="text-xs font-medium flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" /> Instruction for the AI
+              <Sparkles className="h-3.5 w-3.5" /> Instruction for every product
             </span>
             <textarea
               rows={2}
@@ -371,6 +371,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
               onChange={(e) => setInstruction(e.target.value)}
               className="w-full rounded-lg border px-3 py-2 text-xs"
             />
+            <span className="block text-[11px] text-muted">Added to each product’s own details and to its Image Prompt or Instructions column.</span>
           </label>
         )}
 
@@ -439,8 +440,8 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
           <label className="flex items-start gap-2 text-xs">
             <input type="checkbox" className="mt-0.5 accent-terracotta" checked={coverLinks} disabled={busy} onChange={(e) => setCoverLinks(e.target.checked)} />
             <span>
-              My answer about the photos also covers the photo links in the file.
-              <span className="block text-muted">Without this, a link is only usable if its licence can be found. Links to stock photo sites are always refused.</span>
+              My answer about the photos also covers the photo and product page links in the file.
+              <span className="block text-muted">Without this, a photo behind a link is only used if its licence can be found. Links to stock photo sites are always refused.</span>
             </span>
           </label>
         )}

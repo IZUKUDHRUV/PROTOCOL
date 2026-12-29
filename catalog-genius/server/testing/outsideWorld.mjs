@@ -4,7 +4,7 @@ import { mock } from 'node:test';
 import sharp from 'sharp';
 
 /**
- * Test double for the outside world: SerpApi, Gemini, source websites and DNS.
+ * Test double for the outside world: Steel, a web search page, Gemini, source websites and DNS.
  * Both backends run their real code on top of it. Nothing here is used by the app.
  */
 const json = (data, status = 200, headers = {}) =>
@@ -43,22 +43,24 @@ export function installWorld() {
   const realFetch = globalThis.fetch;
   const world = {
     results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
-    search: 'ok',
+    search: 'ok', // or 'empty', 'quota', 'auth', 'limited', 'down'
     images: 'ok',
     listing: 'ok',
     copy: {}, // The Copywriting Agent's next answer, or { status } for a refusal.
     enhance: 'ok',
     failViews: 0,
+    pages: [], // More source pages, shaped like SOURCES.
+    robots: {}, // robots.txt by host name. Other hosts have none.
     refuse: null, // The image model refuses every request that mentions this text.
     reviews: [], // Answers for the next image checks, merged over a perfect one.
     imageSize: { width: 1024, height: 1024 },
     imageDelayMs: 0,
-    calls: { search: [], image: [], listing: [], review: [], copy: [], fetched: [] },
+    calls: { steel: [], search: [], image: [], listing: [], review: [], copy: [], fetched: [] },
     reset() {
       Object.assign(world, {
         results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
         search: 'ok', images: 'ok', listing: 'ok', copy: {}, enhance: 'ok', failViews: 0, refuse: null, reviews: [], imageDelayMs: 0,
-        imageSize: { width: 1024, height: 1024 }, calls: { search: [], image: [], listing: [], review: [], copy: [], fetched: [] },
+        imageSize: { width: 1024, height: 1024 }, pages: [], robots: {}, calls: { steel: [], search: [], image: [], listing: [], review: [], copy: [], fetched: [] },
       });
     },
     restore() {
@@ -127,31 +129,43 @@ export function installWorld() {
     return json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data } }] } }] });
   }
 
+  const allSources = () => [...Object.values(SOURCES), ...world.pages];
+
+  /** Steel's scrape answer for a page of this small web. */
+  function steel(url, init) {
+    const { url: address } = JSON.parse(init.body || '{}');
+    const page = new URL(address);
+    world.calls.steel.push({ path: url.pathname, address, key: new Headers(init.headers).get('steel-api-key') });
+    const refusal = { quota: [402, 'insufficient_funds'], auth: [401, 'invalid_api_key'], limited: [429, 'rate_limited'], down: [503, 'internal_error'] }[world.search];
+    if (refusal) return json({ error: 'provider detail', code: refusal[1], message: 'provider detail' }, refusal[0]);
+    const answer = (title, html, statusCode = 200) =>
+      json({ content: { html: `<html><head><title>${title}</title></head><body>${html}</body></html>` }, metadata: { statusCode, title, urlSource: address }, links: [] });
+    if (page.hostname === 'html.duckduckgo.com') {
+      world.calls.search.push({ query: page.searchParams.get('q') });
+      const names = world.search === 'empty' ? [] : world.results;
+      return answer('Results', names.map((n) => `<a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=${encodeURIComponent(SOURCES[n].page)}&amp;rut=1">${SOURCES[n].title}</a>`).join(''));
+    }
+    if (address === 'https://www.acme.com/' && world.search !== 'empty' && world.results.includes('official')) {
+      return answer('Acme | Home', `<a href="/p/aero-x1">Aero X1 blue</a><a href="/p/other">Other shoe</a>`);
+    }
+    const source = allSources().find((s) => s.page === address);
+    if (!source) return answer('Not found', '', 404);
+    return answer(source.title, `<meta property="og:image" content="${source.image}">${source.html}`);
+  }
+
   globalThis.fetch = async (input, init = {}) => {
     const request = input instanceof Request ? input : null;
     const url = new URL(request ? request.url : String(input));
     if (url.hostname === '127.0.0.1') return realFetch(input, init);
-    if (url.hostname === 'serpapi.com' && url.pathname === '/search.json') {
-      world.calls.search.push({ url });
-      if (world.search === 'quota') return json({ error: 'Your account has run out of searches.' }, 429);
-      if (world.search === 'empty') {
-        return json({ search_metadata: { status: 'Success' }, error: "Google hasn't returned any results for this query." });
-      }
-      const results = world.results.map((name) => {
-        const s = SOURCES[name];
-        return {
-          title: s.title, link: s.page, source: new URL(s.page).hostname,
-          thumbnail: `https://serpapi.com/searches/test/images/${name}`, original: s.image, original_width: 1024, original_height: 1024,
-        };
-      });
-      return json({ search_metadata: { status: 'Success' }, images_results: results });
+    if (url.hostname === 'api.steel.dev') return steel(url, init);
+    if (url.pathname === '/robots.txt') {
+      const rules = world.robots[url.hostname];
+      return rules ? new Response(rules, { headers: { 'Content-Type': 'text/plain' } }) : new Response('', { status: 404 });
     }
+    if (url.hostname === 'commons.wikimedia.org' && url.searchParams.get('generator') === 'search') return json({ query: { pages: [] } });
     if (url.hostname === 'generativelanguage.googleapis.com') return gemini(init);
     world.calls.fetched.push(url.href);
-    if (url.hostname === 'serpapi.com') {
-      return new Response(await picture(SOURCES[url.pathname.split('/').at(-1)].seed, { width: 200, height: 200 }), { headers: { 'Content-Type': 'image/jpeg' } });
-    }
-    for (const s of Object.values(SOURCES)) {
+    for (const s of allSources()) {
       if (s.image === url.href) return new Response(await picture(s.seed), { headers: { 'Content-Type': 'image/jpeg' } });
       if (s.page === url.href) return new Response(`<html><body>${s.html}</body></html>`, { headers: { 'Content-Type': 'text/html' } });
     }

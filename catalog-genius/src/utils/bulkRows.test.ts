@@ -8,6 +8,12 @@ import { splitImageLinks } from '../../shared/bulkRows.mjs';
 
 const fields = (headers: string[]) => Object.values(suggestColumnMapping(headers));
 
+it('tells image prompts, product links and photo links apart', () => {
+  expect(fields(['Image Prompt', 'Generation Instructions', 'Reference URLs', 'Product URL', 'Reference Image URL', 'Image URL', 'Model', 'Model Name', 'Care Instructions'])).toEqual([
+    'instructions', 'instructions', 'referenceUrls', 'referenceUrls', 'imageUrl', 'imageUrl', 'model', 'model', 'ignore',
+  ]);
+});
+
 describe('column matching', () => {
   it('checks brand, SKU, category and image headers before the general name rule', () => {
     expect(fields(['Brand Name', 'SKU Name', 'Category Name', 'Image Title', 'Item Name', 'Product Title', 'product_name'])).toEqual([

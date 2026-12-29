@@ -49,6 +49,7 @@ export const BulkBatchPanel: React.FC<{ state: ReturnType<typeof useBulkBatch> }
           <p className="text-xs text-muted">
             {MODE_LABEL[batch.mode]}{batch.mode === 'images' && style ? ` · ${style}` : ''} · {new Date(batch.createdAt).toLocaleString()} · {batch.credits} credits used
             {batch.mode === 'images' && ` · ${batch.imageModelCalls} calls to ${batch.imageModel}`}
+            {batch.researchPages > 0 && ` · ${batch.researchPages} web pages opened`}
           </p>
           <p role="status" className="mt-1 text-xs font-medium">{summary}</p>
           {uploading && <p className="mt-1 text-xs text-muted">{uploading}</p>}

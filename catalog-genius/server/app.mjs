@@ -38,7 +38,7 @@ import { handleStoreRoute } from './services/storeRoutes.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
 import { createStudioMediaStorage } from './studioMedia.mjs';
 import { handleStudioRoute } from './studioRoutes.mjs';
-import { getSerpApiKey } from './services/serpApiImages.mjs';
+import { getSteelApiKey } from './services/steelClient.mjs';
 import { handlePlatformAdminRoute } from './platformRoutes.mjs';
 import {
   createSqliteStorefrontDesignStore,
@@ -46,7 +46,7 @@ import {
 } from './services/storefrontDesign.mjs';
 import { handleGoogleSignIn } from './googleSignIn.mjs';
 import { ensurePlatformState } from './platformEngine.mjs';
-import { assertRouteAllowed, isAiOff } from './services/integrations.mjs';
+import { assertRouteAllowed, isAiOff, isResearchOff } from './services/integrations.mjs';
 import { recordVersion, restoredProduct } from './services/productHistory.mjs';
 import { assertPublishable } from './services/products.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
@@ -385,7 +385,7 @@ export function createRequestHandler(db, options = {}) {
         return sendJson(res, 200, {
           ok: true,
           database: 'sqlite',
-          photoSearchConfigured: Boolean(getSerpApiKey()),
+          photoSearchConfigured: Boolean(getSteelApiKey()),
           geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
         });
       }
@@ -615,6 +615,7 @@ export function createRequestHandler(db, options = {}) {
           mediaStorage: studioMediaStorage,
           geminiService: studioGeminiService,
           aiOff: isAiOff(readPlatform()),
+          researchOff: isResearchOff(readPlatform()),
           disclosureStore,
           customDetector,
           listProducts: async () => db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
@@ -685,6 +686,7 @@ export function createRequestHandler(db, options = {}) {
           customDetector,
           workflowServices: {
             workflowStore,
+            researchOff: isResearchOff(readPlatform()),
             createProduct: (input) => createProduct(input, user),
             updateProduct: (id, patch) => updateProduct(id, patch, user),
             ...options.workflowServices,

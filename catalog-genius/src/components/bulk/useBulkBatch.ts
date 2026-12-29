@@ -17,7 +17,7 @@ const withItem = (batch: Batch, item: BatchItem): Batch => {
   items.forEach((i) => {
     counts[i.status] += 1;
   });
-  return { ...batch, items, counts, imageModelCalls: items.reduce((sum, i) => sum + i.providerCalls.total, 0), credits: items.reduce((sum, i) => sum + i.credits, 0) };
+  return { ...batch, items, counts, researchPages: items.reduce((sum, i) => sum + (i.research?.pages || 0), 0), imageModelCalls: items.reduce((sum, i) => sum + i.providerCalls.total, 0), credits: items.reduce((sum, i) => sum + i.credits, 0) };
 };
 
 /** The newest batch: its saved state on the server, and the loop that runs its products while this page is open. */
@@ -25,6 +25,7 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
   const [batch, setBatch] = useState<Batch | null>(null);
   const [credits, setCredits] = useState<number | null>(null);
   const [searchConfigured, setSearchConfigured] = useState(false);
+  const maxRunning = useRef(MAX_RUNNING);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [looping, setLooping] = useState(false);
@@ -46,6 +47,7 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
       const res = await bulkBatches.list();
       setCredits(res.remainingCredits);
       setSearchConfigured(res.searchConfigured);
+      maxRunning.current = res.maxRunning;
       show(res.batches[0] ? (await bulkBatches.get(res.batches[0].id)).batch : null);
       setLoadError(null);
     } catch (err) {
@@ -133,7 +135,7 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
         }
       }
     };
-    await Promise.all(Array.from({ length: MAX_RUNNING }, worker));
+    await Promise.all(Array.from({ length: maxRunning.current }, worker));
     if (loop.current === mine) loop.current = null;
     setLooping(false);
     const final = await refresh(id).catch(() => null);
