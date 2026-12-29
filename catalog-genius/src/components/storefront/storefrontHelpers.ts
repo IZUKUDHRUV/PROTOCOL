@@ -30,22 +30,11 @@ export function getPriceCents(p: ProductListing): number {
   return resolvePriceCents(p);
 }
 
-/**
- * Derive an optional compare-at MSRP in cents only when the product's stored
- * suggestedPriceRange exceeds the askingPrice meaningfully (> 5%).
- */
+/** The earlier price to cross out: only one that the seller entered, never an estimate. */
 export function getCompareAtCents(p: ProductListing): number | null {
   const actual = getPriceCents(p);
-  if (actual <= 0 || !p.suggestedPriceRange) return null;
-  const nums = Array.from(String(p.suggestedPriceRange).matchAll(/[0-9][0-9,.]*/g))
-    .map((m) => Number(m[0].replace(/,/g, '')))
-    .filter((n) => Number.isFinite(n) && n > 0);
-  if (nums.length === 0) return null;
-  const upperCents = Math.round(Math.max(...nums) * 100);
-  if (upperCents > Math.round(actual * 1.05)) {
-    return upperCents;
-  }
-  return null;
+  const compareAt = p.compareAtPriceCents ?? 0;
+  return actual > 0 && compareAt > actual ? compareAt : null;
 }
 
 export function getDiscountPercent(p: ProductListing): number | null {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck } from 'lucide-react';
-import { api, setStoredToken } from './api/client';
+import { api, SESSION_EXPIRED, setStoredToken } from './api/client';
+import { productIdFromPath } from './components/storefront/storefrontSession';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
 import { DevelopersPage } from './components/developers/DevelopersPage';
@@ -37,6 +38,7 @@ export function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [variationSeed, setVariationSeed] = useState(0);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const showStorefront = Boolean(user) && (user?.role !== 'admin' || isStorefrontPreview);
   const storefront = useStorefrontDesignSource(showStorefront);
@@ -49,8 +51,9 @@ export function App() {
   }, []);
 
   const loadWorkspaceData = useCallback(
-    async (role?: string) => {
-      setDataLoading(true);
+    async (role?: string, quiet = false) => {
+      // A quiet reload keeps the page on screen, for example the orders page after an order.
+      if (!quiet) setDataLoading(true);
       setLoadError(null);
       try {
         const [productsRes, ordersRes, usersRes] = await Promise.all([
@@ -68,7 +71,7 @@ export function App() {
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to load catalog data.';
-        setLoadError(message);
+        if (!quiet) setLoadError(message);
         showToast(message);
       } finally {
         setDataLoading(false);
@@ -124,8 +127,21 @@ export function App() {
     }
   }, [user, loadWorkspaceData]);
 
+  useEffect(() => {
+    const onExpired = () => {
+      setStoredToken(null);
+      setSessionNotice('Your session has ended. Please sign in again.');
+      setUser(null);
+      setAdminTab('overview');
+    };
+    window.addEventListener(SESSION_EXPIRED, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED, onExpired);
+  }, []);
+
   const handleLogout = async () => {
     await api.logout();
+    setSessionNotice(null);
+    if (window.location.pathname.startsWith('/products/')) window.history.replaceState(null, '', '/');
     setUser(null);
     setAdminTab('overview');
   };
@@ -162,14 +178,20 @@ export function App() {
       <MotionConfig reducedMotion="user">
         <AuthScreen
           initialPortal={initialPortal}
+          notice={sessionNotice}
           onAuthenticated={(authedUser) => {
             setUser(authedUser);
+            setSessionNotice(null);
             setAdminTab('overview');
             if (typeof window !== 'undefined') {
               window.history.replaceState(
                 null,
                 '',
-                authedUser.role === 'admin' ? '/admin' : '/'
+                authedUser.role === 'admin'
+                  ? '/admin'
+                  : productIdFromPath(window.location.pathname)
+                    ? window.location.pathname
+                    : '/'
               );
             }
           }}
@@ -255,7 +277,7 @@ export function App() {
   }
 
   function loadStorefrontRefresh() {
-    loadWorkspaceData(user?.role);
+    loadWorkspaceData(user?.role, true);
   }
 
   // ---- OWNER / ADMIN WORKSPACE ----

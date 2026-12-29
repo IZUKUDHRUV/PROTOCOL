@@ -21,6 +21,8 @@ export type LoginPortal = 'user' | 'admin';
 
 interface AuthScreenProps {
   initialPortal?: LoginPortal;
+  /** Why the person has to sign in again. */
+  notice?: string | null;
   onAuthenticated: (user: AuthUser) => void;
 }
 
@@ -77,6 +79,7 @@ const GoogleIcon: React.FC = () => (
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   initialPortal = 'user',
+  notice = null,
   onAuthenticated,
 }) => {
   const [portal, setPortal] = useState<LoginPortal>(initialPortal);
@@ -96,7 +99,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     redirectUri: `${typeof window !== 'undefined' ? window.location.origin : ''}/api/auth/google/callback`,
   });
   const [slideIdx, setSlideIdx] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(notice);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 

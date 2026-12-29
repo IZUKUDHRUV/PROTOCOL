@@ -102,6 +102,9 @@ export function setStoredToken(token: string | null) {
   }
 }
 
+/** Sent when the server no longer accepts this session. The app then shows the login page. */
+export const SESSION_EXPIRED = 'cg-session-expired';
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -128,6 +131,8 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const ownSession = headers.Authorization === `Bearer ${token}`;
+    if (res.status === 401 && ownSession && !path.startsWith('/api/auth/')) window.dispatchEvent(new Event(SESSION_EXPIRED));
     if (res.status === 404 && !data.error) {
       throw new Error(
         'API route not found (404). Please refresh the page and ensure the backend server is running.'

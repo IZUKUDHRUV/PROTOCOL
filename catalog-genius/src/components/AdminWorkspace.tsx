@@ -18,6 +18,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Store,
   Trash2,
@@ -41,6 +42,7 @@ import { StockField } from './StockField';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
 import { ActivityHistoryCard } from './ActivityHistoryCard';
 import { AdminBulkCreateStudio } from './AdminBulkCreateStudio';
+import { AdminOrdersPanel } from './AdminOrdersPanel';
 import { AdminIntegrationsPanel, AdminSettingsPanel } from './AdminIntegrationsAndSettings';
 import { AdminPricingCreditsPanel } from './AdminPricingCreditsPanel';
 import { AdminUnifiedStudio, UnifiedStudioStep } from './AdminUnifiedStudio';
@@ -58,6 +60,7 @@ export type AdminTab =
   | 'product-studio'
   | 'image-processing'
   | 'catalog'
+  | 'orders'
   | 'storefront'
   | 'shopify-export'
   | 'integrations'
@@ -83,7 +86,7 @@ interface AdminWorkspaceProps {
   /** Resolves with the reason when the change was refused. */
   onQuickUpdateProduct: (id: string, patch: Partial<ProductListing>, msg: string) => Promise<string | null>;
   onDeleteProduct: (id: string) => void;
-  onUpdateOrderStatus: (orderId: string, status: OrderStatus, options?: { autoFulfill?: boolean }) => void;
+  onUpdateOrderStatus: (orderId: string, status: OrderStatus, options?: { autoFulfill?: boolean }) => void | Promise<void>;
   onOrdersReplaced?: (orders: Order[]) => void;
   onUpdateUserRole: (userId: number, role: 'admin' | 'user') => void;
   onDeleteUser: (userId: number) => void;
@@ -115,7 +118,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onSaveBuilder,
   onQuickUpdateProduct,
   onDeleteProduct,
-  onUpdateOrderStatus: _onUpdateOrderStatus,
+  onUpdateOrderStatus,
   onOrdersReplaced: _onOrdersReplaced,
   onUpdateUserRole,
   onDeleteUser,
@@ -239,6 +242,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     { id: 'studio-hub', label: 'AI Image Studio', Icon: Sparkles },
     { id: 'bulk-create', label: 'Bulk AI Studio', Icon: Layers },
     { id: 'catalog', label: 'Product Catalog', Icon: Package },
+    { id: 'orders', label: 'Orders', Icon: ShoppingBag },
     { id: 'storefront', label: 'Storefront Preview', Icon: Store },
     { id: 'shopify-export', label: 'Shopify & Woo', Icon: FileSpreadsheet },
     { id: 'integrations', label: 'MCP & Connectors', Icon: Plug },
@@ -450,6 +454,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           <AdminAnalyticsGraphs products={products} orders={orders} />
         </div>
       )}
+
+      {activeTab === 'orders' && <AdminOrdersPanel orders={orders} onUpdateOrderStatus={onUpdateOrderStatus} />}
 
       {/* PRODUCT CATALOG PAGE */}
       {activeTab === 'catalog' && (

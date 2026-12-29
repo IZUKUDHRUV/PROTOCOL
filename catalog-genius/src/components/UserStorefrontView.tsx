@@ -53,6 +53,9 @@ import {
   SavedAddress,
 } from './storefront/storefrontHelpers';
 
+import { loadBag, productIdFromPath, productPath, saveBag } from './storefront/storefrontSession';
+import { isStorefrontPreview } from './storefront/useStorefrontPreview';
+
 interface UserStorefrontViewProps {
   user: AuthUser;
   products: ProductListing[];
@@ -81,6 +84,8 @@ const DISCLOSURE_OPTIONS: DisclosureStatusCode[] = [
 
 const CATALOG_PAGE_SIZE = 8;
 
+const linkedProductId = () => (isStorefrontPreview ? null : productIdFromPath(window.location.pathname));
+
 export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   user,
   products,
@@ -92,8 +97,8 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   focus = null,
   onPreviewState,
 }) => {
-  const [page, setPage] = useState<StorefrontPage>('home');
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [page, setPage] = useState<StorefrontPage>(() => (linkedProductId() ? 'product' : 'home'));
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(linkedProductId);
   const [quickViewProduct, setQuickViewProduct] = useState<ProductListing | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -120,7 +125,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   const [catalogPage, setCatalogPage] = useState(1);
 
   // Bag, Wishlist, Addresses, Recently Viewed, Newsletter
-  const [cart, setCart] = useState<CartEntry[]>([]);
+  const [cart, setCart] = useState<CartEntry[]>(() => (isStorefrontPreview ? [] : loadBag(user.username, products)));
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
@@ -178,6 +183,34 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       // ignore
     }
   }, [wishlistIds, user.username]);
+
+  useEffect(() => {
+    // Without products there is nothing to match the saved bag with, so it is left as it is.
+    if (isStorefrontPreview || products.length === 0) return;
+    saveBag(user.username, cart.map(({ product, ...line }) => ({ ...line, productId: product.id })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, user.username]);
+
+  // The address follows the page, so that a product can be shared and Back works.
+  useEffect(() => {
+    if (isStorefrontPreview) return;
+    const path = page === 'product' && selectedProductId ? productPath(selectedProductId) : '/';
+    const { state } = window.history;
+    if (window.location.pathname === path && state?.page === page) return;
+    const method = state?.page ? 'pushState' : 'replaceState';
+    window.history[method]({ page }, '', path);
+  }, [page, selectedProductId]);
+
+  useEffect(() => {
+    if (isStorefrontPreview) return;
+    const follow = (event: PopStateEvent) => {
+      const id = linkedProductId();
+      setSelectedProductId(id);
+      setPage(id ? 'product' : event.state?.page || 'home');
+    };
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, []);
 
   const handleSaveAddresses = (next: SavedAddress[]) => {
     setSavedAddresses(next);
@@ -350,7 +383,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       if (sortBy === 'popularity') {
         return (orderCountByProduct[b.id] || 0) - (orderCountByProduct[a.id] || 0);
       }
-      if (sortBy === 'newest') return b.id.localeCompare(a.id);
+      if (sortBy === 'newest') return 0; // The list already comes newest first.
       return 0;
     });
     return sorted;
@@ -581,7 +614,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
   }
 
   const featuredCollection = publishedProducts.slice(0, 4);
-  const newArrivals = [...publishedProducts].reverse().slice(0, 4);
+  const newArrivals = publishedProducts.slice(0, 4); // The list comes newest first.
   const bestSellers = [...publishedProducts]
     .sort((a, b) => (orderCountByProduct[b.id] || 0) - (orderCountByProduct[a.id] || 0))
     .slice(0, 4);
@@ -1350,6 +1383,14 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
         )}
 
         {/* ================= PRODUCT DETAILS PAGE ================= */}
+        {page === 'product' && !selectedProduct && (
+          <div className="mx-auto max-w-7xl space-y-4 px-4 py-24 text-center sm:px-8">
+            <p className="font-serif text-2xl text-espresso">This product is no longer available.</p>
+            <button type="button" onClick={() => setPage('shop')} className="text-sm font-medium text-terracotta hover:underline">
+              Browse all products
+            </button>
+          </div>
+        )}
         {page === 'product' && selectedProduct && (
           <div className="mx-auto max-w-7xl px-4 sm:px-8 py-10">
             <ProductDetailPage
