@@ -1,5 +1,5 @@
 import { HttpError } from '../httpError.mjs';
-import { transaction } from '../stateStore.mjs';
+import { transaction as catalogTransaction } from '../stateStore.mjs';
 
 /**
  * Stores one record per AI Studio workflow. `update` runs a synchronous change on the
@@ -109,7 +109,7 @@ export function createSqliteWorkflowStore(db) {
   };
 }
 
-export function createStateWorkflowStore(state) {
+export function createStateWorkflowStore(state, transaction = catalogTransaction) {
   const list = (doc) => (Array.isArray(doc.studioWorkflows) ? doc.studioWorkflows : []);
   return {
     create: (record) =>

@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { HttpError } from '../httpError.mjs';
-import { evaluateImageQuality } from '../platformEngine.mjs';
 import { VIEW_TYPE_LABELS } from '../studioGemini.mjs';
-import { differenceHash, enhanceImage, inspectImage, previewJpeg } from '../services/imageProcessing.mjs';
+import { differenceHash, enhanceImage, previewJpeg } from '../services/imageProcessing.mjs';
 import { assertRightsForPublishing, mergeRights, rightsFromReference, rightsFromUpload, rightsOfOutput } from '../services/imageRights.mjs';
 import { isReferenceEligible } from '../services/licensing.mjs';
 import { buildReferenceQueries, downloadReference, rankReferences, toReference } from '../services/references.mjs';
@@ -13,7 +12,8 @@ import {
   saveImageToProduct,
   storeStudioImage,
 } from '../services/studioGeneration.mjs';
-import { buildCorrectionPrompt, judgeImage } from '../services/fidelityCheck.mjs';
+import { buildCorrectionPrompt } from '../services/fidelityCheck.mjs';
+import { validateProductImage } from '../services/imageValidation.mjs';
 import * as shapes from './toolSchemas.mjs';
 
 const { workflowInput } = shapes;
@@ -399,38 +399,21 @@ export const STUDIO_TOOLS = [
       const { workflow, services } = run;
       const output = findOutput(run, imageId);
       const image = await readOutput(run, imageId);
-      const { width, height, format, blank } = await inspectImage(image.buffer);
-      const fileIssues = evaluateImageQuality({ dataUrl: `data:image/${format};base64,`, width, height }).issues;
-      const [w, h] = workflow.settings.aspectRatio.split(':').map(Number);
-      if (Math.abs(width / height / (w / h) - 1) > 0.05 && !output.changes.includes('Padded to a square on white')) {
-        fileIssues.push(`The image is ${width}x${height}, not the requested ${workflow.settings.aspectRatio} shape.`);
-      }
-
-      const references = blank ? [] : await getReferenceImages(run, signal);
-      const review = blank
-        ? null
-        : await services.geminiService.reviewProductFidelity({
-            referenceBuffers: references,
-            generatedBuffer: image.buffer,
-            generatedMimeType: image.mimeType,
-            productInfo: workflow.productInfo,
-            viewType: output.viewType,
-            // A change the seller asked for is not a mismatch.
-            requestedLook:
-              workflow.plan[output.planIndex]?.instruction ||
-              (workflow.prompt?.editedByUser ? workflow.prompt.text : workflow.instructions),
-            allowWithoutReferences: true,
-          });
+      const validation = await validateProductImage({
+        image,
+        loadReferences: () => getReferenceImages(run, signal),
+        geminiService: services.geminiService,
+        productInfo: workflow.productInfo,
+        viewType: output.viewType,
+        aspectRatio: workflow.settings.aspectRatio,
+        padded: output.changes.includes('Padded to a square on white'),
+        // A change the seller asked for is not a mismatch.
+        requestedLook:
+          workflow.plan[output.planIndex]?.instruction ||
+          (workflow.prompt?.editedByUser ? workflow.prompt.text : workflow.instructions),
+      });
       signal?.throwIfAborted();
-      const noReference = 'There was no reference photo to compare with. Check the shape, colour and logo yourself.';
-      output.validation = {
-        ...judgeImage({ fileIssues, blank, review, hasReferences: references.length > 0 }),
-        width,
-        height,
-        format,
-        explanation: [review?.explanation, !references.length && !blank && noReference].filter(Boolean).join(' ') || 'The image is blank.',
-        checkedAt: new Date().toISOString(),
-      };
+      output.validation = validation;
       return { imageId, validation: output.validation };
     },
   },

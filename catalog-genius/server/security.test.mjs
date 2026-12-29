@@ -12,6 +12,7 @@ import { createDatabase, hashPassword } from './db.mjs';
 import { buildShopifyCsv } from './shopifyExport.mjs';
 import { getStorageStatus, mergeChanges, openState, transaction } from './stateStore.mjs';
 import { scrapeProductFromUrl } from './urlImporter.mjs';
+import { readAnswer } from './testing/readAnswer.mjs';
 
 const listen = async (handler) => {
   const server = http.createServer(handler);
@@ -204,12 +205,13 @@ for (const backend of ['sqlite', 'vercel']) {
       const res = await fetch(`${app.url}${path}`, {
         method,
         headers: {
+          Accept: 'application/json, text/event-stream',
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
       });
-      return { status: res.status, headers: res.headers, data: await res.json() };
+      return { status: res.status, headers: res.headers, data: readAnswer(await res.text()) };
     };
     const login = (username, password) =>
       call('POST', '/api/auth/login', { username, password });
@@ -252,7 +254,7 @@ for (const backend of ['sqlite', 'vercel']) {
       if (upstash) await new Promise((resolve) => upstash.server.close(resolve));
     });
 
-    it('hides drafts from anonymous MCP callers', async () => {
+    it('refuses anonymous MCP callers and shows drafts to an admin only', async () => {
       await create({ id: 'draft-1', generatedTitle: 'SECRET DRAFT', askingPrice: '₹10' });
       await create({ id: 'pub-1', generatedTitle: 'Public', generatedCategory: 'Lamps', askingPrice: '₹10', isPublished: true });
       const list = async (token) =>
@@ -261,14 +263,16 @@ for (const backend of ['sqlite', 'vercel']) {
             jsonrpc: '2.0',
             id: 1,
             method: 'tools/call',
-            params: { name: 'list_catalog_products', arguments: { limit: 100 } },
+            params: { name: 'list_products', arguments: { limit: 100 } },
           }, token)
-        ).data.result.structuredContent.products;
+        );
       const anonymous = await list();
-      assert.ok(anonymous.some((p) => p.id === 'pub-1' && p.published && p.category === 'Lamps'));
-      assert.ok(!anonymous.some((p) => p.id === 'draft-1'));
-      const seenByAdmin = await list(admin);
-      assert.equal(seenByAdmin.find((p) => p.id === 'draft-1').published, false);
+      assert.equal(anonymous.status, 401);
+      assert.ok(!JSON.stringify(anonymous.data).includes('SECRET DRAFT'));
+      const seenByAdmin = (await list(admin)).data.result.structuredContent.products;
+      assert.equal(seenByAdmin.find((p) => p.id === 'draft-1').status, 'draft');
+      const live = seenByAdmin.find((p) => p.id === 'pub-1');
+      assert.deepEqual([live.status, live.category], ['published', 'Lamps']);
     });
 
     it('rejects bad prices and will not publish or sell at ₹0', async () => {

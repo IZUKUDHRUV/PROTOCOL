@@ -32,6 +32,18 @@ const RELEASE_IF_LOCKED =
 let localRaw = null;
 let status = { ok: true, mode: null, error: null };
 
+/** The catalog document. createDocuments() makes more of them, each with its own key and lock. */
+const MAIN = {
+  key: STORE_KEY,
+  lockKey: LOCK_KEY,
+  empty: emptyState,
+  parse: parseState,
+  readLocal,
+  writeLocal,
+  usesBlob: true,
+  queue: createQueue(),
+};
+
 function emptyState() {
   return {
     nextUserId: 1,
@@ -128,9 +140,10 @@ async function writeBlob({ token, baseUrl }, raw) {
   lastBlobWrite = { raw, finishedAt: Date.now() };
 }
 
-function getBackend() {
+function getBackend(doc = MAIN) {
+  if (doc.localOnly) return null;
   const command = getRedisCommand();
-  const blob = getBlobConfig();
+  const blob = doc.usesBlob ? getBlobConfig() : null;
   if (command) {
     return {
       mode: getKvConfig() ? 'vercel-kv' : 'redis-tcp',
@@ -138,7 +151,7 @@ function getBackend() {
       lock: 'redis',
       command,
       async read() {
-        const raw = await command(['GET', STORE_KEY]);
+        const raw = await command(['GET', doc.key]);
         // First run after moving from Blob to Redis: carry the existing data over.
         return raw || (blob ? readBlob(blob) : null);
       },
@@ -205,32 +218,38 @@ function parseState(raw) {
   return state;
 }
 
-async function readLatest(backend) {
+async function readLatest(backend, doc) {
   if (backend) {
     try {
       const raw = await backend.read();
-      const state = raw ? parseState(raw) : emptyState();
+      const state = raw ? doc.parse(raw) : doc.empty();
       status = { ok: true, mode: backend.mode, error: null };
       return state;
     } catch (err) {
       storageFailed(backend, err);
     }
   }
-  return parseState(readLocal());
+  if (doc.needsStore && isProduction()) {
+    throw new HttpError(503, 'API access needs a Redis database. Connect one to this project first.', { code: 'STORAGE_NOT_CONFIGURED' });
+  }
+  return doc.parse(doc.readLocal());
 }
 
-let localQueue = Promise.resolve();
-function withProcessLock(fn) {
-  const run = localQueue.then(fn);
-  localQueue = run.catch(() => {});
-  return run;
+/** Runs one change at a time in this process. */
+function createQueue() {
+  let last = Promise.resolve();
+  return (fn) => {
+    const run = last.then(fn);
+    last = run.catch(() => {});
+    return run;
+  };
 }
 
-async function acquireRedisLock(command) {
+async function acquireRedisLock(command, lockKey) {
   const token = crypto.randomUUID();
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (;;) {
-    if ((await command(['SET', LOCK_KEY, token, 'NX', 'PX', String(LOCK_TTL_MS)])) === 'OK') {
+    if ((await command(['SET', lockKey, token, 'NX', 'PX', String(LOCK_TTL_MS)])) === 'OK') {
       return token;
     }
     if (Date.now() >= deadline) {
@@ -243,20 +262,20 @@ async function acquireRedisLock(command) {
 }
 
 /** Runs fn on the latest document and saves the document it returns (null: save nothing). */
-async function updateLatest(fn) {
-  return withProcessLock(async () => {
-    const backend = getBackend();
+async function updateLatest(fn, doc) {
+  return doc.queue(async () => {
+    const backend = getBackend(doc);
     let token = null;
     if (backend?.command) {
       try {
-        token = await acquireRedisLock(backend.command);
+        token = await acquireRedisLock(backend.command, doc.lockKey);
       } catch (err) {
         if (err instanceof HttpError) throw err;
         storageFailed(backend, err);
       }
     }
     try {
-      const { next, result } = fn(await readLatest(backend));
+      const { next, result } = fn(await readLatest(backend, doc));
       if (next) {
         const raw = JSON.stringify(next);
         if (backend) {
@@ -267,7 +286,7 @@ async function updateLatest(fn) {
               // Checked and written in one step, so an expired lock can never overwrite newer data.
               !token ||
               Number(
-                await backend.command(['EVAL', SAVE_IF_LOCKED, '2', LOCK_KEY, STORE_KEY, token, raw])
+                await backend.command(['EVAL', SAVE_IF_LOCKED, '2', doc.lockKey, doc.key, token, raw])
               ) !== 1
             ) {
               throw new Error('State lock was lost before saving');
@@ -277,13 +296,13 @@ async function updateLatest(fn) {
             storageFailed(backend, err);
           }
         }
-        if (!isProduction() || !backend) writeLocal(raw);
+        if (doc.localOnly || !isProduction() || !backend) doc.writeLocal(raw);
       }
       return result;
     } finally {
       if (token) {
         await backend
-          .command(['EVAL', RELEASE_IF_LOCKED, '1', LOCK_KEY, token])
+          .command(['EVAL', RELEASE_IF_LOCKED, '1', doc.lockKey, token])
           .catch(() => {}); // The lock expires by itself.
       }
     }
@@ -339,33 +358,70 @@ export function mergeChanges(base, mine, latest, key = '') {
   return mine;
 }
 
-/** Loads this request's copy. `commit` saves whatever the request has changed on it since. */
-export async function openState() {
-  const state = await readLatest(getBackend());
-  let baseRaw = JSON.stringify(state);
+function openDocument(doc) {
   return {
-    state,
-    async commit() {
-      const mineRaw = JSON.stringify(state);
-      if (mineRaw === baseRaw) return;
-      await updateLatest((latest) => ({
-        next: mergeChanges(JSON.parse(baseRaw), JSON.parse(mineRaw), latest),
-      }));
-      baseRaw = mineRaw;
+    /** Loads this request's copy. `commit` saves whatever the request has changed on it since. */
+    async openState() {
+      const state = await readLatest(getBackend(doc), doc);
+      let baseRaw = JSON.stringify(state);
+      return {
+        state,
+        async commit() {
+          const mineRaw = JSON.stringify(state);
+          if (mineRaw === baseRaw) return;
+          await updateLatest((latest) => ({
+            next: mergeChanges(JSON.parse(baseRaw), JSON.parse(mineRaw), latest),
+          }), doc);
+          baseRaw = mineRaw;
+        },
+      };
+    },
+
+    /**
+     * Runs a synchronous change against the latest data while holding the lock.
+     * If fn throws, nothing is saved.
+     */
+    async transaction(fn) {
+      return updateLatest((latest) => {
+        const result = fn(latest);
+        if (result instanceof Promise) throw new Error('transaction() callbacks must be synchronous');
+        return { next: latest, result };
+      }, doc);
     },
   };
 }
 
+export const { openState, transaction } = openDocument(MAIN);
+
+// Shared by every createDocuments() of this process, so its requests see and wait for each other.
+const memory = new Map();
+const sharedQueues = new Map();
+
 /**
- * Runs a synchronous change against the latest data while holding the lock.
- * If fn throws, nothing is saved.
+ * Separate documents next to the catalog, such as one per API customer. Each has its own
+ * key and lock, so a customer's data is never loaded together with anyone else's.
+ * `local` ({ read(name), write(name, raw) }) replaces Redis for the SQLite backend.
  */
-export async function transaction(fn) {
-  return updateLatest((latest) => {
-    const result = fn(latest);
-    if (result instanceof Promise) throw new Error('transaction() callbacks must be synchronous');
-    return { next: latest, result };
-  });
+export function createDocuments({ local = null } = {}) {
+  const storage = local || { read: (name) => memory.get(name), write: (name, raw) => memory.set(name, raw) };
+  const queues = local ? new Map() : sharedQueues;
+  return {
+    open(name, empty) {
+      if (!queues.has(name)) queues.set(name, createQueue());
+      const key = `cg_doc_v1${ENV_SUFFIX}:${name}`;
+      return openDocument({
+        key,
+        lockKey: `${key}:lock`,
+        empty,
+        parse: JSON.parse,
+        readLocal: () => storage.read(name) || JSON.stringify(empty()),
+        writeLocal: (raw) => storage.write(name, raw),
+        localOnly: Boolean(local),
+        needsStore: !local,
+        queue: queues.get(name),
+      });
+    },
+  };
 }
 
 export function getStorageStatus() {

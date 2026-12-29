@@ -63,6 +63,7 @@ export async function applyOrderStatusTransition({
   autoFulfill,
   customerEmail,
   customTransport,
+  notify = true,
 }) {
   const target = ensureOrderLogistics(order);
   const now = new Date().toISOString();
@@ -96,7 +97,7 @@ export async function applyOrderStatusTransition({
   }
 
   let emailResult = null;
-  if ((statusChanged || target.customerEmail) && nextStatus) {
+  if (notify && (statusChanged || target.customerEmail) && nextStatus) {
     emailResult = await sendOrderStatusGmail({
       order: target,
       recipientEmail: target.customerEmail,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
 import vercelHandler from '../api/index.mjs';
-import { handleMcpJsonRpc } from './mcpServer.mjs';
+import { readAnswer } from './testing/readAnswer.mjs';
 import { extractProductFromHtml, scrapeProductFromUrl, validatePublicHttpUrl } from './urlImporter.mjs';
 
 let server;
@@ -14,10 +14,11 @@ async function api(path, options = {}) {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
       ...(options.headers || {}),
     },
   });
-  const data = await res.json();
+  const data = readAnswer(await res.text());
   return { status: res.status, data };
 }
 
@@ -127,64 +128,39 @@ describe('URL Product Importer & Catalog Genius MCP Server', () => {
   });
 
   it('exposes MCP discovery, tools/list, and authenticated Shopify CSV & authenticity tools', async () => {
-    const disc = await api('/api/index?route=mcp');
+    const rpc = (method, params, token) =>
+      api('/api/index?route=mcp', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+    const disc = await api('/api/index?route=mcp/info');
     assert.equal(disc.status, 200);
-    assert.equal(disc.data.name, 'catalog-genius-mcp');
-    assert.equal(disc.data.tools.length, 4);
+    assert.equal(disc.data.name, 'Catalog Genius');
 
-    const init = await api('/api/index?route=mcp', {
-      method: 'POST',
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
-    });
+    const hello = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } };
+    const init = await rpc('initialize', hello, adminToken);
     assert.equal(init.status, 200);
-    assert.equal(init.data.result.serverInfo.name, 'catalog-genius-mcp');
+    assert.equal(init.data.result.serverInfo.name, 'catalog-genius');
+    assert.equal(init.data.result.protocolVersion, '2025-11-25');
 
-    const toolsList = await api('/api/index?route=mcp', {
-      method: 'POST',
-      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
-    });
+    const toolsList = await rpc('tools/list', {}, adminToken);
     assert.equal(toolsList.status, 200);
-    assert.equal(toolsList.data.result.tools.length, 4);
+    assert.deepEqual(toolsList.data.result.tools.map((t) => t.name), disc.data.tools.map((t) => t.name));
 
-    const unauthExport = await api('/api/index?route=mcp', {
-      method: 'POST',
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 3,
-        method: 'tools/call',
-        params: { name: 'export_shopify_csv', arguments: {} },
-      }),
-    });
-    assert.equal(unauthExport.status, 401);
+    for (const [method, params] of [['initialize', hello], ['tools/list', {}], ['tools/call', { name: 'export_shopify_csv', arguments: {} }]]) {
+      assert.equal((await rpc(method, params)).status, 401, method);
+    }
 
-    const adminExport = await api('/api/index?route=mcp', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}` },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 4,
-        method: 'tools/call',
-        params: { name: 'export_shopify_csv', arguments: {} },
-      }),
-    });
+    const adminExport = await rpc('tools/call', { name: 'export_shopify_csv', arguments: {} }, adminToken);
     assert.equal(adminExport.status, 200);
     assert.ok(adminExport.data.result.structuredContent.csv.includes('Handle,Title,Body (HTML)'));
 
     const tinyPngBase64 =
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    const authCheck = await handleMcpJsonRpc(
-      {
-        jsonrpc: '2.0',
-        id: 5,
-        method: 'tools/call',
-        params: {
-          name: 'check_image_authenticity',
-          arguments: { imageDataUrl: tinyPngBase64, sellerDeclaration: 'unsure' },
-        },
-      },
-      { user: { id: 1, role: 'admin' }, listAllProducts: async () => [] }
-    );
-    assert.equal(authCheck.status, 200);
-    assert.ok(authCheck.body.result.structuredContent.disclosureStatus);
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const check = await rpc('tools/call', { name: 'check_image_authenticity', arguments: { image: { data: tinyPngBase64 }, sellerDeclaration: 'unsure' } }, adminToken);
+    assert.equal(check.status, 200);
+    assert.ok(check.data.result.structuredContent.disclosureStatus);
+    assert.equal(check.data.result.structuredContent.received.byteSize, Buffer.from(tinyPngBase64, 'base64').length);
   });
 });
