@@ -302,6 +302,26 @@ for (const [name, start] of Object.entries(BACKENDS)) {
       assert.equal((await product(item.productId)).images.length, 1);
     });
 
+    it('makes images only, and changes nothing else about an existing product', async () => {
+      const first = await create([{ name: 'Tote', price: '349', stock: '4', sku: newSku(), vendor: 'Loom', category: 'Bags', description: 'Natural cotton.' }], { mode: 'listings' });
+      const made = await product((await run(first, 0)).item.productId);
+      const texts = world.calls.listing.length;
+      const before = await credits();
+      const batch = await create([{ productId: made.id, name: made.generatedTitle, sku: made.sku, price: '349', stock: '4', description: 'Natural cotton.', duplicateAction: 'update' }], { mode: 'photos' });
+      const { item } = await run(batch, 0);
+      assert.deepEqual([item.status, item.action, item.usedAi], ['needs_review', 'unchanged', null], JSON.stringify(item));
+      assert.equal(world.calls.listing.length, texts, 'no text is written');
+      assert.equal(world.calls.image.length, 1);
+      assert.match(JSON.stringify(world.calls.image[0]), /Natural cotton/);
+      assert.equal(await credits(), before - 1);
+      assert.deepEqual(await product(made.id), made);
+      const [{ imageId }] = (await get(batch)).items[0].images;
+      await act(batch, 'approve', { selections: [{ index: 0, imageIds: [imageId] }] });
+      const after = await product(made.id);
+      assert.equal(after.images.length, 1);
+      assert.deepEqual([after.generatedTitle, after.priceCents, after.stockQty, after.isPublished], [made.generatedTitle, 34900, 4, false]);
+    });
+
     it('finishes products 1 and 3 when product 2 fails, and a retry pays only for what it makes', async () => {
       world.refuse = 'Unlucky vase';
       const before = await credits();

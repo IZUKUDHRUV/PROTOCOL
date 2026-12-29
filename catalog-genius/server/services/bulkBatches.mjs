@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import {
   BULK_MODES, checkBulkRow, CREDITS_PER_IMAGE, CREDITS_PER_LISTING, findRepeats, MAX_BULK_ROWS, MAX_IMAGE_PRODUCTS, MAX_IMAGES_PER_PRODUCT,
-  MAX_PHOTOS_PER_ROW, MAX_RUNNING, readDuplicateAction, rowLabel, splitImageLinks, splitList, STYLE_TEMPLATES,
+  makesImages, MAX_PHOTOS_PER_ROW, MAX_RUNNING, readDuplicateAction, rowLabel, splitImageLinks, splitList, STYLE_TEMPLATES, writesText,
 } from '../../shared/bulkRows.mjs';
 import { formatPaise } from '../../shared/price.mjs';
 import { optionValues, variantsFromText } from '../../shared/variantText.mjs';
@@ -37,7 +37,7 @@ export const getMaxRunning = () => {
 const now = () => new Date().toISOString();
 const isRunning = (item) => item.status === 'running' && Date.parse(item.lease?.expiresAt) > Date.now();
 const isLeftOver = (item) => item.status === 'running' && !isRunning(item);
-const usesImages = (batch) => batch.mode === 'images';
+const usesImages = (batch) => makesImages(batch.mode);
 const styleOf = (batch) => STYLE_TEMPLATES.find((t) => t.id === batch.styleTemplate) || STYLE_TEMPLATES[0];
 const conflict = (message, code) => new HttpError(409, message, { code });
 
@@ -124,7 +124,7 @@ export async function createBatch({ rows: rawRows, settings = {}, user, services
       const item = {
         index, rowNumber: row.rowNumber, sheet: row.sheet || undefined, row, photos: readPhotoList(rawRows[index]?.photos), attempt: 1,
         earlierRow: repeats[index]?.earlierRow ?? null, productId: null, workflowId: null, notes: [], charged: { listing: false, images: 0 },
-        imagesPlanned: mode === 'images' ? imagesPerProduct : 0, imagesMade: 0, providerCalls: [],
+        imagesPlanned: makesImages(mode) ? imagesPerProduct : 0, imagesMade: 0, providerCalls: [],
       };
       settleRow(item, repeats[index], rows);
       return item;
@@ -313,7 +313,7 @@ const LISTING_KEYS = [
 
 /** The product fields a row gives, with AI text underneath. What the seller wrote is never replaced. */
 function fieldsFrom(row, check, listing, mode, target) {
-  const own = mode === 'import';
+  const own = !writesText(mode);
   const { variants } = variantsFromText(row.variants);
   const given = attributesOf(row);
   const attributes = [...given, ...(target?.attributes || []).filter((a) => !given.some((g) => g.key.toLowerCase() === a.key.toLowerCase()))];
@@ -551,7 +551,7 @@ export async function runBatchItem({ batchId, index, user, services, onUpdate = 
       return;
     }
     const needed =
-      batch.mode === 'import' ? 0 : (item.charged.listing ? 0 : CREDITS_PER_LISTING) + (item.imagesPlanned - item.charged.images) * CREDITS_PER_IMAGE;
+      (item.charged.listing || !writesText(batch.mode) ? 0 : CREDITS_PER_LISTING) + Math.max(0, item.imagesPlanned - item.charged.images) * CREDITS_PER_IMAGE;
     const aiReady = batch.mode === 'import' || (!services.aiOff && (batch.allowWithoutAi || (usesImages(batch) ? isImageModelConfigured() : Boolean(process.env.GEMINI_API_KEY))));
     if (!aiReady) {
       if (services.aiOff) pause(batch, 'INTEGRATION_OFF', 'Gemini is switched off under MCP & Connectors. Switch it on, then continue.');
@@ -648,8 +648,12 @@ async function processItem({ batch, item, earlier, user, services, emit }) {
     listing = await writeText({ batch, row, target, services });
   }
 
+  // "Images only" on an existing product: nothing about the product itself changes.
+  const untouched = batch.mode === 'photos' && target;
   const usedAi = Boolean(listing) && listing.model !== 'grounded-offline-builder';
-  const { saved, notes: saveNotes, action } = await saveRow({ batch, item, listing, target, links, uploads, services });
+  const { saved, notes: saveNotes, action } = untouched
+    ? { saved: target, notes: [], action: 'unchanged' }
+    : await saveRow({ batch, item, listing, target, links, uploads, services });
   if (listing && !usedAi) notes.push(NO_AI_NOTE);
   for (const photo of saved.photosLeftOut || []) notes.push(`Photo not added. ${photo.reason}`);
   const made = workflow ? imagesOf(workflow).length : 0;
@@ -659,7 +663,7 @@ async function processItem({ batch, item, earlier, user, services, emit }) {
     title: saved.generatedTitle || null,
     productId: saved.id,
     action,
-    usedAi: batch.mode === 'import' ? null : usedAi,
+    usedAi: writesText(batch.mode) ? usedAi : null,
     priceNeeded: !(saved.priceCents > 0),
     imagesMade: made,
     notes: [...new Set([...notes, ...saveNotes])],
@@ -729,6 +733,7 @@ async function runImages({ batch, item, session, user, services, emit }) {
           findReferences: batch.findReferences && references.length === 0,
           uncertainPolicy: 'skip',
           enhance: true,
+          writeListing: writesText(batch.mode),
         },
         intendedUse: DEFAULT_INTENDED_USE,
         referenceUrls: readReferenceUrls(item.row.referenceUrls),
@@ -804,7 +809,7 @@ export async function resumeBatch({ batchId, withoutAi = false, user, services }
     if (batch.status !== 'paused') throw conflict('This batch is not paused.', 'BATCH_NOT_PAUSED');
     if (withoutAi) {
       batch.allowWithoutAi = true;
-      batch.mode = 'listings';
+      batch.mode = writesText(batch.mode) ? 'listings' : 'import';
       batch.items.forEach((i) => {
         if (i.status === 'waiting') i.imagesPlanned = 0;
       });

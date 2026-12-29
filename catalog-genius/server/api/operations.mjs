@@ -633,7 +633,7 @@ export const OPERATIONS = [
     extraScopes: ({ mode }) => (mode === 'import' ? [] : ['ai:run']),
     credits: bulkCredits,
     assertReady: ({ geminiService, input }) => {
-      if (input.mode === 'images') requireImageModel({ geminiService });
+      if (['images', 'photos'].includes(input.mode)) requireImageModel({ geminiService });
       else if (input.mode === 'listings') requireGemini();
     },
     async run(input, context) {

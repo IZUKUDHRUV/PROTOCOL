@@ -23,6 +23,9 @@ const withItem = (batch: Batch, item: BatchItem): Batch => {
 /** The newest batch: its saved state on the server, and the loop that runs its products while this page is open. */
 export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: (p: ProductListing) => void; onToast: (msg: string) => void }) {
   const [batch, setBatch] = useState<Batch | null>(null);
+  /** Other batches whose images still wait for a decision. */
+  const [toReview, setToReview] = useState<Batch[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [credits, setCredits] = useState<number | null>(null);
   const [searchConfigured, setSearchConfigured] = useState(false);
   const maxRunning = useRef(MAX_RUNNING);
@@ -42,9 +45,15 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
     if (latest.current?.id === batchId) show(withItem(latest.current, item));
   }, [show]);
 
+  const loadList = useCallback(async () => {
+    const res = await bulkBatches.list();
+    setToReview(res.batches.filter((b) => b.counts.needs_review > 0));
+    return res;
+  }, []);
+
   const load = useCallback(async () => {
     try {
-      const res = await bulkBatches.list();
+      const res = await loadList();
       setCredits(res.remainingCredits);
       setSearchConfigured(res.searchConfigured);
       maxRunning.current = res.maxRunning;
@@ -52,8 +61,10 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
       setLoadError(null);
     } catch (err) {
       setLoadError(messageOf(err, 'Your last batch could not be loaded.'));
+    } finally {
+      setLoaded(true);
     }
-  }, [show]);
+  }, [show, loadList]);
 
   useEffect(() => {
     load();
@@ -139,6 +150,7 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
     if (loop.current === mine) loop.current = null;
     setLooping(false);
     const final = await refresh(id).catch(() => null);
+    await loadList().catch(() => null);
     await refreshProducts(new Set(final?.items.flatMap((i) => i.productId || [])));
   };
 
@@ -236,8 +248,15 @@ export function useBulkBatch({ onProductUpdated, onToast }: { onProductUpdated: 
     return ok;
   };
 
+  const open = (id: string) =>
+    guarded(async () => {
+      const res = await bulkBatches.get(id);
+      show(res.batch);
+      await loadList();
+    }, 'That batch could not be opened.');
+
   return {
-    batch, credits, searchConfigured, loadError, uploading, looping, busy, start, retry, approve,
+    batch, loaded, open, toReview: toReview.filter((b) => b.id !== batch?.id), credits, searchConfigured, loadError, uploading, looping, busy, start, retry, approve,
     hasPhotos: (index: number) => photos.current.has(`${latest.current?.id}:${index}`),
     goOn: () => latest.current && runLeft(latest.current.id),
     resume: (withoutAi: boolean) => act((id) => bulkBatches.resume(id, withoutAi), true),

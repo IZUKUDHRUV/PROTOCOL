@@ -26,7 +26,7 @@ const STATUS: Record<BatchItem['status'], { label: string; Icon: typeof Clock; c
 function describe(item: BatchItem) {
   const parts = [];
   if (item.rowNumber) parts.push(`Row ${item.rowNumber}${item.sheet ? `, ${item.sheet}` : ''}`);
-  if (item.status === 'done' || item.status === 'needs_review') parts.push(item.action === 'updated' ? 'product updated' : 'draft saved');
+  if (item.status === 'done' || item.status === 'needs_review') parts.push(item.action === 'updated' ? 'product updated' : item.action === 'unchanged' ? 'text, price and stock kept' : 'draft saved');
   if (item.usedAi) parts.push('text written by AI');
   if (item.approvedImages) parts.push(`${item.approvedImages} ${item.approvedImages === 1 ? 'image' : 'images'} added`);
   if (item.providerCalls.total) parts.push(`${item.providerCalls.total} ${item.providerCalls.total === 1 ? 'call' : 'calls'} to the image model${item.providerCalls.failed ? `, ${item.providerCalls.failed} failed` : ''}`);

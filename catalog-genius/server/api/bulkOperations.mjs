@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  BULK_MODES, checkBulkRow, CREDITS_PER_IMAGE, CREDITS_PER_LISTING, DUPLICATE_ACTIONS, MAX_BULK_ROWS, MAX_IMAGE_PRODUCTS, MAX_IMAGES_PER_PRODUCT, STYLE_TEMPLATES,
+  BULK_MODES, makesImages, writesText, checkBulkRow, CREDITS_PER_IMAGE, CREDITS_PER_LISTING, DUPLICATE_ACTIONS, MAX_BULK_ROWS, MAX_IMAGE_PRODUCTS, MAX_IMAGES_PER_PRODUCT, STYLE_TEMPLATES,
 } from '../../shared/bulkRows.mjs';
 import { variantsToText } from '../../shared/variantText.mjs';
 import { HttpError } from '../httpError.mjs';
@@ -45,7 +45,7 @@ const rowFields = (variants) => ({
 export const bulkInput = ({ variants, rights }) => ({
   products: z.array(z.strictObject(rowFields(variants))).max(MAX_BULK_ROWS).default([]),
   importUrls: z.array(z.url({ protocol: /^https?$/, error: 'must be a full http(s) address' }).max(2000)).max(20).default([]).describe('Public product pages to read. Each one becomes a product after the ones in products.'),
-  mode: z.enum(BULK_MODES).default('listings').describe('images: write listings and make images. listings: write listings. import: save your data as it is, without AI.'),
+  mode: z.enum(BULK_MODES).default('listings').describe('images: write listings and make images. photos: make images and keep the text as it is. listings: write listings. import: save your data as it is, without AI.'),
   instructions: z.string().max(900).optional().describe('Wishes for every product, such as the look of the images.'),
   style: z.enum(STYLE_TEMPLATES.map((t) => t.id)).default('white-background'),
   imagesPerProduct: z.number().int().min(1).max(MAX_IMAGES_PER_PRODUCT).default(1),
@@ -91,7 +91,7 @@ const toRow = ({ brand, specifications, tags, stock, imageUrls: urls, referenceU
   ...(variants && { variants: variantsToText(toVariants(variants)) }),
 });
 
-const perRow = (mode, images) => (mode === 'import' ? 0 : CREDITS_PER_LISTING + (mode === 'images' ? images * CREDITS_PER_IMAGE : 0));
+const perRow = (mode, images) => ((writesText(mode) ? CREDITS_PER_LISTING : 0) + (makesImages(mode) ? images * CREDITS_PER_IMAGE : 0));
 
 export const bulkCredits = ({ products, importUrls, mode, imagesPerProduct }) =>
   (importUrls.length + products.filter((p) => !checkBulkRow(toRow({ ...p, variants: undefined })).problems.length).length) * perRow(mode, imagesPerProduct);
@@ -101,7 +101,7 @@ export async function startBulk({ input, toVariants, user, services }) {
   const count = input.products.length + input.importUrls.length;
   if (!count) throw new HttpError(400, 'Send at least one entry in products or importUrls.', { code: 'INVALID_INPUT' });
   if (count > MAX_BULK_ROWS) throw new HttpError(400, `A job can have up to ${MAX_BULK_ROWS} products.`, { code: 'TOO_MANY_ROWS' });
-  if (input.mode === 'images' && count > MAX_IMAGE_PRODUCTS) {
+  if (makesImages(input.mode) && count > MAX_IMAGE_PRODUCTS) {
     throw new HttpError(400, `A job with images can have up to ${MAX_IMAGE_PRODUCTS} products.`, { code: 'TOO_MANY_IMAGE_PRODUCTS' });
   }
   const plan = {
@@ -209,9 +209,9 @@ const step = (id, status, detail = null) => ({ id, status, detail });
 function stepsOf({ item, mode, page, product, guidelines, reviewed }) {
   const running = item.status === 'running';
   const saved = Boolean(product);
-  const ai = mode === 'import' ? [step('listing', 'skipped', 'You chose to import without AI.')]
+  const ai = !writesText(mode) ? [step('listing', 'skipped', 'You chose to keep the text as it is.')]
     : [saved ? step('listing', item.usedAi ? 'done' : 'skipped', item.usedAi ? null : 'The text was built from your details, or was not changed.') : step('listing', running ? 'running' : 'pending', running ? item.stage || null : null)];
-  const images = mode !== 'images' ? step('images', 'skipped', 'This job makes no images.')
+  const images = !makesImages(mode) ? step('images', 'skipped', 'This job makes no images.')
     : saved ? step('images', 'done', `${item.imagesMade} made.`) : step('images', 'pending');
   const labels = [...new Set((product?.images || []).map(aiLabelOf))];
   const steps = [
@@ -222,7 +222,7 @@ function stepsOf({ item, mode, page, product, guidelines, reviewed }) {
     saved ? step('draft', 'done') : step('draft', 'pending'),
     !saved ? step('authenticity', 'pending') : labels.length ? step('authenticity', 'done', labels.join(', ')) : step('authenticity', 'skipped', 'The product has no photos yet.'),
     guidelines ? step('guidelines', guidelines.ready ? 'done' : 'failed', guidelines.failed.join(' ') || null) : step('guidelines', 'pending'),
-    mode !== 'images' ? step('approval', product?.isPublished ? 'done' : 'pending', product?.isPublished ? null : 'Publishing needs a person’s approval.')
+    !makesImages(mode) ? step('approval', product?.isPublished ? 'done' : 'pending', product?.isPublished ? null : 'Publishing needs a person’s approval.')
       : reviewed ? step('approval', 'done') : step('approval', 'pending', item.status === 'needs_review' ? 'A person must choose the images.' : null),
     product?.isPublished ? step('publish', 'done') : step('publish', 'pending'),
   ];

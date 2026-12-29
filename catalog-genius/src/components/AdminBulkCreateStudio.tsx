@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Globe, Layers, Loader2, Search, Sparkles, Upload } from 'lucide-react';
 import { api } from '../api/client';
 import {
@@ -6,6 +6,7 @@ import {
   CREDITS_PER_IMAGE,
   CREDITS_PER_LISTING,
   findRepeats,
+  makesImages,
   MAX_BULK_ROWS,
   MAX_IMAGE_PRODUCTS,
   MAX_IMAGES_PER_PRODUCT,
@@ -13,6 +14,7 @@ import {
   rowLabel,
   splitImageLinks,
   STYLE_TEMPLATES,
+  writesText,
 } from '../../shared/bulkRows.mjs';
 import {
   matchPhoto,
@@ -40,6 +42,9 @@ interface BulkCreateStudioProps {
   products: ProductListing[];
   onProductUpdated: (product: ProductListing) => void;
   onToast: (msg: string) => void;
+  /** Products from the catalog that should get AI images right away. */
+  imagesFor?: string[];
+  onImagesForTaken?: () => void;
 }
 interface FoundReference {
   id: string;
@@ -51,6 +56,7 @@ interface FoundReference {
 
 const MODES: Array<{ value: BulkMode; label: string }> = [
   { value: 'images', label: 'Listings and images' },
+  { value: 'photos', label: 'Images only, keep the text' },
   { value: 'listings', label: 'Listings only' },
   { value: 'import', label: 'Import without AI' },
 ];
@@ -84,7 +90,7 @@ function placePhotos(photos: QueuedPhoto[], queue: QueuedRow[]) {
   return { rows, left };
 }
 
-export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ products, onProductUpdated, onToast }) => {
+export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ products, onProductUpdated, onToast, imagesFor, onImagesForTaken }) => {
   const [queue, setQueue] = useState<QueuedRow[]>([]);
   const [unmatched, setUnmatched] = useState<UnmatchedPhoto[]>([]);
   const [importNotes, setImportNotes] = useState<string[]>([]);
@@ -97,6 +103,8 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
   const [findReferences, setFindReferences] = useState(true);
   const [rights, setRights] = useState(EMPTY_RIGHTS);
   const [coverLinks, setCoverLinks] = useState(false);
+  /** Set when the user asked to start right after the import. */
+  const [startNow, setStartNow] = useState(false);
   const batches = useBulkBatch({ onProductUpdated, onToast });
   const { batch } = batches;
   const working = batches.looping || Boolean(batches.uploading);
@@ -165,6 +173,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
     if (!file) return;
     setReading(true);
     try {
+      setRights(EMPTY_RIGHTS); // Pictures in a new file need their own answer.
       setParsedFile(await parseSpreadsheet(new Uint8Array(await file.arrayBuffer()), file.name));
       setImportNotes([]);
     } catch (err) {
@@ -174,7 +183,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
     }
   };
 
-  const applyMappedSpreadsheet = (sheets: ChosenSheet[]) => {
+  const applyMappedSpreadsheet = (sheets: ChosenSheet[], start: boolean) => {
     const rows: QueuedRow[] = [];
     const undecided: UnmatchedPhoto[] = [];
     const notes = [...(parsedFile?.warnings || [])];
@@ -216,7 +225,8 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
     }
     addRows(rows);
     setUnmatched((prev) => [...prev, ...undecided]);
-    if (pictures || undecided.length) setRights(EMPTY_RIGHTS);
+    if ((pictures || undecided.length) && !start) setRights(EMPTY_RIGHTS);
+    setStartNow(start);
     setImportNotes(notes);
     setParsedFile(null);
     onToast(`Queued ${plural(rows.length, 'row')} with ${plural(pictures, 'picture')}.${undecided.length ? ` ${plural(undecided.length, 'picture')} for you to place.` : ''}`);
@@ -265,18 +275,23 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
   const items = useMemo(() => queue.map((r) => r.row), [queue]);
   const repeats = useMemo(() => findRepeats(items, products), [items, products]);
   const runs = queue.filter(({ row }, i) => checkBulkRow(row).problems.length === 0 && !(repeats[i] && row.duplicateAction === 'skip'));
-  const imageCount = mode === 'images' ? runs.length * imagesPerProduct : 0;
-  const cost = (mode === 'import' ? 0 : runs.length * CREDITS_PER_LISTING) + imageCount * CREDITS_PER_IMAGE;
+  const withImages = makesImages(mode);
+  // More products than one batch may hold: the first ones run now, and the rest stay in the queue.
+  const lastRun = withImages && runs.length > MAX_IMAGE_PRODUCTS ? queue.indexOf(runs[MAX_IMAGE_PRODUCTS]) : queue.length;
+  const now = queue.slice(0, lastRun);
+  const nowCount = Math.min(runs.length, withImages ? MAX_IMAGE_PRODUCTS : runs.length);
+  const imageCount = withImages ? nowCount * imagesPerProduct : 0;
+  const cost = (writesText(mode) ? nowCount * CREDITS_PER_LISTING : 0) + imageCount * CREDITS_PER_IMAGE;
   const hasUploads = queue.some((r) => r.photos.length > 0);
   const hasLinks = queue.some((r) => splitImageLinks(r.row.imageUrl).length > 0 || Boolean(r.row.referenceUrls));
   const linksCovered = hasLinks && coverLinks;
   const confirmation = toConfirmation(rights);
   const openBatch = batch && (batch.status === 'running' || batch.status === 'paused') && batch.counts.waiting + batch.counts.running > 0;
   const blocker =
-    queue.length > MAX_BULK_ROWS
+    now.length > MAX_BULK_ROWS
       ? `A batch can have up to ${MAX_BULK_ROWS} rows. This queue has ${queue.length}, so split the file.`
-      : mode === 'images' && runs.length > MAX_IMAGE_PRODUCTS
-        ? `A batch with images can have up to ${MAX_IMAGE_PRODUCTS} products, so that finished images are not deleted before you see them. ${runs.length} would run now. Remove some, or choose "Listings only".`
+      : runs.length === 0
+        ? 'There is nothing to run: every row is a repeat that will be skipped, or has an error.'
         : unmatched.length > 0
           ? 'Choose a product for every photo above, or remove it, before you start.'
           : openBatch
@@ -289,15 +304,42 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
   const handleRun = async () => {
     if (!canRun) return;
     const started = await batches.start(
-      queue,
+      now,
       { mode, styleTemplate, imagesPerProduct, instruction, findReferences: findReferences && batches.searchConfigured, ...(linksCovered && confirmation && { linkRights: confirmation }) },
       confirmation
     );
     if (started) {
-      setQueue([]); // Running the same queue twice would make the products twice.
+      if (lastRun === queue.length && mode === 'photos') setMode('images'); // The next file needs text as well.
+      setQueue(queue.slice(lastRun)); // Running the same rows twice would make the products twice.
       setImportNotes([]);
     }
   };
+
+  // Starts as soon as the rows are in the queue. Anything that needs an answer stops it and is shown instead.
+  useEffect(() => {
+    if (!startNow || !batches.loaded || busy || queue.length === 0) return;
+    setStartNow(false);
+    if (blocker) onToast(blocker);
+    else void handleRun();
+  });
+
+  useEffect(() => {
+    if (!imagesFor?.length || !batches.loaded) return;
+    onImagesForTaken?.();
+    if (openBatch || queue.length > 0) {
+      onToast('Finish or clear what is already in Bulk AI Studio first. Then choose the products again.');
+      return;
+    }
+    const attribute = (p: ProductListing, name: RegExp) => p.attributes.find((a) => name.test(a.key))?.value || '';
+    const chosen = products.filter((p) => imagesFor.includes(p.id));
+    setQueue(chosen.map((p) => ({
+      id: newId(),
+      row: { ...rowFromProduct(p), colour: attribute(p, /^colou?rs?$/i), material: attribute(p, /^materials?$/i), duplicateAction: 'update' },
+      photos: [],
+    })));
+    setMode('photos');
+    setStartNow(true);
+  }, [imagesFor, batches.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const KPIS: Array<[string, number | string, string]> = [
     ['Queued Products', queue.length, ''],
@@ -356,10 +398,17 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
           </div>
         </div>
 
-        {parsedFile && <BulkSheetImport file={parsedFile} onApply={applyMappedSpreadsheet} onClose={() => setParsedFile(null)} />}
+        {parsedFile && <BulkSheetImport file={parsedFile} onApply={applyMappedSpreadsheet}
+          startLabel={withImages ? 'Import and make images' : 'Import and start'}
+          startNote={withImages
+            ? `Images start right away: ${plural(imagesPerProduct, 'image')} per product, ${imagesPerProduct * CREDITS_PER_IMAGE + (writesText(mode) ? CREDITS_PER_LISTING : 0)} credits each, for up to ${MAX_IMAGE_PRODUCTS} products at a time. Products you already have are skipped. You approve the images afterwards.`
+            : 'The products are saved as drafts right away. No images are made in this mode.'}
+          rightsMissing={!confirmation}
+          rightsForm={<ImageRightsForm value={rights} onChange={setRights} />}
+          onClose={() => setParsedFile(null)} />}
 
         {/* Single Natural-Language Instruction */}
-        {mode !== 'import' && (
+        {(withImages || writesText(mode)) && (
           <label className="block space-y-1.5">
             <span className="text-xs font-medium flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5" /> Instruction for every product
@@ -454,7 +503,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
               {MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
           </label>
-          {mode === 'images' && (
+          {withImages && (
             <>
               <label className="space-y-1">
                 <span className="block font-medium text-muted">Style Template</span>
@@ -482,8 +531,9 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
           <div className="max-w-2xl space-y-1 text-xs text-muted">
             {queue.length > 0 && (
               <p>
-                {plural(runs.length, 'product')} will run{mode === 'images' && ` and ${plural(imageCount, 'image')} will be made`}, for up to {cost} credits. Failed products are not charged.
-                {mode === 'images' && ' An image that does not match the product may be corrected up to 2 times, at no extra credits. Keep this page open while it runs. If it closes, you can continue later.'}
+                {plural(nowCount, 'product')} will run{withImages && ` and ${plural(imageCount, 'image')} will be made`}, for up to {cost} credits. Failed products are not charged.
+                {lastRun < queue.length && ` The other ${queue.length - lastRun} rows stay in this queue. Start them after you have reviewed these.`}
+                {withImages && ' An image that does not match the product may be corrected up to 2 times, at no extra credits. Keep this page open while it runs. If it closes, you can continue later.'}
               </p>
             )}
             {queue.length > 0 && blocker && <p role="alert" className="text-danger">{blocker}</p>}
@@ -501,7 +551,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
               className="inline-flex items-center gap-2 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
               {working && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {working ? 'Batch is running' : `Start ${plural(runs.length, 'product')}${imageCount ? ` and ${plural(imageCount, 'image')}` : ''}`}
+              {working ? 'Batch is running' : `Start ${plural(nowCount, 'product')}${imageCount ? ` and ${plural(imageCount, 'image')}` : ''}`}
             </button>
           </div>
         </div>

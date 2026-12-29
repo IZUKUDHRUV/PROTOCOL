@@ -89,7 +89,7 @@ export interface BatchItem {
   title?: string | null;
   sku: string;
   status: 'waiting' | 'running' | 'needs_review' | 'done' | 'failed' | 'skipped' | 'cancelled';
-  action?: 'created' | 'updated';
+  action?: 'created' | 'updated' | 'unchanged';
   reason: string | null;
   /** What has to change before a retry can work. */
   field: BulkRowField | 'sku' | 'photos' | null;

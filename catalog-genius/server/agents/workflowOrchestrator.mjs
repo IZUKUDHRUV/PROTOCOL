@@ -514,6 +514,7 @@ function createSteps({ run, studio, copyright, save, emit }) {
     },
 
     async write_listing() {
+      if (workflow.settings.writeListing === false) return { status: 'skipped', detail: 'You asked for images only.' };
       if (workflow.listing) return { detail: 'The draft listing from the first version is kept.' };
       try {
         const { model } = await studio.writeListing();

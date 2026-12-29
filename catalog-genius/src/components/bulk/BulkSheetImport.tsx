@@ -38,27 +38,34 @@ const hasNames = (sheet: ParsedSheet) => Object.values(sheet.suggestedMapping).i
 /** Choose the sheets of a file and what each column means, before anything is queued. */
 export const BulkSheetImport: React.FC<{
   file: ParsedSpreadsheet;
-  onApply: (sheets: ChosenSheet[]) => void;
+  onApply: (sheets: ChosenSheet[], start: boolean) => void;
+  /** What starting right away makes, such as "1 image and AI text for each product". */
+  startNote: string;
+  startLabel: string;
+  /** Whether pictures in the file still need an answer about where they are from. */
+  rightsMissing: boolean;
+  rightsForm: React.ReactNode;
   onClose: () => void;
-}> = ({ file, onApply, onClose }) => {
+}> = ({ file, onApply, startNote, startLabel, rightsMissing, rightsForm, onClose }) => {
   const [mappings, setMappings] = useState(file.sheets.map((s) => s.suggestedMapping));
   const [chosen, setChosen] = useState(file.sheets.map((s, i) => file.sheets.length === 1 || hasNames(s) || (i === 0 && !file.sheets.some(hasNames))));
   const count = file.sheets.reduce((sum, s, i) => sum + (chosen[i] ? s.rows.length : 0), 0);
+  const picked = file.sheets.flatMap((sheet, i) => (chosen[i] ? [{ sheet, mapping: mappings[i] }] : []));
+  const hasPictures = picked.some(({ sheet }) => sheet.pictures.some((p) => !p.problem));
   return (
     <div className="space-y-4 rounded-lg border border-line bg-sandstone p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-medium [overflow-wrap:anywhere]">Map Columns from {file.fileName} ({count} rows)</p>
         <div className="flex gap-2">
           <PillButton onClick={onClose}>Cancel</PillButton>
-          <PillButton
-            variant="primary"
-            disabled={count === 0}
-            onClick={() => onApply(file.sheets.flatMap((sheet, i) => (chosen[i] ? [{ sheet, mapping: mappings[i] }] : [])))}
-          >
-            Apply Mapping &amp; Queue Rows
+          <PillButton disabled={count === 0} onClick={() => onApply(picked, false)}>Check the rows first</PillButton>
+          <PillButton variant="primary" disabled={count === 0 || (hasPictures && rightsMissing)} onClick={() => onApply(picked, true)}>
+            {startLabel}
           </PillButton>
         </div>
       </div>
+      <p className="text-xs text-muted">{startNote}</p>
+      {hasPictures && rightsForm}
       {file.warnings.map((w) => <p key={w} className="text-xs text-warning">{w}</p>)}
       {file.sheets.map((sheet, s) => {
         const { matched, undecided, unreadable } = sortPictures(sheet);

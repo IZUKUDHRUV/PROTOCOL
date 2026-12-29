@@ -141,6 +141,8 @@ Code: `shared/spreadsheet.mjs` and `shared/xlsx/` (files), `shared/bulkRows.mjs`
   and **Model**. Each row's prompt is built from the style, its own wish, the instruction for every product, its details and its references.
 - Links in **Reference URLs** are always opened. The wider search runs only if it is switched on and the row has no photo of its own.
 - `research` on each product and `researchPages` on the batch count the pages that were really opened.
+- Modes: `images` (text and images), `photos` (images only; an existing product keeps its text, price and stock), `listings` and `import`.
+  The Product Catalog uses `photos` for products without an image.
 - The open page starts at most 2 products at a time (`BULK_CONCURRENCY`, 1 to 3). A closed page can be continued later from the saved state.
 - Limits: 100 rows, 20 products with images that are not reviewed yet, 4 photos per product, 1 to 4 images per product.
   Workflows with unreviewed bulk images are never removed by the 40-workflow clean-up.

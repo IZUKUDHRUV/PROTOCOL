@@ -41,6 +41,7 @@ import {
 import { StockField } from './StockField';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
 import { ActivityHistoryCard } from './ActivityHistoryCard';
+import { bulkBatches } from '../api/bulkBatches';
 import { AdminBulkCreateStudio } from './AdminBulkCreateStudio';
 import { AdminOrdersPanel } from './AdminOrdersPanel';
 import { AdminIntegrationsPanel, AdminSettingsPanel } from './AdminIntegrationsAndSettings';
@@ -136,6 +137,32 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  /** Products to hand over to Bulk AI Studio, which makes their images. */
+  const [imagesFor, setImagesFor] = useState<string[]>([]);
+  /** Products whose new images wait for approval in Bulk AI Studio, by ID. */
+  const [imagesToReview, setImagesToReview] = useState<Record<string, true>>({});
+  useEffect(() => {
+    if (activeTab !== 'catalog') return;
+    bulkBatches
+      .list()
+      .then(({ batches }) => {
+        const work: Record<string, true> = {};
+        for (const batch of batches) {
+          for (const item of batch.items) {
+            const id = item.productId;
+            if (id && item.status === 'needs_review') work[id] = true;
+          }
+        }
+        setImagesToReview(work);
+      })
+      .catch(() => setImagesToReview({})); // The list still works without these notes.
+  }, [activeTab]);
+  const withoutImage = products.filter((p) => p.images.length === 0 && !imagesToReview[p.id]).map((p) => p.id);
+  const makeImages = (ids: string[]) => {
+    setImagesFor(ids);
+    setSelectedIds([]);
+    onChangeTab('bulk-create');
+  };
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
     message: string;
@@ -506,6 +533,21 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               </div>
             </div>
 
+            {withoutImage.length > 0 && selectedIds.length === 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-gold-tint px-5 py-2.5 text-xs">
+                <span className="text-warning">
+                  {withoutImage.length} {withoutImage.length === 1 ? 'product has' : 'products have'} no image. AI can make one from the saved details, for 1 credit each. You approve it before it is saved.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => makeImages(withoutImage)}
+                  className="rounded-full bg-terracotta px-3 py-1 font-medium text-white hover:opacity-90"
+                >
+                  Make AI images
+                </button>
+              </div>
+            )}
+
             {selectedIds.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-5 py-2.5 text-xs">
                 <span className="font-medium text-espresso">
@@ -535,6 +577,15 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     className="rounded-full border border-line bg-surface px-2.5 py-1 font-medium text-espresso hover:bg-sandstone disabled:opacity-50"
                   >
                     Export Shopify CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    title="1 credit for each image"
+                    onClick={() => makeImages(selectedIds)}
+                    className="rounded-full border border-line bg-surface px-2.5 py-1 font-medium text-espresso hover:bg-sandstone disabled:opacity-50"
+                  >
+                    Make AI Images
                   </button>
                   <button
                     type="button"
@@ -688,6 +739,11 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                 <p className="truncate text-[11px] text-muted">
                                   {p.generatedCategory}
                                 </p>
+                                {imagesToReview[p.id] && (
+                                  <button type="button" onClick={() => onChangeTab('bulk-create')} className="truncate text-[11px] font-medium text-terracotta-deep hover:underline">
+                                    Image waiting for approval
+                                  </button>
+                                )}
                                 {p.images.some(isUnconfirmed) ? (
                                   <p className="truncate text-[11px] text-warning">Photo rights not confirmed</p>
                                 ) : (
@@ -887,7 +943,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       )}
 
       {activeTab === 'bulk-create' && (
-        <AdminBulkCreateStudio products={products} onProductUpdated={onProductUpdated} onToast={onToast} />
+        <AdminBulkCreateStudio
+          products={products}
+          onProductUpdated={onProductUpdated}
+          onToast={onToast}
+          imagesFor={imagesFor}
+          onImagesForTaken={() => setImagesFor([])}
+        />
       )}
 
       {activeTab === 'pricing' && (

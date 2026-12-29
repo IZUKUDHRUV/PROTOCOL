@@ -6,7 +6,10 @@ export const MAX_BULK_ROWS = 100;
 export const CREDITS_PER_LISTING = 2;
 export const CREDITS_PER_IMAGE = 1;
 export const DUPLICATE_ACTIONS = ['skip', 'update', 'create'];
-export const BULK_MODES = ['images', 'listings', 'import'];
+/** images: AI text and images. photos: images only, the text stays as it is. listings: AI text only. import: no AI. */
+export const BULK_MODES = ['images', 'photos', 'listings', 'import'];
+export const makesImages = (mode) => mode === 'images' || mode === 'photos';
+export const writesText = (mode) => mode === 'images' || mode === 'listings';
 /** Products with images that one person may have open at once, waiting for approval included. */
 export const MAX_IMAGE_PRODUCTS = 20;
 export const MAX_IMAGES_PER_PRODUCT = 4;

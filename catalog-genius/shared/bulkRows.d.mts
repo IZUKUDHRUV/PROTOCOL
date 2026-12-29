@@ -1,6 +1,6 @@
 export type DuplicateAction = 'skip' | 'update' | 'create';
 export type BulkRowField = 'name' | 'price' | 'stock' | 'compareAtPrice' | 'variants';
-export type BulkMode = 'images' | 'listings' | 'import';
+export type BulkMode = 'images' | 'photos' | 'listings' | 'import';
 export interface BulkRowInput {
   name?: string;
   description?: string;
@@ -32,6 +32,8 @@ export const MAX_BULK_ROWS: number;
 export const CREDITS_PER_LISTING: number;
 export const CREDITS_PER_IMAGE: number;
 export const BULK_MODES: BulkMode[];
+export function makesImages(mode: BulkMode): boolean;
+export function writesText(mode: BulkMode): boolean;
 export const MAX_IMAGE_PRODUCTS: number;
 export const MAX_IMAGES_PER_PRODUCT: number;
 export const MAX_PHOTOS_PER_ROW: number;
