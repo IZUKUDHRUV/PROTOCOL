@@ -48,7 +48,7 @@ export const BulkQueueChecks: React.FC<{
     list.slice(0, 5).map((item) => item.name).join(', ') + (list.length > 5 ? ` and ${list.length - 5} more` : '');
 
   const notes = [
-    noPrice.length > 0 && `Price needed: ${names(noPrice)}. ${noPrice.length === 1 ? 'It is' : 'They are'} saved as drafts and cannot be published without a price.`,
+    noPrice.length > 0 && `Price needed: ${names(noPrice)}. ${noPrice.length === 1 ? 'It is saved as a draft' : 'They are saved as drafts'} and cannot be published without a price.`,
     noStock > 0 && `${noStock} ${noStock === 1 ? 'row has' : 'rows have'} no stock count. New products get a stock of 0.`,
     noSku > 0 && `${noSku} ${noSku === 1 ? 'row has' : 'rows have'} no SKU, so repeats of ${noSku === 1 ? 'it' : 'them'} cannot be found.`,
   ].filter(Boolean);
