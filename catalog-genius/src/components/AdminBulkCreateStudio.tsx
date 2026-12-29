@@ -94,7 +94,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
   const [styleTemplate, setStyleTemplate] = useState('white-background');
   const [mode, setMode] = useState<BulkMode>('images');
   const [imagesPerProduct, setImagesPerProduct] = useState(1);
-  const [findReferences, setFindReferences] = useState(false);
+  const [findReferences, setFindReferences] = useState(true);
   const [rights, setRights] = useState(EMPTY_RIGHTS);
   const [coverLinks, setCoverLinks] = useState(false);
   const batches = useBulkBatch({ onProductUpdated, onToast });
@@ -290,7 +290,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
     if (!canRun) return;
     const started = await batches.start(
       queue,
-      { mode, styleTemplate, imagesPerProduct, instruction, findReferences, ...(linksCovered && confirmation && { linkRights: confirmation }) },
+      { mode, styleTemplate, imagesPerProduct, instruction, findReferences: findReferences && batches.searchConfigured, ...(linksCovered && confirmation && { linkRights: confirmation }) },
       confirmation
     );
     if (started) {
