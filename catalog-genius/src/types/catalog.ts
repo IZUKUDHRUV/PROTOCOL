@@ -216,8 +216,58 @@ export interface MarketplacePreset {
   accentClass: string;
 }
 
+export interface Coupon {
+  code: string;
+  type: 'percent' | 'fixed';
+  percent: number | null;
+  amountCents: number | null;
+  enabled: boolean;
+  startsAt: string | null;
+  expiresAt: string | null;
+  minSubtotalCents: number | null;
+  maxUses: number | null;
+  maxUsesPerCustomer: number | null;
+  /** Both empty: the coupon applies to everything. */
+  productIds: string[];
+  categories: string[];
+}
+
+export interface CheckoutSettings {
+  shipping: { standardCents: number; expressCents: number; freeStandardOverCents: number | null };
+  taxPercent: number;
+  coupons: Coupon[];
+}
+
+export type ShippingMethod = 'standard' | 'express';
+
+/** What the server charges for a bag. */
+export interface OrderQuote {
+  items: OrderItem[];
+  subtotalCents: number;
+  discountCents: number;
+  couponCode: string | null;
+  couponError: string | null;
+  shippingMethod: ShippingMethod;
+  shippingCents: number;
+  shippingOptions: Record<ShippingMethod, number>;
+  freeStandardOverCents: number | null;
+  taxPercent: number;
+  taxCents: number;
+  totalCents: number;
+}
+
+export interface OrderRequestItem {
+  productId: string;
+  variantId?: string;
+  option?: string;
+  quantity: number;
+}
+
 export interface OrderItem {
   productId: string;
+  variantId?: string;
+  option?: string;
+  sku?: string;
   title: string;
   quantity: number;
   unitPriceCents: number;
@@ -251,6 +301,15 @@ export interface Order {
   username: string;
   items: OrderItem[];
   totalCents: number;
+  /** The parts of the total. Orders from before 2026-12-29 do not have them. */
+  subtotalCents?: number;
+  discountCents?: number;
+  couponCode?: string | null;
+  shippingMethod?: ShippingMethod;
+  shippingCents?: number;
+  taxPercent?: number;
+  taxCents?: number;
+  paymentMethod?: 'cod' | 'invoice';
   shippingName: string;
   shippingAddress: string;
   status: OrderStatus;

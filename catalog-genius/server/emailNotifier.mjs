@@ -241,12 +241,20 @@ export function buildOrderEmailContent({ order }) {
   const itemLines = (order.items || [])
     .map(
       (i) =>
-        `• ${i.title} × ${i.quantity} — ₹${(Number(i.lineTotalCents || 0) / 100).toLocaleString('en-IN', {
+        `• ${i.title}${i.option ? ` (${i.option})` : ''} × ${i.quantity} — ₹${(Number(i.lineTotalCents || 0) / 100).toLocaleString('en-IN', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         })}`
     )
     .join('\n');
+
+  const inr = (paise) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // Orders from before these were stored have only a total.
+  const extras = [
+    order.discountCents > 0 && [`Discount (${order.couponCode})`, `-${inr(order.discountCents)}`],
+    Number.isInteger(order.shippingCents) && ['Shipping', order.shippingCents ? inr(order.shippingCents) : 'Free'],
+    order.taxCents > 0 && [`Tax (${order.taxPercent}%)`, inr(order.taxCents)],
+  ].filter(Boolean);
 
   const text = [
     `Hello ${order.shippingName || order.username || 'Customer'},`,
@@ -258,6 +266,7 @@ export function buildOrderEmailContent({ order }) {
     'Items:',
     itemLines,
     '',
+    ...extras.map(([label, amount]) => `${label}: ${amount}`),
     `Total: ₹${totalInr}`,
     `Shipping To: ${order.shippingAddress}`,
     '',
@@ -269,7 +278,7 @@ export function buildOrderEmailContent({ order }) {
   const itemsHtml = (order.items || [])
     .map(
       (i) =>
-        `<tr><td style="padding:8px 0;border-bottom:1px solid #e5e5e5;">${String(i.title || '')} × ${
+        `<tr><td style="padding:8px 0;border-bottom:1px solid #e5e5e5;">${escapeHtml(`${i.title || ''}${i.option ? ` (${i.option})` : ''}`)} × ${
           i.quantity
         }</td><td style="padding:8px 0;border-bottom:1px solid #e5e5e5;text-align:right;font-family:monospace;">₹${(
           Number(i.lineTotalCents || 0) / 100
@@ -284,7 +293,7 @@ export function buildOrderEmailContent({ order }) {
       <h2 style="margin:6px 0 0;font-size:20px;">Order ${order.id} — ${status}</h2>
     </div>
     <div style="padding:24px;">
-      <p style="margin-top:0;">Hi ${order.shippingName || order.username || 'Customer'},</p>
+      <p style="margin-top:0;">Hi ${escapeHtml(order.shippingName || order.username || 'Customer')},</p>
       <p style="line-height:1.6;">Your order status has been updated to <strong>${status}</strong>.</p>
       <div style="background:#f8f7f3;border:1px solid #e4e0d8;padding:12px 16px;margin:16px 0;font-size:13px;">
         <div><strong>Tracking ID:</strong> <span style="font-family:monospace;">${tracking}</span></div>
@@ -297,17 +306,21 @@ export function buildOrderEmailContent({ order }) {
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;margin:16px 0;">
         ${itemsHtml}
+        ${extras.map(([label, amount]) => `<tr><td style="padding:6px 0;">${label}</td><td style="padding:6px 0;text-align:right;font-family:monospace;">${amount}</td></tr>`).join('')}
         <tr>
           <td style="padding:12px 0;font-weight:bold;">Total</td>
           <td style="padding:12px 0;font-weight:bold;text-align:right;font-family:monospace;">₹${totalInr}</td>
         </tr>
       </table>
-      <p style="font-size:12px;color:#57534e;">Shipping address: ${order.shippingAddress}</p>
+      <p style="font-size:12px;color:#57534e;">Shipping address: ${escapeHtml(order.shippingAddress)}</p>
     </div>
   </div>`;
 
   return { subject, text, html };
 }
+
+const escapeHtml = (value) =>
+  String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export async function sendOrderStatusGmail({ order, recipientEmail, customTransport } = {}) {
   const recipient = String(recipientEmail || order?.customerEmail || '').trim();

@@ -288,7 +288,7 @@ export function App() {
     const newProduct: ProductListing = {
       ...generated,
       id: `product-${Date.now()}`,
-      stockQty: 1,
+      stockQty: null,
       isPublished: false,
       draftStatus: 'draft',
       isEdited: false,
@@ -564,7 +564,7 @@ export function App() {
     const newProduct: ProductListing = {
       ...generated,
       id: `product-${Date.now()}`,
-      stockQty: 1,
+      stockQty: null,
       isPublished: false,
       draftStatus: 'draft',
       isEdited: false,

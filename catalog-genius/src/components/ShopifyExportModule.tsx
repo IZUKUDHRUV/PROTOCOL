@@ -14,7 +14,8 @@ import {
   Send,
   ShoppingBag,
 } from 'lucide-react';
-import { api } from '../api/client';
+import type { ImageCheck } from '../../shared/storeCsv.mjs';
+import { api, type StoreConnections, type StoreExportResult } from '../api/client';
 import { ProductListing } from '../types/catalog';
 import {
   buildShopifyCsv,
@@ -31,7 +32,7 @@ interface ShopifyExportModuleProps {
   onToast: (message: string) => void;
 }
 
-type ExportMode = 'csv' | 'api';
+type ExportMode = 'csv' | 'api' | 'woo';
 
 export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
   products,
@@ -44,8 +45,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       ? initialSelectedIds
       : products.map((p) => p.id)
   );
-  const [signedUrlMap, setSignedUrlMap] = useState<Record<string, string>>({});
+  const [imageChecks, setImageChecks] = useState<Record<string, ImageCheck>>({});
   const [isPreparingUrls, setIsPreparingUrls] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [checkRun, setCheckRun] = useState(0);
   const [copiedCsv, setCopiedCsv] = useState(false);
 
   const [storeDomain, setStoreDomain] = useState('');
@@ -53,15 +56,23 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
   const [publishStatus, setPublishStatus] = useState<'active' | 'draft'>('draft');
   const [isExporting, setIsExporting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [apiResult, setApiResult] = useState<{
-    exported: Array<{
-      productId: string;
-      shopifyProductId: number | string;
-      title: string;
-      adminUrl: string;
-    }>;
-    errors: Array<{ productId: string; title: string; error: string }>;
-  } | null>(null);
+  const [apiResult, setApiResult] = useState<StoreExportResult | null>(null);
+  const [progress, setProgress] = useState('');
+  const [storeUrl, setStoreUrl] = useState('');
+  const [consumerKey, setConsumerKey] = useState('');
+  const [consumerSecret, setConsumerSecret] = useState('');
+  const [connections, setConnections] = useState<StoreConnections | null>(null);
+
+  useEffect(() => {
+    api
+      .getStoreConnections()
+      .then((saved) => {
+        setConnections(saved);
+        setStoreDomain((prev) => prev || saved.shopify.storeDomain);
+        setStoreUrl((prev) => prev || saved.woocommerce.storeUrl);
+      })
+      .catch(() => setConnections(null)); // The fields can still be filled in by hand.
+  }, []);
 
   useEffect(() => {
     setSelectedIds((prev) => {
@@ -82,38 +93,52 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
     [products, selectedIds]
   );
 
-  // Sign all product image URLs (both Active and Draft, Studio and uploaded inline)
-  // so Shopify CSV Image Src receives 100% valid downloadable HTTPS links.
+  // The server opens every photo. Only the ones it could read get an address in the files.
+  const checkedIds = selectedProducts.map((p) => p.id).join('|');
+  const checkedPhotos = selectedProducts.flatMap((p) => p.images.map((i) => `${i.id}${i.url.length}${i.url.slice(-24)}`)).join('|');
   useEffect(() => {
-    if (selectedProducts.length === 0) {
-      setSignedUrlMap({});
+    setCheckError(null);
+    if (!checkedIds) {
+      setImageChecks({});
       return;
     }
     let cancelled = false;
     setIsPreparingUrls(true);
-    api
-      .prepareShopifyCsvMedia({
-        productIds: selectedProducts.map((p) => p.id),
-        origin,
-      })
-      .then((res) => {
-        if (!cancelled) setSignedUrlMap(res.signedUrlMap || {});
-      })
-      .catch(() => {
-        // Fallback cleanly to built-in published URL resolution
-      })
-      .finally(() => {
+    void (async () => {
+      try {
+        const ids = checkedIds.split('|');
+        const found: Record<string, ImageCheck> = {};
+        for (let i = 0; i < ids.length && !cancelled; i += 10) {
+          Object.assign(found, (await api.prepareShopifyCsvMedia({ productIds: ids.slice(i, i + 10), origin })).imageChecks);
+        }
+        if (!cancelled) setImageChecks(found);
+      } catch (err) {
+        if (!cancelled) setCheckError(err instanceof Error ? err.message : 'The photos could not be checked.');
+      } finally {
         if (!cancelled) setIsPreparingUrls(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [selectedProducts, origin]);
+  }, [checkedIds, checkedPhotos, origin, checkRun]);
 
   const csvPreview = useMemo(
-    () => buildShopifyCsv(selectedProducts, { origin, signedUrlMap }),
-    [selectedProducts, origin, signedUrlMap]
+    () => buildShopifyCsv(selectedProducts, { origin, imageChecks }),
+    [selectedProducts, origin, imageChecks]
   );
+
+  const { validation } = csvPreview;
+  const csvBusy = selectedProducts.length === 0 || isPreparingUrls || Boolean(checkError) || !validation.productsIncluded;
+  const csvStatus = isPreparingUrls
+    ? { label: 'Checking photos', tone: 'text-muted' }
+    : checkError
+    ? { label: 'Not checked', tone: 'text-danger' }
+    : !validation.valid
+    ? { label: validation.productsIncluded ? 'Products left out' : 'Blocked', tone: 'text-danger' }
+    : validation.imagesLeftOut
+    ? { label: `${validation.imagesLeftOut} photo${validation.imagesLeftOut === 1 ? '' : 's'} failed`, tone: 'text-warning' }
+    : { label: 'Ready', tone: 'text-success' };
 
   const allSelected = products.length > 0 && selectedIds.length === products.length;
 
@@ -134,14 +159,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       onToast('Select at least one product to export.');
       return;
     }
-    if (!csvPreview.validation.valid) {
-      onToast(`CSV validation error: ${csvPreview.validation.errors[0] || 'Fix missing fields first.'}`);
-      return;
-    }
     const { skippedInlineImageCount, exportedImageCount } = downloadShopifyCsv(
       selectedProducts,
       'shopify-products.csv',
-      { origin, signedUrlMap }
+      { origin, imageChecks }
     );
     onToast(
       skippedInlineImageCount > 0
@@ -157,7 +178,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
     }
     const out = downloadWooCommerceCsv(selectedProducts, 'woocommerce-products.csv', {
       origin,
-      signedUrlMap,
+      imageChecks,
     });
     onToast(`Downloaded WooCommerce CSV (${out.productCount} products, ${out.exportedImageCount} image URLs).`);
   };
@@ -167,7 +188,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       onToast('Select at least one product to package.');
       return;
     }
-    const woo = buildWooCommerceCsv(selectedProducts, { origin, signedUrlMap });
+    const woo = buildWooCommerceCsv(selectedProducts, { origin, imageChecks });
     const guide = [
       'CATALOG GENIUS — SHOPIFY & WOOCOMMERCE EXPORT PACKAGE',
       '=====================================================',
@@ -213,52 +234,55 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
   const handleApiExport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedProducts.length === 0) {
-      setApiError('Select at least one product to push to Shopify.');
+      setApiError('Select at least one product to push.');
       return;
     }
     setIsExporting(true);
     setApiError(null);
-    setApiResult(null);
+    const total: StoreExportResult = { exported: [], errors: [] };
+    setApiResult(total);
     try {
-      const result = await api.exportToShopify({
-        storeDomain: storeDomain.trim(),
-        accessToken: accessToken.trim(),
-        productIds: selectedProducts.map((product) => product.id),
-        publishStatus,
-      });
-      setApiResult(result);
-      if (result.exported.length > 0) {
-        onToast(
-          `Exported ${result.exported.length} product(s) to Shopify${
-            result.errors.length > 0 ? ` (${result.errors.length} failed)` : ''
-          }.`
-        );
-      } else if (result.errors.length > 0) {
-        setApiError(result.errors[0].error);
+      // One at a time, so that a long list never runs into the server's time limit.
+      for (const [i, product] of selectedProducts.entries()) {
+        setProgress(`Sending ${i + 1} of ${selectedProducts.length}`);
+        const productIds = [product.id];
+        const result =
+          mode === 'woo'
+            ? await api.exportToWooCommerce({ storeUrl: storeUrl.trim(), consumerKey: consumerKey.trim(), consumerSecret: consumerSecret.trim(), productIds, publishStatus, origin })
+            : await api.exportToShopify({ storeDomain: storeDomain.trim(), accessToken: accessToken.trim(), productIds, publishStatus });
+        total.exported.push(...result.exported);
+        total.errors.push(...result.errors);
+        setApiResult({ exported: [...total.exported], errors: [...total.errors] });
       }
+      onToast(`${total.exported.length} of ${selectedProducts.length} product(s) saved in ${mode === 'woo' ? 'WooCommerce' : 'Shopify'}.`);
     } catch (err) {
-      setApiError(err instanceof Error ? err.message : 'Shopify export failed');
+      setApiError(err instanceof Error ? err.message : 'The export failed.');
     } finally {
       setIsExporting(false);
+      setProgress('');
     }
   };
 
-  const resolvedImageEntries = useMemo(() => {
-    const entries: Array<{ productTitle: string; label: string; url: string }> = [];
-    for (const product of selectedProducts) {
-      for (const img of product.images) {
-        const mapped = signedUrlMap[`${product.id}::${img.id}`];
-        if (mapped) {
-          entries.push({
-            productTitle: product.generatedTitle || product.productNameInput,
-            label: img.angleLabel || img.name,
-            url: mapped,
-          });
-        }
-      }
-    }
-    return entries;
-  }, [selectedProducts, signedUrlMap]);
+  const photoResults = useMemo(
+    () =>
+      selectedProducts.flatMap((product) =>
+        product.images.flatMap((img) => {
+          const check = imageChecks[`${product.id}::${img.id}`];
+          return check
+            ? [{ key: `${product.id}::${img.id}`, title: product.generatedTitle || product.productNameInput, label: img.angleLabel || img.name, check }]
+            : [];
+        })
+      ),
+    [selectedProducts, imageChecks]
+  );
+
+  const switchMode = (next: ExportMode) => {
+    setMode(next);
+    setApiError(null);
+    setApiResult(null);
+  };
+  const usesSavedShopify = connections?.shopify.saved && storeDomain.trim() === connections.shopify.storeDomain;
+  const usesSavedWoo = connections?.woocommerce.saved && storeUrl.trim() === connections.woocommerce.storeUrl;
 
   return (
     <div className="space-y-4">
@@ -270,10 +294,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           </div>
           <div>
             <h2 className="font-serif text-2xl text-espresso font-medium tracking-tight">
-              Shopify Catalog Exporter
+              Store exporter
             </h2>
             <p className="text-[11px] text-muted">
-              Generates Shopify-valid CSVs with hosted HTTPS Image Src links or pushes via Admin API
+              Download import files for Shopify and WooCommerce, or send products straight to your store
             </p>
           </div>
         </div>
@@ -281,7 +305,8 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setMode('csv')}
+            disabled={isExporting}
+            onClick={() => switchMode('csv')}
             className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition ${
               mode === 'csv'
                 ? 'border-line-strong bg-sandstone text-espresso'
@@ -289,11 +314,12 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
             }`}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-            Shopify CSV File
+            CSV files
           </button>
           <button
             type="button"
-            onClick={() => setMode('api')}
+            disabled={isExporting}
+            onClick={() => switchMode('api')}
             className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition ${
               mode === 'api'
                 ? 'border-line-strong bg-sandstone text-espresso'
@@ -301,7 +327,20 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
             }`}
           >
             <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-            Shopify Admin API
+            Send to Shopify
+          </button>
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={() => switchMode('woo')}
+            className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition ${
+              mode === 'woo'
+                ? 'border-line-strong bg-sandstone text-espresso'
+                : 'border-line bg-canvas text-muted hover:text-espresso'
+            }`}
+          >
+            <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+            Send to WooCommerce
           </button>
         </div>
       </div>
@@ -392,14 +431,14 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 Shopify Product Import CSV Preview
               </h3>
               <p className="mt-0.5 text-[11px] text-muted">
-                All product photos resolve to public HTTPS <code>Image Src</code> endpoints for direct Shopify import.
+                Each photo is opened first. Photos that fail are left out and listed below.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleCopyCsv}
-                disabled={selectedProducts.length === 0}
+                disabled={csvBusy}
                 className="rounded-full inline-flex items-center gap-1.5 border border-line bg-canvas px-3 py-2 text-xs font-medium text-espresso hover:border-line-strong disabled:opacity-40"
               >
                 {copiedCsv ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
@@ -408,7 +447,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadWooCsv}
-                disabled={selectedProducts.length === 0 || isPreparingUrls}
+                disabled={csvBusy}
                 className="rounded-full inline-flex items-center gap-1.5 border border-line bg-canvas px-3 py-2 text-xs font-medium text-espresso hover:border-line-strong disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -417,7 +456,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadZip}
-                disabled={selectedProducts.length === 0 || isPreparingUrls}
+                disabled={csvBusy}
                 className="rounded-full inline-flex items-center gap-1.5 border border-line bg-canvas px-3 py-2 text-xs font-medium text-espresso hover:border-line-strong disabled:opacity-50"
               >
                 <Archive className="h-3.5 w-3.5" aria-hidden="true" />
@@ -426,7 +465,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                disabled={selectedProducts.length === 0 || isPreparingUrls}
+                disabled={csvBusy}
                 className="rounded-full inline-flex items-center gap-1.5 border border-terracotta bg-terracotta px-3.5 py-2 text-xs font-medium text-white hover:bg-terracotta-hover hover:border-terracotta-hover disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -453,7 +492,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 Image Src URLs
               </span>
               <span className="font-mono text-sm font-medium text-success">
-                {isPreparingUrls ? '…' : csvPreview.validation.imagesIncluded}
+                {isPreparingUrls ? '…' : validation.imagesIncluded}
               </span>
             </div>
             <div>
@@ -473,11 +512,10 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 CSV Status
               </span>
               <span
-                className={`font-mono text-xs font-medium uppercase ${
-                  csvPreview.validation.valid ? 'text-success' : 'text-danger'
-                }`}
+                role="status"
+                className={`font-mono text-xs font-medium uppercase ${csvStatus.tone}`}
               >
-                {csvPreview.validation.valid ? 'Ready' : 'Blocked'}
+                {csvStatus.label}
               </span>
             </div>
           </div>
@@ -493,29 +531,33 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
             </div>
           )}
 
-          {resolvedImageEntries.length > 0 && (
-            <div className="rounded-xl border border-line bg-canvas p-3 space-y-1.5">
+          {checkError && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger-line bg-danger-tint px-3 py-2 text-[11px] text-danger">
+              <span>The photos could not be checked. {checkError}</span>
+              <button type="button" onClick={() => setCheckRun((n) => n + 1)} className="font-medium underline">Check again</button>
+            </div>
+          )}
+
+          {photoResults.length > 0 && !isPreparingUrls && (
+            <div className="space-y-1.5 rounded-xl border border-line bg-canvas p-3">
               <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-muted">
-                <Link2 className="h-3 w-3 text-success" />
-                Hosted Image Src URLs Included in CSV ({resolvedImageEntries.length})
+                <Link2 className="h-3 w-3" />
+                Photo check ({photoResults.filter((r) => r.check.status === 'ready').length} of {photoResults.length} ready)
               </p>
-              <div className="max-h-24 overflow-y-auto space-y-1 text-[11px] font-mono">
-                {resolvedImageEntries.map((entry, idx) => (
-                  <div key={idx} className="flex items-center justify-between gap-2 truncate">
-                    <span className="text-muted truncate">
-                      {entry.productTitle.slice(0, 22)} ({entry.label}):
-                    </span>
-                    <a
-                      href={entry.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-success hover:underline truncate max-w-[60%]"
-                    >
-                      {entry.url}
-                    </a>
-                  </div>
+              <ul className="max-h-36 space-y-1 overflow-y-auto text-[11px]">
+                {photoResults.map(({ key, title, label, check }) => (
+                  <li key={key} className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 truncate text-muted">{title.slice(0, 28)} ({label})</span>
+                    {check.status === 'ready' && check.url ? (
+                      <a href={check.url} target="_blank" rel="noreferrer" className="shrink-0 text-success hover:underline">
+                        Ready, {check.width} × {check.height}
+                      </a>
+                    ) : (
+                      <span className="max-w-[60%] text-right text-danger">{check.reason}</span>
+                    )}
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
 
@@ -536,7 +578,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
               Shopify Import Instructions
             </p>
             <p>
-              1. Click <strong>Download Shopify CSV</strong> (UTF-8 encoded with official 32 Shopify headers).
+              1. Click <strong>Download Shopify CSV</strong>.
             </p>
             <p>
               2. In <strong>Shopify Admin → Products → Import</strong>, upload <code>shopify-products.csv</code> and verify preview rows before confirming import.
@@ -549,44 +591,43 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
           className="rounded-xl space-y-3.5 border border-line bg-surface p-4"
         >
           <div className="rounded-xl border border-line bg-canvas px-3 py-2 text-[11px] text-muted">
-            Pushes selected products via <code>POST /admin/api/2024-10/products.json</code> cleanly
-            with base64 image attachments or public HTTPS URLs. Credentials are never stored.
+            {mode === 'woo'
+              ? 'Sends each product with its sizes, colours, SKUs, prices, stock and photos, then reads it back to compare. Create a Read/Write key in WooCommerce under Settings, Advanced, REST API.'
+              : 'Sends each product with its sizes, colours, SKUs, prices, stock and photos, then compares what Shopify saved. The token needs write_products, write_files, write_inventory, read_locations, read_publications and write_publications.'}{' '}
+            What you type here is not stored. A product that was sent before is updated, not added twice.
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs">
-              <span className="mb-1 block font-medium uppercase tracking-widest text-[11px] text-muted">
-                Shopify Store Domain
-              </span>
-              <input
-                type="text"
-                required
-                value={storeDomain}
-                onChange={(e) => setStoreDomain(e.target.value)}
-                placeholder="your-store.myshopify.com"
-                className="rounded-lg w-full border border-line bg-paper px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none"
-              />
-            </label>
-
-            <label className="block text-xs">
-              <span className="mb-1 block font-medium uppercase tracking-widest text-[11px] text-muted">
-                Admin API Access Token
-              </span>
-              <input
-                type="password"
-                required
-                value={accessToken}
-                onChange={(e) => setAccessToken(e.target.value)}
-                placeholder="shpat_..."
-                className="rounded-lg w-full border border-line bg-paper px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none"
-              />
-            </label>
+          <div className={`grid gap-3 ${mode === 'woo' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+            {(mode === 'woo'
+              ? ([
+                  ['Store address', storeUrl, setStoreUrl, 'https://my-shop.com', 'url', true],
+                  ['Consumer key', consumerKey, setConsumerKey, usesSavedWoo ? 'Saved on the server' : 'ck_...', 'password', !usesSavedWoo],
+                  ['Consumer secret', consumerSecret, setConsumerSecret, usesSavedWoo ? 'Saved on the server' : 'cs_...', 'password', !usesSavedWoo],
+                ] as const)
+              : ([
+                  ['Shopify store domain', storeDomain, setStoreDomain, 'your-store.myshopify.com', 'text', true],
+                  ['Admin API access token', accessToken, setAccessToken, usesSavedShopify ? 'Saved on the server' : 'shpat_...', 'password', !usesSavedShopify],
+                ] as const)
+            ).map(([label, value, set, placeholder, type, required]) => (
+              <label key={label} className="block text-xs">
+                <span className="mb-1 block text-[11px] font-medium uppercase tracking-widest text-muted">{label}</span>
+                <input
+                  type={type}
+                  required={required}
+                  autoComplete="off"
+                  value={value}
+                  onChange={(e) => set(e.target.value)}
+                  placeholder={placeholder}
+                  className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none"
+                />
+              </label>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex items-center gap-2 text-xs">
               <span className="text-[11px] font-medium uppercase tracking-widest text-muted">
-                Shopify Status:
+                Save as:
               </span>
               <button
                 type="button"
@@ -623,8 +664,8 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               {isExporting
-                ? 'Uploading to Shopify...'
-                : `Push ${selectedProducts.length} Product(s) to Shopify`}
+                ? progress || 'Sending'
+                : `Send ${selectedProducts.length} product(s) to ${mode === 'woo' ? 'WooCommerce' : 'Shopify'}`}
             </button>
           </div>
 
@@ -634,31 +675,33 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
             </div>
           )}
 
-          {apiResult && (
+          {apiResult && apiResult.exported.length + apiResult.errors.length > 0 && (
             <div className="rounded-xl space-y-2 border border-line bg-canvas p-3 text-xs">
               {apiResult.exported.map((item) => (
-                <div
-                  key={item.productId}
-                  className="flex items-center justify-between gap-2 text-success"
-                >
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    {item.title} (#{item.shopifyProductId})
-                  </span>
-                  <a
-                    href={item.adminUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium underline"
-                  >
-                    Open in Shopify
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
+                <div key={item.productId} className="space-y-1">
+                  <div className={`flex items-center justify-between gap-2 ${item.differences.length ? 'text-warning' : 'text-success'}`}>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      {item.differences.length ? <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {item.title} {item.updated ? 'updated' : 'added'}
+                    </span>
+                    <a href={item.adminUrl} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 font-medium underline">
+                      Open in store
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                  <p className="text-[11px] text-muted">
+                    Photos: {item.images.ready} ready
+                    {item.images.processing > 0 && `, ${item.images.processing} still being processed by the store`}
+                    {item.images.failed > 0 && `, ${item.images.failed} failed`}
+                  </p>
+                  {[...item.differences, ...item.warnings].map((note) => (
+                    <p key={note} className="text-[11px] text-warning">{note}</p>
+                  ))}
                 </div>
               ))}
               {apiResult.errors.map((err) => (
                 <div key={err.productId} className="text-danger">
-                  Failed: {err.title} — {err.error}
+                  {err.title} failed. {err.error}
                 </div>
               ))}
             </div>

@@ -16,15 +16,32 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { formatCents } from '../../api/client';
-import { ProductImage, ProductListing } from '../../types/catalog';
+import { checkEmail } from '../../../shared/email.mjs';
+import { api, formatCents } from '../../api/client';
+import { OrderQuote, ProductImage, ProductListing, ShippingMethod } from '../../types/catalog';
 import { ImageDisclosureBadge } from '../ImageDisclosureBadge';
-import { getPriceCents, SavedAddress } from './storefrontHelpers';
+import { CartChoice, getSellable, SavedAddress } from './storefrontHelpers';
 
-export interface CartEntry {
+export interface CartEntry extends CartChoice {
   product: ProductListing;
   quantity: number;
-  selectedVariant?: string;
+}
+
+/** The same product in two sizes is two lines. */
+export const cartKey = (entry: { product: ProductListing } & CartChoice) =>
+  [entry.product.id, entry.variantId || '', entry.option || ''].join('::');
+
+export const toOrderItems = (cart: CartEntry[]) =>
+  cart.map((c) => ({ productId: c.product.id, variantId: c.variantId, option: c.option, quantity: c.quantity }));
+
+export interface CheckoutPayload {
+  shippingName: string;
+  shippingAddress: string;
+  customerEmail?: string;
+  shippingMethod: ShippingMethod;
+  paymentMethod: 'cod' | 'invoice';
+  couponCode?: string;
+  expectedTotalCents: number;
 }
 
 interface CartAndCheckoutDrawerProps {
@@ -35,18 +52,12 @@ interface CartAndCheckoutDrawerProps {
   defaultName: string;
   isCheckingOut: boolean;
   checkoutError: string | null;
-  onUpdateQty: (productId: string, delta: number) => void;
-  onPlaceOrder: (payload: {
-    shippingName: string;
-    shippingAddress: string;
-    customerEmail?: string;
-  }) => Promise<void>;
+  onUpdateQty: (key: string, delta: number) => void;
+  onPlaceOrder: (payload: CheckoutPayload) => Promise<boolean>;
   onOpenDisclosure: (product: ProductListing, image: ProductImage) => void;
 }
 
-const FREE_SHIPPING_THRESHOLD_CENTS = 299900;
-const STANDARD_SHIPPING_CENTS = 14900;
-const EXPRESS_SHIPPING_CENTS = 29900;
+const shippingLabel = (cents: number) => (cents === 0 ? 'FREE' : formatCents(cents));
 
 export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
   isOpen,
@@ -64,11 +75,13 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
   const [shippingName, setShippingName] = useState(defaultName);
   const [shippingAddress, setShippingAddress] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
-  const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard');
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('standard');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
-  const [couponMessage, setCouponMessage] = useState<string | null>(null);
-  const [paymentChoice, setPaymentChoice] = useState<'cod' | 'upi-invoice'>('cod');
+  const [quote, setQuote] = useState<OrderQuote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [paymentChoice, setPaymentChoice] = useState<'cod' | 'invoice'>('cod');
 
   useEffect(() => {
     if (!isOpen) {
@@ -89,51 +102,67 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
   }, [isOpen, defaultName, savedAddresses, onClose]);
 
   const itemCount = cart.reduce((sum, entry) => sum + entry.quantity, 0);
-  const subtotalCents = cart.reduce(
-    (sum, entry) => sum + getPriceCents(entry.product) * entry.quantity,
-    0
-  );
 
-  const shippingCents =
-    cart.length === 0
-      ? 0
-      : shippingMethod === 'express'
-      ? EXPRESS_SHIPPING_CENTS
-      : subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
-      ? 0
-      : STANDARD_SHIPPING_CENTS;
+  // Every amount comes from the server, which works it out again when the order is placed.
+  useEffect(() => {
+    if (!isOpen || cart.length === 0) {
+      setQuote(null);
+      setQuoteError(null);
+      return;
+    }
+    let cancelled = false;
+    setQuote(null);
+    const timer = window.setTimeout(() => {
+      api
+        .quoteOrder({ items: toOrderItems(cart), shippingMethod, couponCode: appliedCoupon || undefined })
+        .then((next) => {
+          if (cancelled) return;
+          setQuote(next);
+          setQuoteError(null);
+        })
+        .catch((err) => {
+          if (!cancelled) setQuoteError(err instanceof Error ? err.message : 'The total could not be worked out.');
+        });
+    }, 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // A refused order may mean that a price or the stock has changed.
+  }, [isOpen, cart, shippingMethod, appliedCoupon, checkoutError]);
 
-  const estimatedPromoDiscountCents =
-    appliedCoupon === 'WELCOME10' ? Math.round(subtotalCents * 0.1) : 0;
-  const estimatedTotalCents = Math.max(0, subtotalCents + shippingCents - estimatedPromoDiscountCents);
+  const freeFromCents = quote?.freeStandardOverCents ?? null;
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = couponInput.trim().toUpperCase();
-    if (!code) return;
-    if (code === 'WELCOME10') {
-      setAppliedCoupon(code);
-      setCouponMessage('Estimator WELCOME10 applied (-10% preview). Backend confirms catalog totals.');
-    } else {
-      setAppliedCoupon(null);
-      setCouponMessage('Unrecognized code. Try WELCOME10.');
-    }
+    setAppliedCoupon(couponInput.trim().toUpperCase() || null);
+  };
+
+  const handleAddressDone = () => {
+    const checked = customerEmail.trim() ? checkEmail(customerEmail) : null;
+    if (checked && !checked.ok) return setEmailError(checked.error);
+    setEmailError(null);
+    setStep('delivery');
   };
 
   const handleConfirmOrder = async () => {
-    if (!shippingName.trim() || !shippingAddress.trim() || isCheckingOut) return;
-    await onPlaceOrder({
+    if (!shippingName.trim() || !shippingAddress.trim() || isCheckingOut || !quote || quote.couponError) return;
+    const placed = await onPlaceOrder({
       shippingName: shippingName.trim(),
-      shippingAddress: `${shippingAddress.trim()} (${shippingMethod === 'express' ? 'Express Shipping' : 'Standard Shipping'} · ${paymentChoice === 'cod' ? 'Pay on Delivery' : 'Order Invoice'})`,
+      shippingAddress: shippingAddress.trim(),
       customerEmail: customerEmail.trim() || undefined,
+      shippingMethod,
+      paymentMethod: paymentChoice,
+      couponCode: quote.couponCode || undefined,
+      expectedTotalCents: quote.totalCents,
     });
+    if (!placed) return;
     setStep('cart');
+    setAppliedCoupon(null);
+    setCouponInput('');
   };
 
-  const progressPct =
-    subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
-      ? 100
-      : Math.min(100, Math.round((subtotalCents / FREE_SHIPPING_THRESHOLD_CENTS) * 100));
+  const progressPct = quote && freeFromCents ? Math.min(100, Math.round((quote.subtotalCents / freeFromCents) * 100)) : 0;
 
   return (
     <AnimatePresence>
@@ -195,16 +224,16 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
               </button>
             </div>
 
-            {cart.length > 0 && step === 'cart' && (
+            {quote && freeFromCents !== null && step === 'cart' && (
               <div className="border-b border-line bg-surface px-5 py-2.5 text-[11px]">
                 <p className="text-muted">
-                  {subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
+                  {quote.subtotalCents >= freeFromCents
                     ? 'Complimentary standard delivery unlocked.'
-                    : `Add ${formatCents(FREE_SHIPPING_THRESHOLD_CENTS - subtotalCents)} more for free delivery.`}
+                    : `Add ${formatCents(freeFromCents - quote.subtotalCents)} more for free delivery.`}
                 </p>
                 <div className="mt-1.5 h-1 w-full overflow-hidden bg-sandstone">
                   <div
-                    className="h-full bg-surface transition-all duration-300"
+                    className="h-full bg-gold transition-all duration-300"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -260,13 +289,14 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
               ) : step === 'cart' ? (
                 <>
                   <ul className="space-y-3">
-                    {cart.map(({ product, quantity, selectedVariant }) => {
+                    {cart.map((entry) => {
+                      const { product, quantity, option } = entry;
+                      const key = cartKey(entry);
                       const cover = product.images.find((i) => i.isPrimary) || product.images[0];
-                      const unitCents = getPriceCents(product);
-                      const maxStock = product.stockQty ?? 0;
+                      const { priceCents: unitCents, stock: maxStock } = getSellable(product, entry.variantId);
                       return (
                         <li
-                          key={product.id}
+                          key={key}
                           className="flex gap-3.5 rounded-xl border border-line bg-surface p-3.5"
                         >
                           <div className="rounded-lg h-20 w-20 shrink-0 overflow-hidden border border-line bg-sandstone">
@@ -287,9 +317,9 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                               <p className="truncate text-[13px] font-medium text-espresso">
                                 {product.generatedTitle}
                               </p>
-                              {selectedVariant && (
+                              {option && (
                                 <p className="text-[11px] text-muted">
-                                  Option: {selectedVariant}
+                                  Option: {option}
                                 </p>
                               )}
                               {cover && (
@@ -307,7 +337,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                               <div className="rounded-xl inline-flex items-center border border-line bg-canvas">
                                 <button
                                   type="button"
-                                  onClick={() => onUpdateQty(product.id, -1)}
+                                  onClick={() => onUpdateQty(key, -1)}
                                   aria-label="Decrease quantity"
                                   className="px-2 py-1 text-espresso hover:bg-sandstone"
                                 >
@@ -319,7 +349,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                                 <button
                                   type="button"
                                   disabled={quantity >= maxStock}
-                                  onClick={() => onUpdateQty(product.id, 1)}
+                                  onClick={() => onUpdateQty(key, 1)}
                                   aria-label="Increase quantity"
                                   className="px-2 py-1 text-espresso hover:bg-sandstone disabled:opacity-40"
                                 >
@@ -333,7 +363,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => onUpdateQty(product.id, -quantity)}
+                                  onClick={() => onUpdateQty(key, -quantity)}
                                   aria-label="Remove item"
                                   className="text-muted hover:text-danger"
                                 >
@@ -356,7 +386,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                       className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-muted"
                     >
                       <Tag className="h-3 w-3 text-espresso" />
-                      Promo Code (WELCOME10)
+                      Promo Code
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -374,7 +404,11 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                         Apply
                       </button>
                     </div>
-                    {couponMessage && <p className="text-[11px] text-muted">{couponMessage}</p>}
+                    {appliedCoupon && quote && (
+                      <p role="status" className={`text-[11px] ${quote.couponError ? 'text-danger' : 'text-success'}`}>
+                        {quote.couponError || `${quote.couponCode} takes ${formatCents(quote.discountCents)} off.`}
+                      </p>
+                    )}
                   </form>
                 </>
               ) : step === 'shipping' ? (
@@ -432,11 +466,17 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                       <input
                         id="checkout-email"
                         type="email"
+                        maxLength={254}
+                        aria-invalid={Boolean(emailError)}
                         value={customerEmail}
-                        onChange={(e) => setCustomerEmail(e.target.value)}
+                        onChange={(e) => {
+                          setCustomerEmail(e.target.value);
+                          setEmailError(null);
+                        }}
                         placeholder="you@gmail.com (for live order & delivery updates)"
                         className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-espresso focus:border-espresso focus:outline-none"
                       />
+                      {emailError && <p role="alert" className="mt-1 text-[11px] text-danger">{emailError}</p>}
                     </div>
                     <div>
                       <label htmlFor="checkout-address" className="mb-1 block text-[11px] uppercase tracking-widest text-muted">
@@ -476,14 +516,12 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                         <div>
                           <p className="font-medium text-espresso">Standard Courier (3–5d)</p>
                           <p className="text-[11px] text-muted">
-                            Free over {formatCents(FREE_SHIPPING_THRESHOLD_CENTS)}
+                            {freeFromCents === null ? 'Tracked delivery' : `Free from ${formatCents(freeFromCents)}`}
                           </p>
                         </div>
                       </div>
                       <span className="tabular-nums font-medium text-espresso">
-                        {subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
-                          ? 'FREE'
-                          : formatCents(STANDARD_SHIPPING_CENTS)}
+                        {quote ? shippingLabel(quote.shippingOptions.standard) : '…'}
                       </span>
                     </label>
 
@@ -506,7 +544,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                         </div>
                       </div>
                       <span className="tabular-nums font-medium text-espresso">
-                        {formatCents(EXPRESS_SHIPPING_CENTS)}
+                        {quote ? shippingLabel(quote.shippingOptions.express) : '…'}
                       </span>
                     </label>
                   </div>
@@ -529,8 +567,8 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                       <input
                         type="radio"
                         name="payMethod"
-                        checked={paymentChoice === 'upi-invoice'}
-                        onChange={() => setPaymentChoice('upi-invoice')}
+                        checked={paymentChoice === 'invoice'}
+                        onChange={() => setPaymentChoice('invoice')}
                         className="accent-espresso"
                       />
                       <span>Direct Merchant Invoice</span>
@@ -552,13 +590,14 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                   </div>
 
                   <ul className="divide-y divide-line">
-                    {cart.map(({ product, quantity }) => (
-                      <li key={product.id} className="flex justify-between py-2">
+                    {(quote?.items || []).map((item) => (
+                      <li key={`${item.productId}::${item.variantId || item.option || ''}`} className="flex justify-between py-2">
                         <span className="truncate pr-2 text-espresso">
-                          {product.generatedTitle} × {quantity}
+                          {item.title}
+                          {item.option ? ` (${item.option})` : ''} × {item.quantity}
                         </span>
                         <span className="tabular-nums font-medium text-espresso">
-                          {formatCents(getPriceCents(product) * quantity)}
+                          {formatCents(item.lineTotalCents)}
                         </span>
                       </li>
                     ))}
@@ -567,19 +606,19 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                   <div className="rounded-xl border border-line bg-canvas p-3 flex items-start gap-2 text-[11px] text-muted">
                     <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
                     <span>
-                      Records your verified inventory order cleanly in the database without simulated card charges.
+                      No card is charged here. You pay on delivery or by invoice.
                     </span>
                   </div>
                 </div>
               )}
 
-              {checkoutError && (
+              {(checkoutError || quoteError) && (
                 <div
                   role="alert"
                   className="rounded-xl flex items-start gap-2 border border-danger-line/40 bg-danger-tint p-3 text-xs text-danger"
                 >
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{checkoutError}</span>
+                  <span>{checkoutError || quoteError}</span>
                 </div>
               )}
             </div>
@@ -589,23 +628,29 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between text-muted">
                     <span>SUBTOTAL ({itemCount})</span>
-                    <span className="tabular-nums text-espresso">{formatCents(subtotalCents)}</span>
+                    <span className="tabular-nums text-espresso">{quote ? formatCents(quote.subtotalCents) : '…'}</span>
                   </div>
                   <div className="flex justify-between text-muted">
                     <span>Shipping</span>
                     <span className="tabular-nums text-espresso">
-                      {shippingCents === 0 ? 'FREE' : formatCents(shippingCents)}
+                      {quote ? shippingLabel(quote.shippingCents) : '…'}
                     </span>
                   </div>
-                  {estimatedPromoDiscountCents > 0 && (
+                  {quote && quote.discountCents > 0 && (
                     <div className="flex justify-between text-success">
-                      <span>PROMO ({appliedCoupon})</span>
-                      <span className="tabular-nums">-{formatCents(estimatedPromoDiscountCents)}</span>
+                      <span>PROMO ({quote.couponCode})</span>
+                      <span className="tabular-nums">-{formatCents(quote.discountCents)}</span>
+                    </div>
+                  )}
+                  {quote && quote.taxCents > 0 && (
+                    <div className="flex justify-between text-muted">
+                      <span>Tax ({quote.taxPercent}%)</span>
+                      <span className="tabular-nums text-espresso">{formatCents(quote.taxCents)}</span>
                     </div>
                   )}
                   <div className="flex justify-between border-t border-line pt-2 text-sm font-medium text-espresso">
                     <span>Total</span>
-                    <span className="tabular-nums">{formatCents(estimatedTotalCents)}</span>
+                    <span className="tabular-nums">{quote ? formatCents(quote.totalCents) : '…'}</span>
                   </div>
                 </div>
 
@@ -630,7 +675,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                   <button
                     type="button"
                     disabled={!shippingName.trim() || !shippingAddress.trim()}
-                    onClick={() => setStep('delivery')}
+                    onClick={handleAddressDone}
                     className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-terracotta bg-terracotta py-3 text-xs font-medium text-white disabled:border-line disabled:bg-sandstone disabled:text-muted transition"
                   >
                     Delivery Method <ArrowRight className="h-3.5 w-3.5" />
@@ -646,7 +691,7 @@ export const CartAndCheckoutDrawer: React.FC<CartAndCheckoutDrawerProps> = ({
                 ) : (
                   <button
                     type="button"
-                    disabled={isCheckingOut}
+                    disabled={isCheckingOut || !quote || Boolean(quote.couponError)}
                     onClick={() => void handleConfirmOrder()}
                     className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-terracotta bg-terracotta py-3 text-xs font-medium text-white disabled:opacity-60 transition"
                   >

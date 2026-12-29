@@ -30,7 +30,7 @@ import { ImageDisclosureModal } from './ImageDisclosureModal';
 import { ThemeToggle } from './ThemeToggle';
 import { Eyebrow, PillButton } from './ui/editorial';
 import { AccountAndWishlistView } from './storefront/AccountAndWishlistView';
-import { CartAndCheckoutDrawer, CartEntry } from './storefront/CartAndCheckoutDrawer';
+import { CartAndCheckoutDrawer, CartEntry, cartKey, CheckoutPayload, toOrderItems } from './storefront/CartAndCheckoutDrawer';
 import { EditorialProductCard } from './storefront/EditorialProductCard';
 import { HeroSpotlightCard } from './storefront/HeroSpotlightCard';
 import { ProductDetailPage } from './storefront/ProductDetailPage';
@@ -45,9 +45,11 @@ import {
   storefrontStyle,
 } from './storefront/storefrontDesign';
 import {
+  CartChoice,
   extractAttributeValue,
   getPriceCents,
   getReviewStats,
+  getSellable,
   SavedAddress,
 } from './storefront/storefrontHelpers';
 
@@ -434,48 +436,40 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     setCatalogPage(1);
   };
 
-  const addToCart = (
-    product: ProductListing,
-    qty = 1,
-    selectedVariant?: string,
-    openDrawer = false
-  ) => {
-    const stock = product.stockQty ?? 0;
+  const addToCart = (product: ProductListing, qty = 1, choice: CartChoice = {}, openDrawer = false) => {
+    if (product.variants?.length && !choice.variantId) {
+      openProductDetail(product);
+      onToast('Choose an option first.');
+      return;
+    }
+    const { stock } = getSellable(product, choice.variantId);
     if (stock <= 0) {
       onToast('This item is currently sold out.');
       return;
     }
 
-    setCart((prev) => {
-      const existing = prev.find((c) => c.product.id === product.id);
-      if (existing) {
-        const nextQty = Math.min(stock, existing.quantity + qty);
-        if (existing.quantity >= stock) {
-          onToast(`Maximum available stock (${stock}) already in bag.`);
-          return prev;
-        }
-        return prev.map((c) =>
-          c.product.id === product.id
-            ? { ...c, quantity: nextQty, selectedVariant: selectedVariant || c.selectedVariant }
-            : c
-        );
-      }
-      return [...prev, { product, quantity: Math.min(stock, Math.max(1, qty)), selectedVariant }];
-    });
+    const key = cartKey({ product, ...choice });
+    const inBag = cart.find((c) => cartKey(c) === key)?.quantity || 0;
+    if (inBag >= stock) {
+      onToast(`Maximum available stock (${stock}) already in bag.`);
+      return;
+    }
+    setCart((prev) =>
+      prev.some((c) => cartKey(c) === key)
+        ? prev.map((c) => (cartKey(c) === key ? { ...c, product, quantity: Math.min(stock, c.quantity + qty) } : c))
+        : [...prev, { product, quantity: Math.min(stock, Math.max(1, qty)), ...choice }]
+    );
 
     onToast(`Added "${product.generatedTitle.slice(0, 32)}" to bag.`);
     if (openDrawer) setIsCartOpen(true);
   };
 
-  const updateCartQty = (productId: string, delta: number) => {
+  const updateCartQty = (key: string, delta: number) => {
     setCart((prev) =>
       prev
-        .map((c) => {
-          if (c.product.id !== productId) return c;
-          const maxStock = c.product.stockQty ?? 0;
-          const nextQty = Math.min(maxStock, c.quantity + delta);
-          return { ...c, quantity: nextQty };
-        })
+        .map((c) =>
+          cartKey(c) === key ? { ...c, quantity: Math.min(getSellable(c.product, c.variantId).stock, c.quantity + delta) } : c
+        )
         .filter((c) => c.quantity > 0)
     );
   };
@@ -504,19 +498,13 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handlePlaceOrder = async (payload: {
-    shippingName: string;
-    shippingAddress: string;
-    customerEmail?: string;
-  }) => {
+  const handlePlaceOrder = async (payload: CheckoutPayload): Promise<boolean> => {
     setCheckoutError(null);
     setIsCheckingOut(true);
     try {
       const order = await api.placeOrder({
-        items: cart.map((c) => ({ productId: c.product.id, quantity: c.quantity })),
-        shippingName: payload.shippingName,
-        shippingAddress: payload.shippingAddress,
-        customerEmail: payload.customerEmail,
+        ...payload,
+        items: toOrderItems(cart),
         autoFulfill: true,
       });
       setCart([]);
@@ -524,8 +512,10 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
       setPage('account');
       onOrderPlaced(order);
       onToast(`Order ${order.id} confirmed.`);
+      return true;
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : 'Checkout failed.');
+      return false;
     } finally {
       setIsCheckingOut(false);
     }
@@ -1571,7 +1561,7 @@ export const UserStorefrontView: React.FC<UserStorefrontViewProps> = ({
             </div>
             <p className="text-xs leading-relaxed text-muted">
               {policyModal === 'shipping'
-                ? 'Orders dispatch within 24–48 business hours. Complimentary standard shipping applies on orders over ₹2,999. Unused items in original packaging are eligible for 14-day returns.'
+                ? 'Orders dispatch within 24–48 business hours. Your bag shows the shipping price and when delivery is free. Unused items in original packaging are eligible for 14-day returns.'
                 : policyModal === 'privacy'
                 ? 'Catalog Genius stores only account credentials and order delivery details necessary to fulfill your purchases.'
                 : 'Product photography carries per-image AI transparency metadata reflecting image provenance and real stored stock.'}

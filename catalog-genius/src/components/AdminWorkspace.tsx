@@ -37,6 +37,7 @@ import {
   RightsConfirmation,
   SellerDeclarationOption,
 } from '../types/catalog';
+import { StockField } from './StockField';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
 import { ActivityHistoryCard } from './ActivityHistoryCard';
 import { AdminBulkCreateStudio } from './AdminBulkCreateStudio';
@@ -743,21 +744,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                           </td>
 
                           <td className="px-3 py-3">
-                            <input
-                              type="number"
-                              min={0}
-                              defaultValue={p.stockQty ?? 1}
-                              onBlur={(e) => {
-                                const qty = Math.max(0, Number(e.target.value) || 0);
-                                if (qty !== (p.stockQty ?? 0)) {
-                                  onQuickUpdateProduct(
-                                    p.id,
-                                    { stockQty: qty },
-                                    `Updated stock to ${qty}.`
-                                  );
-                                }
-                              }}
-                              className="w-14 rounded-lg border border-line px-2 py-1 font-mono text-xs font-medium"
+                            <StockField
+                              product={p}
+                              onSave={(stockQty) =>
+                                onQuickUpdateProduct(p.id, { stockQty }, stockQty === null ? 'Removed the stock count.' : `Updated stock to ${stockQty}.`)
+                              }
+                              className="w-20 rounded-lg border border-line px-2 py-1 font-mono text-xs font-medium"
                             />
                           </td>
 

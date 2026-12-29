@@ -1,4 +1,3 @@
-import { parsePrice, resolvePriceCents } from '../../shared/price.mjs';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
@@ -23,11 +22,11 @@ import {
   MarketplaceStyleId,
   ProductImage,
   ProductListing,
-  ProductVariant,
   RightsConfirmation,
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminImageProcessingPanel } from './AdminImageProcessingPanel';
+import { VariantEditor } from './VariantEditor';
 import { AdminListingBuilder } from './AdminListingBuilder';
 import { AdminProductStudio } from './AdminProductStudio';
 
@@ -159,9 +158,6 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
     photosLeftOut: Array<{ name: string; reason: string }>;
   } | null>(null);
 
-  const [newVariantOpt, setNewVariantOpt] = useState('');
-  const [newVariantSku, setNewVariantSku] = useState('');
-  const [newVariantPrice, setNewVariantPrice] = useState('');
   const [importUrl, setImportUrl] = useState('');
   const [importingUrl, setImportingUrl] = useState(false);
   const [importNote, setImportNote] = useState('');
@@ -308,27 +304,6 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
     } finally {
       setBatchRunning(false);
     }
-  };
-
-  const handleAddVariant = () => {
-    if (!activeListing || !newVariantOpt.trim()) return;
-    const variantPrice = newVariantPrice.trim() ? parsePrice(newVariantPrice) : null;
-    if (variantPrice && !variantPrice.ok) {
-      onToast(variantPrice.error);
-      return;
-    }
-    const nextVar: ProductVariant = {
-      id: `var-${Date.now()}`,
-      option1Name: 'Option',
-      option1Value: newVariantOpt.trim(),
-      sku: newVariantSku.trim() || `${activeListing.sku || activeListing.id}-${(activeListing.variants?.length || 0) + 1}`,
-      priceCents: variantPrice?.paise || resolvePriceCents(activeListing) || undefined,
-      stockQty: activeListing.stockQty ?? 5,
-    };
-    onChangeField('variants', [...(activeListing.variants || []), nextVar]);
-    setNewVariantOpt('');
-    setNewVariantSku('');
-    setNewVariantPrice('');
   };
 
   const referencePhotos = useMemo(
@@ -619,66 +594,11 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                   </label>
                 </div>
 
-                {/* Variants Editor */}
-                <div className="border-t border-line pt-3 space-y-2.5 text-xs">
-                  <div className="font-medium text-espresso">
-                    Shopify / WooCommerce Variants ({activeListing.variants?.length || 0})
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      type="text"
-                      value={newVariantOpt}
-                      onChange={(e) => setNewVariantOpt(e.target.value)}
-                      placeholder="Variant value (e.g., Medium / Obsidian)"
-                      className="rounded-lg border border-line px-2.5 py-1.5 text-xs"
-                    />
-                    <input
-                      type="text"
-                      value={newVariantSku}
-                      onChange={(e) => setNewVariantSku(e.target.value)}
-                      placeholder="Variant SKU (optional)"
-                      className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-mono"
-                    />
-                    <input
-                      type="text"
-                      value={newVariantPrice}
-                      onChange={(e) => setNewVariantPrice(e.target.value)}
-                      placeholder="Price ₹ (optional)"
-                      className="rounded-lg w-28 border border-line px-2.5 py-1.5 text-xs font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddVariant}
-                      className="rounded-full border border-terracotta bg-terracotta px-3 py-1.5 text-xs font-medium text-white"
-                    >
-                      Add Variant
-                    </button>
-                  </div>
-                  {(activeListing.variants || []).length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {(activeListing.variants || []).map((v) => (
-                        <span
-                          key={v.id}
-                          className="rounded-full inline-flex items-center gap-2 border border-line bg-canvas px-2.5 py-1 text-[11px] text-espresso"
-                        >
-                          {v.option1Value} ({v.sku})
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onChangeField(
-                                'variants',
-                                (activeListing.variants || []).filter((x) => x.id !== v.id)
-                              )
-                            }
-                            className="text-muted hover:text-espresso"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <VariantEditor
+                  key={activeListing.id}
+                  listing={activeListing}
+                  onChange={(variants) => onChangeField('variants', variants)}
+                />
               </div>
 
               <AdminListingBuilder
@@ -1114,7 +1034,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     <p className="font-mono text-[11px] text-espresso">
                       WooCommerce Product • Type:{' '}
                       {activeListing.variants?.length ? 'variable' : 'simple'} • SKU:{' '}
-                      {activeListing.sku || activeListing.id} • Regular Price:{' '}
+                      {activeListing.sku || 'none'} • Regular Price:{' '}
                       {activeListing.askingPrice} • Categories: {activeListing.generatedCategory}
                     </p>
                   )}

@@ -19,6 +19,7 @@ import {
   Truck,
   ZoomIn,
 } from 'lucide-react';
+import { brandOf, variantTable, type VariantRow } from '../../../shared/productModel.mjs';
 import { api, formatCents } from '../../api/client';
 import {
   AuthUser,
@@ -34,12 +35,13 @@ import { EditorialProductCard } from './EditorialProductCard';
 import { ProvenanceSealCard } from './ProvenanceSealCard';
 import { useStorefrontDesign } from './storefrontDesign';
 import {
+  CartChoice,
   extractAttributeList,
-  extractAttributeValue,
   getCompareAtCents,
   getDiscountPercent,
   getPriceCents,
   getReviewStats,
+  getSellable,
 } from './storefrontHelpers';
 
 interface ProductDetailPageProps {
@@ -50,7 +52,7 @@ interface ProductDetailPageProps {
   wishlistIds: string[];
   onBack: () => void;
   onSelectProduct: (p: ProductListing) => void;
-  onAddToCart: (p: ProductListing, quantity: number, variant?: string, openDrawer?: boolean) => void;
+  onAddToCart: (p: ProductListing, quantity: number, choice?: CartChoice, openDrawer?: boolean) => void;
   onToggleWishlist: (p: ProductListing) => void;
   onOpenDisclosure: (p: ProductListing, img: ProductImage) => void;
   onToast: (msg: string) => void;
@@ -108,9 +110,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const [colorToneIdx, setColorToneIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
 
-  const sizes = extractAttributeList(product, /size|dimension/i);
-  const colors = extractAttributeList(product, /colou?r|finish|tone/i);
-  const brand = extractAttributeValue(product, /brand|maker|artisan|vendor/i);
+  // Variants decide what can be bought. Older products only list sizes and colours as details.
+  const table = React.useMemo(() => variantTable(product), [product]);
+  const hasVariants = table.options.length > 0;
+  const sizes = hasVariants ? [] : extractAttributeList(product, /size|dimension/i);
+  const colors = hasVariants ? [] : extractAttributeList(product, /colou?r|finish|tone/i);
+  const brand = brandOf(product);
+  const firstInStock = (list = table.variants) =>
+    list.find((v) => getSellable(product, v.id || undefined).stock > 0) || list[0];
+  const [variantId, setVariantId] = useState<string | null>(() => firstInStock()?.id ?? null);
+  const chosen = hasVariants ? table.variants.find((v) => v.id === variantId) || firstInStock() : null;
 
   const [selectedSize, setSelectedSize] = useState<string>(sizes[0] || '');
   const [selectedColor, setSelectedColor] = useState<string>(colors[0] || '');
@@ -138,6 +147,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   useEffect(() => {
     setPhotoIdx(0);
     setQuantity(1);
+    setVariantId(firstInStock()?.id ?? null);
     setZoomed(false);
     setSpinMode(false);
     setSpinDegrees(0);
@@ -218,10 +228,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     }
   };
 
-  const stock = product.stockQty ?? 0;
-  const priceCents = getPriceCents(product);
-  const compareAtCents = getCompareAtCents(product);
-  const discountPct = getDiscountPercent(product);
+  const { stock, priceCents } = getSellable(product, chosen?.id || undefined);
+  const ownPrice = !chosen || priceCents === getPriceCents(product);
+  const compareAtCents = ownPrice ? getCompareAtCents(product) : null;
+  const discountPct = ownPrice ? getDiscountPercent(product) : null;
   const isWishlisted = wishlistIds.includes(product.id);
   const displayedImages = spinMode ? orderedSpinImages : product.images;
   const activeImage = displayedImages[photoIdx] || displayedImages[0];
@@ -236,7 +246,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     : product.highlights || [];
   const reviewStats = getReviewStats(reviews);
 
-  const variantLabel = [selectedColor, selectedSize].filter(Boolean).join(' / ') || undefined;
+  const choice: CartChoice = chosen
+    ? { variantId: chosen.id || undefined, option: chosen.options.map((o) => o.value).join(' / ') }
+    : { option: [selectedSize, selectedColor].filter(Boolean).join(' / ') || undefined };
+
+  const chooseOption = (name: string, value: string) => {
+    const has = (v: VariantRow, n: string, x: string) => v.options.some((o) => o.name === n && o.value === x);
+    const matching = table.variants.filter((v) => has(v, name, value));
+    // Keeps the other options when that combination exists.
+    const same = matching.filter((v) => chosen?.options.every((o) => o.name === name || has(v, o.name, o.value)));
+    setVariantId(firstInStock(same.length ? same : matching)?.id ?? null);
+    setQuantity(1);
+  };
 
   const relatedProducts = allProducts
     .filter(
@@ -681,6 +702,38 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </ul>
           )}
 
+          {chosen && (
+            <div className="space-y-4 rounded-xl border border-line bg-surface p-4">
+              {table.options.map((option) => {
+                const current = chosen.options.find((o) => o.name === option.name)?.value;
+                return (
+                  <div key={option.name} className="space-y-2" role="group" aria-label={option.name}>
+                    <p className="text-[11px] font-medium uppercase tracking-widest text-espresso">
+                      {option.name}: <span className="text-muted">{current}</span>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {option.values.map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={current === value}
+                          onClick={() => chooseOption(option.name, value)}
+                          className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                            current === value
+                              ? 'border-line-strong bg-sandstone text-espresso'
+                              : 'border-line bg-canvas text-espresso hover:border-line-strong'
+                          }`}
+                        >
+                          {value}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Attribute Variant Selectors */}
           {(colors.length > 0 || sizes.length > 0) && (
             <div className="space-y-4 rounded-xl border border-line bg-surface p-4">
@@ -761,7 +814,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <button
                 type="button"
                 disabled={stock <= 0}
-                onClick={() => onAddToCart(product, quantity, variantLabel, false)}
+                onClick={() => onAddToCart(product, quantity, choice, false)}
                 className="flex-1 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-6 py-3 text-xs font-medium text-white hover:bg-terracotta-hover hover:border-terracotta-hover disabled:border-line disabled:bg-sandstone disabled:text-muted transition"
               >
                 <ShoppingBag className="h-4 w-4" />
@@ -783,7 +836,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             {stock > 0 && (
               <button
                 type="button"
-                onClick={() => onAddToCart(product, quantity, variantLabel, true)}
+                onClick={() => onAddToCart(product, quantity, choice, true)}
                 className="w-full rounded-full border border-line-strong bg-transparent py-3 text-xs font-medium text-espresso hover:border-line-strong hover:bg-sandstone transition"
               >
                 Buy now with express checkout
@@ -1082,7 +1135,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           <button
             type="button"
             disabled={stock <= 0}
-            onClick={() => onAddToCart(product, quantity, variantLabel, true)}
+            onClick={() => onAddToCart(product, quantity, choice, true)}
             className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-terracotta bg-terracotta px-5 py-2.5 text-xs font-medium text-white disabled:border-line disabled:bg-sandstone disabled:text-muted"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
