@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { formatPaise, parsePrice, resolvePriceCents } from '../../shared/price.mjs';
 import { HttpError } from '../httpError.mjs';
 import { assertRightsForPublishing } from './imageRights.mjs';
@@ -47,7 +48,8 @@ export function buildProductRecord(input = {}) {
     stockQty: typeof p.stockQty === 'number' && p.stockQty >= 0 ? Math.floor(p.stockQty) : 1,
     marketplace: String(p.marketplace || 'shopify'),
     tone: String(p.tone || 'balanced'),
-    images: Array.isArray(p.images) ? p.images : [],
+    // Every photo needs an ID: disclosures and credits are stored under it.
+    images: Array.isArray(p.images) ? p.images.map((img) => (img?.id ? img : { ...img, id: `img-${crypto.randomUUID()}` })) : [],
     generatedTitle: String(p.generatedTitle || 'New Product Listing'),
     generatedDescription: String(p.generatedDescription || ''),
     generatedCategory: String(p.generatedCategory ?? 'Featured Catalog'),

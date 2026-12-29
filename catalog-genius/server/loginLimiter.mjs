@@ -6,7 +6,7 @@ const MAX_PER_ADDRESS = 30;
 export function createMemoryCounters() {
   const entries = new Map();
   return {
-    async hit(key, windowMs) {
+    async hit(key, windowMs, amount = 1) {
       const now = Date.now();
       if (entries.size > 10_000) {
         for (const [k, v] of entries) if (v.resetAt <= now) entries.delete(k);
@@ -16,23 +16,23 @@ export function createMemoryCounters() {
         entry = { count: 0, resetAt: now + windowMs };
         entries.set(key, entry);
       }
-      entry.count += 1;
+      entry.count += amount;
       return { count: entry.count, retryAfterMs: entry.resetAt - now };
     },
     async clear(key) {
       entries.delete(key);
     },
-    async undo(key) {
+    async undo(key, amount = 1) {
       const entry = entries.get(key);
-      if (entry && entry.count > 0) entry.count -= 1;
+      if (entry) entry.count = Math.max(0, entry.count - amount);
     },
   };
 }
 
 const HIT_SCRIPT =
-  "local c = redis.call('INCR', KEYS[1]) if c == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end return c .. ':' .. redis.call('PTTL', KEYS[1])";
+  "local c = redis.call('INCRBY', KEYS[1], ARGV[2]) if redis.call('PTTL', KEYS[1]) < 0 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end return c .. ':' .. redis.call('PTTL', KEYS[1])";
 const UNDO_SCRIPT =
-  "if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end return 0";
+  "if tonumber(redis.call('GET', KEYS[1]) or '0') >= tonumber(ARGV[1]) then return redis.call('DECRBY', KEYS[1], ARGV[1]) end return 0";
 
 /** Shares counters between Vercel instances; if Redis fails, this instance still counts. */
 export function createRedisCounters(command, fallback) {
@@ -45,13 +45,13 @@ export function createRedisCounters(command, fallback) {
     }
   };
   return {
-    hit: orFallback(async (key, windowMs) => {
-      const reply = await command(['EVAL', HIT_SCRIPT, '1', key, String(windowMs)]);
+    hit: orFallback(async (key, windowMs, amount = 1) => {
+      const reply = await command(['EVAL', HIT_SCRIPT, '1', key, String(windowMs), String(amount)]);
       const [count, ttl] = String(reply).split(':').map(Number);
       return { count, retryAfterMs: Math.max(0, ttl) };
     }, 'hit'),
     clear: orFallback((key) => command(['DEL', key]), 'clear'),
-    undo: orFallback((key) => command(['EVAL', UNDO_SCRIPT, '1', key]), 'undo'),
+    undo: orFallback((key, amount = 1) => command(['EVAL', UNDO_SCRIPT, '1', key, String(amount)]), 'undo'),
   };
 }
 

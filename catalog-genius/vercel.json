@@ -1,4 +1,10 @@
 {
+  "functions": {
+    "api/queues/jobs.mjs": {
+      "maxDuration": 300,
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "catalog-jobs" }]
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",

@@ -1,4 +1,5 @@
 import type { StorefrontDesign } from '../../shared/storefrontDesign.mjs';
+import type { ApiKey, ApiUsage, ApiWorkspace, DeveloperOverview, McpServerInfo, NewApiKey } from '../types/developer';
 import {
   AdminImageDisclosureRecord,
   AdminUserRecord,
@@ -106,7 +107,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
         'API route not found (404). Please refresh the page and ensure the backend server is running.'
       );
     }
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw new Error(data.error?.message || data.error || `Request failed (${res.status})`);
   }
   return data as T;
 }
@@ -714,15 +715,57 @@ export const api = {
     });
   },
 
-  async getMcpServerInfo(): Promise<{
-    name: string;
-    version: string;
-    protocolVersion: string;
-    transport: string;
-    endpoint: string;
-    tools: Array<{ name: string; description: string }>;
-  }> {
-    return request('/api/mcp');
+  async getMcpServerInfo(): Promise<McpServerInfo> {
+    return request('/api/mcp/info');
+  },
+
+  async getOpenApi(): Promise<{ paths: Record<string, Record<string, { summary: string; description: string }>> }> {
+    return request('/api/v1/openapi.json');
+  },
+
+  async getDeveloperOverview(): Promise<DeveloperOverview> {
+    return request('/api/developer/overview');
+  },
+
+  async createApiWorkspace(name: string): Promise<{ workspace: ApiWorkspace }> {
+    return request('/api/developer/workspaces', { method: 'POST', body: JSON.stringify({ name }) });
+  },
+
+  async updateApiWorkspace(id: string, patch: { name?: string; dailyCredits?: number }): Promise<{ workspace: ApiWorkspace }> {
+    return request(`/api/developer/workspaces/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+  },
+
+  async resetApiWorkspace(id: string): Promise<{ ok: true }> {
+    return request(`/api/developer/workspaces/${id}/reset`, { method: 'POST', body: '{}' });
+  },
+
+  async getApiUsage(id: string): Promise<ApiUsage> {
+    return request(`/api/developer/workspaces/${id}/usage`);
+  },
+
+  async createApiKey(workspaceId: string, input: NewApiKey): Promise<{ key: ApiKey; secret: string }> {
+    return request(`/api/developer/workspaces/${workspaceId}/keys`, { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async rotateApiKey(id: string): Promise<{ key: ApiKey; secret: string }> {
+    return request(`/api/developer/keys/${id}/rotate`, { method: 'POST', body: '{}' });
+  },
+
+  async revokeApiKey(id: string): Promise<{ key: ApiKey }> {
+    return request(`/api/developer/keys/${id}/revoke`, { method: 'POST', body: '{}' });
+  },
+
+  /** Uses the pasted key instead of the login, exactly as an outside program would. */
+  async testApiKey(key: string): Promise<{ ok: boolean; text: string }> {
+    try {
+      const res = await fetch('/api/v1/products?limit=1', { credentials: 'omit', headers: { Authorization: `Bearer ${key}` } });
+      const data = await res.json();
+      return res.ok
+        ? { ok: true, text: `Connected. This workspace has ${data.total} products.` }
+        : { ok: false, text: `${data.error.message} (${data.error.code})` };
+    } catch {
+      return { ok: false, text: 'The API could not be reached. Check your connection and the key.' };
+    }
   },
 
   async smartMatchProducts(query: {

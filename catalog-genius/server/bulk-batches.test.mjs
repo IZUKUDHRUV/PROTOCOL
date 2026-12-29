@@ -203,6 +203,20 @@ for (const [name, start] of Object.entries(BACKENDS)) {
       }
     });
 
+    it('shows the image model the saved photos of an existing product', async () => {
+      const sku = newSku();
+      const first = await create([{ name: 'Tin', price: '7', sku, photos: [{ key: 'a', name: 'a.png' }] }], { mode: 'import' });
+      await addPhoto(first, 0, 'a', await png(7));
+      assert.equal((await run(first, 0)).item.status, 'done');
+      const again = await create([{ name: 'Tin', sku, duplicateAction: 'update' }], { mode: 'images' });
+      const { item } = await run(again, 0);
+      assert.equal(item.status, 'needs_review', JSON.stringify(item));
+      assert.equal(item.action, 'updated');
+      assert.equal(world.calls.image[0].contents.flatMap((c) => c.parts).filter((p) => p.inlineData).length, 1);
+      await discardAll(again);
+      assert.equal((await product(item.productId)).images.length, 1);
+    });
+
     it('finishes products 1 and 3 when product 2 fails, and a retry pays only for what it makes', async () => {
       world.refuse = 'Unlucky vase';
       const before = await credits();

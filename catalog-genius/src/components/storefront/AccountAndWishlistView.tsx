@@ -416,6 +416,9 @@ export const AccountAndWishlistView: React.FC<AccountAndWishlistViewProps> = ({
               <dd className="tabular-nums font-medium text-espresso">{orders.length}</dd>
             </div>
           </dl>
+          <a href="/developers" className="mr-4 text-xs text-terracotta-deep underline">
+            API access for developers
+          </a>
           {onLogout && (
             <button
               type="button"

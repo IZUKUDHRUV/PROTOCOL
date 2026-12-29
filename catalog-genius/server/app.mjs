@@ -14,7 +14,9 @@ import {
   handlePublicOverhaulRoute,
 } from './overhaulRoutes.mjs';
 import { handleDisclosureRoute, syncProductDisclosures } from './disclosureRoutes.mjs';
-import { getMcpDiscoveryMetadata, handleMcpJsonRpc } from './mcpServer.mjs';
+import { createPublicApi } from './api/publicApi.mjs';
+import { createDocuments } from './stateStore.mjs';
+import { createWorkflowServices, scopeStudioStore } from './studioWorkflowRoutes.mjs';
 import { createSqliteDisclosureStore } from './disclosureStore.mjs';
 import { getGmailConfigStatus, sendOrderStatusGmail } from './emailNotifier.mjs';
 import { runImageGenerationAgent } from './imageAgent.mjs';
@@ -161,7 +163,10 @@ export function createRequestHandler(db, options = {}) {
   const customDetector = options.disclosureDetector;
   const customVisionAssessor = options.visionAssessor;
   function getAuthenticatedUser(req) {
-    const token = getSessionToken(req);
+    return findSession(getSessionToken(req));
+  }
+
+  function findSession(token) {
     if (!token) return null;
 
     const row = db
@@ -283,6 +288,58 @@ export function createRequestHandler(db, options = {}) {
     return leftOut.length ? { ...saved, photosLeftOut: leftOut } : saved;
   }
 
+  function deleteProduct(productId) {
+    db.prepare('DELETE FROM products WHERE id = ?').run(productId);
+  }
+
+  async function changeOrder(orderId, change) {
+    const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+    if (!row) throw new HttpError(404, 'Order not found.', { code: 'ORDER_NOT_FOUND' });
+    const { order, emailResult } = await applyOrderStatusTransition({ order: rowToOrder(row), ...change });
+    const { id, userId, username, items, totalCents, shippingName, shippingAddress, status, createdAt, ...meta } = order;
+    db.prepare('UPDATE orders SET status = ?, metadata_json = ? WHERE id = ?').run(status, JSON.stringify(meta), orderId);
+    return { order, emailResult };
+  }
+
+  db.exec('CREATE TABLE IF NOT EXISTS api_documents (name TEXT PRIMARY KEY, value_json TEXT NOT NULL)');
+  const publicApi = createPublicApi({
+    documents: createDocuments({
+      local: {
+        read: (name) => db.prepare('SELECT value_json FROM api_documents WHERE name = ?').get(name)?.value_json,
+        write: (name, raw) => db.prepare('INSERT OR REPLACE INTO api_documents (name, value_json) VALUES (?, ?)').run(name, raw),
+      },
+    }),
+    counters: createMemoryCounters(),
+    mediaStorage: studioMediaStorage,
+    geminiService: studioGeminiService,
+    network: options.workflowServices?.network,
+    getSessionUser: async (token) => findSession(token)?.user || null,
+    async getUser(id) {
+      const row = db.prepare('SELECT id, username, display_name, role FROM users WHERE id = ?').get(id);
+      return row ? { id: row.id, username: row.username, displayName: row.display_name, role: row.role } : null;
+    },
+    openLive: async (user) => ({
+      ...createWorkflowServices({
+        studioStore: scopeStudioStore(studioStore, user),
+        mediaStorage: studioMediaStorage,
+        geminiService: studioGeminiService,
+        disclosureStore,
+        workflowStore,
+        createProduct: (input, opts) => createProduct(input, user, opts),
+        updateProduct: (id, patch) => updateProduct(id, patch, user),
+        ...options.workflowServices,
+      }),
+      listProducts: async () => db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
+      getProduct: async (id) => {
+        const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+        return row ? rowToProduct(row) : null;
+      },
+      deleteProduct,
+      listOrders: async () => db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all().map(rowToOrder),
+      setOrderStatus: async (id, change) => (await changeOrder(id, change)).order,
+    }),
+  });
+
   return async function handleRequest(req, res) {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const path = url.pathname;
@@ -297,6 +354,13 @@ export function createRequestHandler(db, options = {}) {
           geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
         });
       }
+
+      const handledByApi = await publicApi.handle(req, res, {
+        pathName: path,
+        searchParams: url.searchParams,
+        getWebsiteUser: async () => getAuthenticatedUser(req)?.user || null,
+      });
+      if (handledByApi) return;
 
       // ---- AUTHENTICATION ----
       if (method === 'GET' && path === '/api/auth/session') {
@@ -448,24 +512,6 @@ export function createRequestHandler(db, options = {}) {
           customDetector,
         });
         if (handled) return;
-      }
-
-      if (path === '/api/mcp') {
-        if (method === 'GET') {
-          const proto = String(req.headers?.['x-forwarded-proto'] || 'http').split(',')[0].trim();
-          const host = String(req.headers?.['x-forwarded-host'] || req.headers?.host || '').split(',')[0].trim();
-          return sendJson(res, 200, getMcpDiscoveryMetadata(host ? `${proto}://${host}` : ''));
-        }
-        if (method === 'POST') {
-          const optionalAuth = getAuthenticatedUser(req);
-          const rpcPayload = await readJsonBody(req);
-          const rpcRes = await handleMcpJsonRpc(rpcPayload, {
-            user: optionalAuth?.user || null,
-            listAllProducts: async () =>
-              db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
-          });
-          return sendJson(res, rpcRes.status, rpcRes.body);
-        }
       }
 
       if (method === 'GET' && path === '/api/auth/google/status') {
@@ -951,7 +997,7 @@ export function createRequestHandler(db, options = {}) {
         }
 
         if (method === 'DELETE') {
-          db.prepare('DELETE FROM products WHERE id = ?').run(productId);
+          deleteProduct(productId);
           return sendJson(res, 200, { ok: true });
         }
       }
@@ -1086,25 +1132,14 @@ export function createRequestHandler(db, options = {}) {
         if (nextStatus !== undefined && !['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(nextStatus)) {
           return sendJson(res, 400, { error: 'Invalid order status.' });
         }
-        const existingRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-        if (!existingRow) {
-          return sendJson(res, 404, { error: 'Order not found.' });
-        }
-        const { order: updated, emailResult } = await applyOrderStatusTransition({
-          order: rowToOrder(existingRow),
+        const changed = await changeOrder(orderId, {
           nextStatus,
           note: body.note ? String(body.note).slice(0, 240) : undefined,
           autoFulfill: typeof body.autoFulfill === 'boolean' ? body.autoFulfill : undefined,
           customerEmail: body.customerEmail,
           automated: false,
         });
-        const { id, userId, username, items, totalCents, shippingName, shippingAddress, status, createdAt, ...meta } = updated;
-        db.prepare('UPDATE orders SET status = ?, metadata_json = ? WHERE id = ?').run(
-          status,
-          JSON.stringify(meta),
-          orderId
-        );
-        return sendJson(res, 200, { order: updated, emailResult });
+        return sendJson(res, 200, changed);
       }
 
       // ---- ADMIN USER MANAGEMENT ----
