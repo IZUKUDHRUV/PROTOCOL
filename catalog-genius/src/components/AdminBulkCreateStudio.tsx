@@ -471,7 +471,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
               {batches.searchConfigured && (
                 <label className="flex items-center gap-2 py-2">
                   <input type="checkbox" className="accent-terracotta" checked={findReferences} disabled={busy} onChange={(e) => setFindReferences(e.target.checked)} />
-                  Search the web for reference photos
+                  Search the web for reference photos with Steel.dev
                 </label>
               )}
             </>
@@ -516,7 +516,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ product
             <Globe className="h-4 w-4" /> Automatic Product Reference Discovery
           </h3>
           <p className="text-xs text-muted">
-            Search permitted product sources or paste an official brand/retailer product URL to retrieve reference photos and metadata before generation.
+            Steel.dev searches permitted product sources. You can also paste an official brand/retailer product URL to retrieve reference photos and metadata before generation.
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-3 text-xs">

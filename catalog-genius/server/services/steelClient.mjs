@@ -83,20 +83,20 @@ export function toSteelError(err) {
   const status = err?.status;
   const code = err?.error?.code || err?.error?.error?.code || '';
   if (err?.name === 'TimeoutError' || err instanceof Steel.APIConnectionTimeoutError) {
-    return problem(504, 'STEEL_TIMEOUT', 'Steel did not finish the page in time.');
+    return problem(504, 'STEEL_TIMEOUT', 'Steel.dev did not finish the page in time.');
   }
-  if (!status) return problem(502, 'STEEL_NETWORK_ERROR', 'Steel could not be reached.');
+  if (!status) return problem(502, 'STEEL_NETWORK_ERROR', 'Steel.dev could not be reached.');
   if (status === 402 || code === 'account_suspended') {
-    return problem(429, 'STEEL_QUOTA_EXHAUSTED', 'The Steel account has no credit left. Check its billing page.');
+    return problem(429, 'STEEL_QUOTA_EXHAUSTED', 'The Steel.dev account has no credit left. Check its billing page.');
   }
   if (status === 401 || code === 'invalid_api_key' || code === 'missing_api_key') {
-    return problem(502, 'STEEL_AUTH_ERROR', 'Steel refused the API key. Check STEEL_API_KEY.');
+    return problem(502, 'STEEL_AUTH_ERROR', 'Steel.dev refused the API key. Check STEEL_API_KEY.');
   }
-  if (status === 403) return problem(502, 'STEEL_AUTH_ERROR', 'Steel does not allow this for the account behind STEEL_API_KEY.');
-  if (status === 429) return problem(429, 'STEEL_RATE_LIMITED', 'Steel is getting too many requests. Try again in a minute.');
-  if (status === 422 || status === 400) return problem(422, 'STEEL_BAD_PAGE', 'Steel could not open that address.');
-  if (status === 504 || status === 408) return problem(504, 'STEEL_TIMEOUT', 'Steel did not finish the page in time.');
-  return problem(502, 'STEEL_UNAVAILABLE', 'Steel is temporarily unavailable.');
+  if (status === 403) return problem(502, 'STEEL_AUTH_ERROR', 'Steel.dev does not allow this for the account behind STEEL_API_KEY.');
+  if (status === 429) return problem(429, 'STEEL_RATE_LIMITED', 'Steel.dev is getting too many requests. Try again in a minute.');
+  if (status === 422 || status === 400) return problem(422, 'STEEL_BAD_PAGE', 'Steel.dev could not open that address.');
+  if (status === 504 || status === 408) return problem(504, 'STEEL_TIMEOUT', 'Steel.dev did not finish the page in time.');
+  return problem(502, 'STEEL_UNAVAILABLE', 'Steel.dev is temporarily unavailable.');
 }
 
 const RETRYABLE = new Set(['STEEL_UNAVAILABLE', 'STEEL_NETWORK_ERROR', 'STEEL_RATE_LIMITED']);
@@ -127,7 +127,7 @@ export function createSteelClient({
 } = {}) {
   function connect() {
     const steelAPIKey = getApiKey();
-    if (!steelAPIKey) throw problem(503, 'STEEL_NOT_CONFIGURED', 'Steel is not configured. Set STEEL_API_KEY on the server.');
+    if (!steelAPIKey) throw problem(503, 'STEEL_NOT_CONFIGURED', 'Steel.dev is not configured. Set STEEL_API_KEY on the server.');
     return new Steel({ steelAPIKey, fetch: fetchImpl, maxRetries: 0 });
   }
 
@@ -142,7 +142,7 @@ export function createSteelClient({
         return result;
       } catch (raw) {
         signal?.throwIfAborted();
-        const err = timeout.aborted ? problem(504, 'STEEL_TIMEOUT', 'Steel did not finish the page in time.') : toSteelError(raw);
+        const err = timeout.aborted ? problem(504, 'STEEL_TIMEOUT', 'Steel.dev did not finish the page in time.') : toSteelError(raw);
         log({ kind, host, ok: false, code: err.code, ms: Date.now() - startedAt });
         const delay = retryDelay(raw, retryBaseMs * attempt);
         if (!RETRYABLE.has(err.code) || attempt >= attempts || delay > MAX_WAIT_MS) throw err;

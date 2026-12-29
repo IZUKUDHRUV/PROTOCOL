@@ -396,9 +396,9 @@ export const WorkflowForm: React.FC<{
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={findReferences} onChange={(e) => setFindReferences(e.target.checked)} className="mt-0.5 accent-terracotta" />
             <span>
-              Search the web for reference photos
+              Search the web for reference photos with Steel.dev
               {searchConfigured === false && (
-                <span className="block text-muted">Photo search is not set up yet, so this step will be skipped.</span>
+                <span className="block text-muted">Steel.dev is not set up yet, so this step will be skipped.</span>
               )}
             </span>
           </label>
