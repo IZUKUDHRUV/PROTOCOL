@@ -83,7 +83,7 @@ export const SourceCard: React.FC<{ source: WorkflowSource; used: boolean; child
 export const ResearchLog: React.FC<{ research: WorkflowResearch }> = ({ research }) => (
   <details className="text-xs">
     <summary className="cursor-pointer font-medium text-espresso">
-      Where we looked: {research.sources.length} {research.sources.length === 1 ? 'step' : 'steps'}, {research.scrapes} {research.scrapes === 1 ? 'page' : 'pages'} opened
+      Where we looked: {research.sources.length} {research.sources.length === 1 ? 'step' : 'steps'}, {research.scrapes} {research.scrapes === 1 ? 'page' : 'pages'} opened with Steel.dev
     </summary>
     <ul className="mt-2 space-y-1 text-muted">
       {research.sources.map((s, i) => (

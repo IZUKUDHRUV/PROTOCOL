@@ -77,7 +77,7 @@ const SERVICES = {
     routes: [/^\/api\/admin\/references\/discover$/],
     async test() {
       await referenceResearch.test({ signal: AbortSignal.timeout(45_000) });
-      return 'Steel opened a test page and returned its content.';
+      return 'Steel.dev opened a test page and returned its content.';
     },
   },
   web_importer: { settings: [], tools: ['import_product_from_url'], routes: [/^\/api\/admin\/import-url$/] },
@@ -117,7 +117,7 @@ export async function testIntegration(id, fetchFn = globalThis.fetch) {
   }
 }
 
-const NAMES = { shopify: 'Shopify', woocommerce: 'WooCommerce', gemini_studio: 'Gemini', steel: 'Steel', web_importer: 'The product importer' };
+const NAMES = { shopify: 'Shopify', woocommerce: 'WooCommerce', gemini_studio: 'Gemini', steel: 'Steel.dev', web_importer: 'The product importer' };
 const refuseOff = (id) => new HttpError(403, `${NAMES[id]} is switched off under MCP & Connectors.`, { code: 'INTEGRATION_OFF' });
 
 export const isResearchOff = (platform) => isOff(platform, 'steel');

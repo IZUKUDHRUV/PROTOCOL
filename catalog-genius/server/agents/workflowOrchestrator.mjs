@@ -375,7 +375,7 @@ function createSteps({ run, studio, copyright, save, emit }) {
       if (!wantsReferences(workflow)) return { status: 'skipped', detail: 'You turned off the search for reference photos.' };
       if (!run.services.referenceResearch.isConfigured()) {
         run.warn('Photo search is not set up, so no reference photos were searched for.');
-        return { status: 'skipped', detail: 'Photo search (Steel) is not set up on the server.' };
+        return { status: 'skipped', detail: 'Photo search (Steel.dev) is not set up on the server.' };
       }
       try {
         const { found, kept } = await studio.discoverReferences();

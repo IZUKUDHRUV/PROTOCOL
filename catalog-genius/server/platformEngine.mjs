@@ -103,7 +103,7 @@ export const DEFAULT_MCP_INTEGRATIONS = [
   },
   {
     id: 'steel',
-    name: 'Steel Product Research',
+    name: 'Steel.dev Product Research',
     category: 'AI Generation',
     enabled: true,
     description: 'Opens brand and shop pages in a cloud browser to find reference photos and product facts.',
