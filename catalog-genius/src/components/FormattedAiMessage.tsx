@@ -37,15 +37,6 @@ function renderInline(text: string): React.ReactNode[] {
   return parts;
 }
 
-export function stripMarkdownForPlainCopy(text: string): string {
-  return String(text || '')
-    .replace(/^#{1,4}\s+/gm, '')
-    .replace(/^>\s?/gm, '')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .trim();
-}
-
 export const FormattedAiMessage: React.FC<{ text: string }> = ({ text }) => {
   const lines = String(text || '')
     .replace(/\r\n/g, '\n')

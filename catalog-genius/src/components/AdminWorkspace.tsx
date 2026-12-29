@@ -12,7 +12,6 @@ import {
   Layers,
   LayoutGrid,
   Menu,
-  MessageSquareText,
   Package,
   Plug,
   Plus,
@@ -43,8 +42,6 @@ import { ActivityHistoryCard } from './ActivityHistoryCard';
 import { AdminBulkCreateStudio } from './AdminBulkCreateStudio';
 import { AdminIntegrationsPanel, AdminSettingsPanel } from './AdminIntegrationsAndSettings';
 import { AdminPricingCreditsPanel } from './AdminPricingCreditsPanel';
-import { AdminReviewChatPanel } from './AdminReviewChatPanel';
-import { AdminTransparencyPanel } from './AdminTransparencyPanel';
 import { AdminUnifiedStudio, UnifiedStudioStep } from './AdminUnifiedStudio';
 import { ShopifyExportModal } from './ShopifyExportModal';
 import { isUnconfirmed } from '../utils/imageRights';
@@ -60,8 +57,6 @@ export type AdminTab =
   | 'product-studio'
   | 'image-processing'
   | 'catalog'
-  | 'transparency'
-  | 'review-chat'
   | 'storefront'
   | 'shopify-export'
   | 'integrations'
@@ -93,7 +88,6 @@ interface AdminWorkspaceProps {
   onDeleteUser: (userId: number) => void;
   onCreateProductWithImage: (promptText: string, image: ProductImage) => void;
   onProductUpdated: (product: ProductListing) => void;
-  onRefreshDisclosures: () => void;
   onOrderPlaced: (order: Order) => void;
   onToast: (msg: string) => void;
   isGenerating: boolean;
@@ -126,7 +120,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onDeleteUser,
   onCreateProductWithImage,
   onProductUpdated,
-  onRefreshDisclosures,
   onOrderPlaced,
   onToast,
   isGenerating,
@@ -145,7 +138,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     onConfirm: () => Promise<void> | void;
   } | null>(null);
   const [isExportOpen, setIsExportOpen] = useState(false);
-  const [trustSubView, setTrustSubView] = useState<'disclosures' | 'review-ai'>('disclosures');
 
   const isStudioHubOpen =
     activeTab === 'studio-hub' ||
@@ -246,7 +238,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     { id: 'studio-hub', label: 'AI Image Studio', Icon: Sparkles },
     { id: 'bulk-create', label: 'Bulk AI Studio', Icon: Layers },
     { id: 'catalog', label: 'Product Catalog', Icon: Package },
-    { id: 'transparency', label: 'Authenticity Lab', Icon: ShieldCheck },
     { id: 'storefront', label: 'Storefront Preview', Icon: Store },
     { id: 'shopify-export', label: 'Shopify & Woo', Icon: FileSpreadsheet },
     { id: 'integrations', label: 'MCP & Connectors', Icon: Plug },
@@ -258,8 +249,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     navItems.find(
       (item) =>
         item.id === activeTab ||
-        (item.id === 'studio-hub' && isStudioHubOpen) ||
-        (item.id === 'transparency' && activeTab === 'review-chat')
+        (item.id === 'studio-hub' && isStudioHubOpen)
     ) || navItems[0];
 
   return (
@@ -292,8 +282,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           {navItems.map(({ id, label, Icon }) => {
             const active =
               activeTab === id ||
-              (id === 'studio-hub' && isStudioHubOpen) ||
-              (id === 'transparency' && activeTab === 'review-chat');
+              (id === 'studio-hub' && isStudioHubOpen);
             return (
               <button
                 key={id}
@@ -321,8 +310,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           {navItems.map(({ id, label, Icon }) => {
             const active =
               activeTab === id ||
-              (id === 'studio-hub' && isStudioHubOpen) ||
-              (id === 'transparency' && activeTab === 'review-chat');
+              (id === 'studio-hub' && isStudioHubOpen);
             return (
               <button
                 key={id}
@@ -424,7 +412,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           </div>
 
           {/* Primary Pipeline Quick Actions */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => onChangeTab('studio-hub')}
@@ -442,27 +430,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onChangeTab('transparency')}
-              className="cg-btn flex items-center justify-between rounded-xl border border-line bg-surface p-4 text-left hover:border-terracotta"
-            >
-              <div>
-                <p className="font-serif text-base font-medium tracking-tight text-espresso">
-                  2. Authenticity &amp; Forensics Lab
-                </p>
-                <p className="mt-0.5 text-xs text-muted">
-                  Heatmaps, C2PA, compression &amp; Review Copilot
-                </p>
-              </div>
-              <ArrowUpRight className="h-4 w-4 text-terracotta-deep shrink-0" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
               onClick={() => onChangeTab('shopify-export')}
               className="cg-btn flex items-center justify-between rounded-xl border border-line bg-surface p-4 text-left hover:border-terracotta"
             >
               <div>
                 <p className="font-serif text-base font-medium tracking-tight text-espresso">
-                  3. Export to Shopify &amp; Woo
+                  2. Export to Shopify &amp; Woo
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
                   Validated 32-column CSV, Admin API &amp; ZIP bundle
@@ -905,59 +878,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         </div>
       )}
 
-      {/* AUTHENTICITY & TRUST (Forensics Lab + Disclosures + Customer Review AI) */}
-      {(activeTab === 'transparency' || activeTab === 'review-chat') && (
-        <div className="space-y-4">
-          <div className="rounded-xl flex flex-wrap items-center gap-2 border border-line bg-surface p-2">
-            <button
-              type="button"
-              onClick={() => {
-                setTrustSubView('disclosures');
-                onChangeTab('transparency');
-              }}
-              className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium ${
-                activeTab !== 'review-chat' && trustSubView === 'disclosures'
-                  ? 'border-line-strong bg-sandstone text-espresso'
-                  : 'border-line bg-canvas text-muted hover:text-espresso'
-              }`}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Forensics Lab &amp; Image Disclosures
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTrustSubView('review-ai');
-                onChangeTab('review-chat');
-              }}
-              className={`rounded-full inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium ${
-                activeTab === 'review-chat' || trustSubView === 'review-ai'
-                  ? 'border-line-strong bg-sandstone text-espresso'
-                  : 'border-line bg-canvas text-muted hover:text-espresso'
-              }`}
-            >
-              <MessageSquareText className="h-3.5 w-3.5" />
-              Customer Review AI Copilot
-            </button>
-          </div>
-
-          {activeTab === 'review-chat' || trustSubView === 'review-ai' ? (
-            <AdminReviewChatPanel
-              products={products}
-              orders={orders}
-              onToast={onToast}
-            />
-          ) : (
-            <AdminTransparencyPanel
-              products={products}
-              onProductUpdated={onProductUpdated}
-              onDisclosureUpdated={onRefreshDisclosures}
-              onToast={onToast}
-            />
-          )}
-        </div>
-      )}
-
       {/* SHOPIFY & WOOCOMMERCE EXPORT MODULE */}
       {activeTab === 'shopify-export' && (
         <ShopifyExportModule
@@ -1016,7 +936,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             onSelectProduct(p.id);
             onChangeTab('builder');
           }}
-          onOpenLedgerAdmin={() => onChangeTab('transparency')}
           onToast={onToast}
         />
       )}

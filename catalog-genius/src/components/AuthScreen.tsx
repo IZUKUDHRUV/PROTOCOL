@@ -35,7 +35,7 @@ const SHOWCASE_SLIDES = [
       'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1400&q=80',
   },
   {
-    badge: 'AI Transparency Lab',
+    badge: 'AI Transparency',
     headline: 'Every image carries clear, verifiable origin disclosure.',
     quote:
       'Shoppers inspect per-image AI labels, provenance credentials, and forensic evidence—building real trust on every storefront.',

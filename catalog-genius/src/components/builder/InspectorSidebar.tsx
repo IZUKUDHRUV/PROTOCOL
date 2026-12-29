@@ -22,7 +22,6 @@ interface InspectorSidebarProps {
   onChange: (patch: Partial<StorefrontDesign>) => void;
   product: ProductListing | null;
   onEditProduct: (product: ProductListing) => void;
-  onOpenLedgerAdmin: () => void;
 }
 
 export const InspectorSidebar: React.FC<InspectorSidebarProps> = ({
@@ -31,7 +30,6 @@ export const InspectorSidebar: React.FC<InspectorSidebarProps> = ({
   onChange,
   product,
   onEditProduct,
-  onOpenLedgerAdmin,
 }) => {
   const image = product?.images.find((i) => i.isPrimary) || product?.images[0];
   const disclosure = image
@@ -96,7 +94,6 @@ export const InspectorSidebar: React.FC<InspectorSidebarProps> = ({
               checked={design.badges.ledgerSeal}
               onChange={(ledgerSeal) => onChange({ badges: { ...design.badges, ledgerSeal } })}
             />
-            <PillButton onClick={onOpenLedgerAdmin}>Manage records</PillButton>
           </>
         )}
 

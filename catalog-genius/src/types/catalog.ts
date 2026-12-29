@@ -475,62 +475,6 @@ export interface AdminImageDisclosureRecord {
   updatedAt: string;
 }
 
-export interface ForensicsRegion {
-  row: number;
-  col: number;
-  xPct: number;
-  yPct: number;
-  wPct: number;
-  hPct: number;
-  intensity: number;
-  reason: string;
-}
-
-export interface ForensicsReport {
-  id?: string;
-  fileName: string;
-  mimeType: string;
-  byteSize: number;
-  width: number | null;
-  height: number | null;
-  classification:
-    | 'Likely authentic photograph'
-    | 'Likely AI-generated image'
-    | 'Potentially manipulated or partially AI-edited image'
-    | 'Inconclusive';
-  disclosureStatus: DisclosureStatusCode;
-  stockAssessment: {
-    status: 'Known stock match' | 'Possible stock match' | 'No verified stock match found' | 'Unable to verify';
-    note: string;
-  };
-  confidencePercent: number;
-  confidenceNote: string;
-  insufficientEvidenceWarning: string | null;
-  humanExplanation: string;
-  manipulationSignals: {
-    suspectedPartialEdit: boolean;
-    localizedVarianceRatio: number | null;
-    summary: string;
-  };
-  visualEvidence: {
-    heatmapGrid: number[][];
-    suspiciousRegions: ForensicsRegion[];
-    artefacts: string[];
-  };
-  technicalEvidence: {
-    format: string;
-    dimensions: string;
-    compressionNote: string;
-    exifPresent: boolean;
-    c2paStatus: string;
-    c2paNotes: string;
-    pixelMetrics: Record<string, number | string | boolean | null>;
-    modelsUsed: string[];
-  };
-  analysisMs: number;
-  analyzedAt: string;
-}
-
 export interface MarketplaceGuidelineResult {
   enforcedPassed: boolean;
   score: number;
@@ -585,18 +529,3 @@ export interface GmailSettingsState {
   }>;
 }
 
-export interface DisclosureHistoryEntry {
-  id: string;
-  disclosureId: string;
-  productId: string;
-  imageId: string;
-  imageVersion: number;
-  imageHash: string;
-  eventType: string;
-  previousStatus: DisclosureStatusCode | null;
-  newStatus: DisclosureStatusCode;
-  actorUserId: number | null;
-  actorRole: string | null;
-  reason: string | null;
-  createdAt: string;
-}

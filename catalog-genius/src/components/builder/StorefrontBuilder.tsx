@@ -43,7 +43,6 @@ interface StorefrontBuilderProps {
   products: ProductListing[];
   onOrderPlaced: (order: Order) => void;
   onEditProduct: (product: ProductListing) => void;
-  onOpenLedgerAdmin: () => void;
   onToast: (message: string) => void;
 }
 
@@ -51,7 +50,6 @@ export const StorefrontBuilder: React.FC<StorefrontBuilderProps> = ({
   products,
   onOrderPlaced,
   onEditProduct,
-  onOpenLedgerAdmin,
   onToast,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -184,7 +182,6 @@ export const StorefrontBuilder: React.FC<StorefrontBuilderProps> = ({
             onChange={changeDesign}
             product={product}
             onEditProduct={onEditProduct}
-            onOpenLedgerAdmin={onOpenLedgerAdmin}
           />
         </div>
       </div>

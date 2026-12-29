@@ -3,8 +3,6 @@ import {
   AdminImageDisclosureRecord,
   AdminUserRecord,
   AuthUser,
-  DisclosureHistoryEntry,
-  ForensicsReport,
   GmailSettingsState,
   ImageProcessingAnalysis,
   ImageRights,
@@ -503,25 +501,6 @@ export const api = {
     });
   },
 
-  async listAdminDisclosures(): Promise<AdminImageDisclosureRecord[]> {
-    const res = await request<{ disclosures: AdminImageDisclosureRecord[] }>(
-      '/api/admin/disclosures'
-    );
-    return res.disclosures;
-  },
-
-  async getAdminDisclosureHistory(
-    productId: string,
-    imageId: string
-  ): Promise<{
-    disclosure: AdminImageDisclosureRecord;
-    history: DisclosureHistoryEntry[];
-  }> {
-    return request(
-      `/api/admin/disclosures/${encodeURIComponent(productId)}/${encodeURIComponent(imageId)}/history`
-    );
-  },
-
   async updateAdminDisclosure(
     productId: string,
     imageId: string,
@@ -566,7 +545,7 @@ export const api = {
     });
   },
 
-  // ---- CUSTOMER REVIEWS & ADMIN REVIEW AI COPILOT ----
+  // ---- CUSTOMER REVIEWS ----
   async listReviews(productId?: string): Promise<ProductReview[]> {
     const query = productId ? `?productId=${encodeURIComponent(productId)}` : '';
     const res = await request<{ reviews: ProductReview[] }>(`/api/reviews${query}`);
@@ -585,36 +564,6 @@ export const api = {
       }
     );
     return res.review;
-  },
-
-  async updateAdminReview(
-    reviewId: string,
-    payload: { adminReply?: string | null; status?: 'published' | 'hidden' }
-  ): Promise<ProductReview> {
-    const res = await request<{ review: ProductReview }>(
-      `/api/admin/reviews/${encodeURIComponent(reviewId)}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }
-    );
-    return res.review;
-  },
-
-  async deleteAdminReview(reviewId: string): Promise<void> {
-    await request(`/api/admin/reviews/${encodeURIComponent(reviewId)}`, {
-      method: 'DELETE',
-    });
-  },
-
-  async adminReviewChat(payload: {
-    message: string;
-    history: Array<{ role: 'user' | 'assistant'; text: string }>;
-  }): Promise<{ reply: string; model: string }> {
-    return request('/api/admin/review-chat', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
   },
 
   // ---- GEMINI IMAGE PROCESSING ----
@@ -698,16 +647,6 @@ export const api = {
     return request('/api/admin/guidelines-check', {
       method: 'POST',
       body: JSON.stringify({ product }),
-    });
-  },
-
-  // ---- IMAGE FORENSICS LAB ----
-  async analyzeForensicsImages(
-    images: Array<{ dataUrl: string; mimeType?: string; fileName: string }>
-  ): Promise<{ reports: ForensicsReport[] }> {
-    return request('/api/admin/forensics/analyze', {
-      method: 'POST',
-      body: JSON.stringify({ images }),
     });
   },
 

@@ -698,7 +698,6 @@ export function App() {
                   : [updated, ...prev]
               )
             }
-            onRefreshDisclosures={() => loadWorkspaceData(user.role)}
             onOrderPlaced={(newOrder) => {
               setOrders((prev) => [newOrder, ...prev]);
               loadStorefrontRefresh();
