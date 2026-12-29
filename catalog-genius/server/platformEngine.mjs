@@ -79,7 +79,6 @@ export const DEFAULT_MCP_INTEGRATIONS = [
     name: 'Shopify Storefront & Admin',
     category: 'E-Commerce Platform',
     enabled: true,
-    status: 'connected',
     description: 'Sync products, variants, Shopify CSVs, and webhook order events.',
     tools: ['list_catalog_products', 'export_shopify_csv'],
     lastSyncAt: null,
@@ -88,9 +87,8 @@ export const DEFAULT_MCP_INTEGRATIONS = [
     id: 'woocommerce',
     name: 'WooCommerce REST Bridge',
     category: 'E-Commerce Platform',
-    enabled: false,
-    status: 'configured',
-    description: 'Map Catalog Genius listings and disclosure tags to WooCommerce CSV/REST.',
+    enabled: true,
+    description: 'Send products with sizes and colours to WooCommerce, or download an import file.',
     tools: ['list_catalog_products', 'import_product_from_url'],
     lastSyncAt: null,
   },
@@ -99,7 +97,6 @@ export const DEFAULT_MCP_INTEGRATIONS = [
     name: 'Gemini AI Product Studio',
     category: 'AI Generation',
     enabled: true,
-    status: 'connected',
     description: 'Reference-conditioned product photography and grounded SEO descriptions.',
     tools: ['check_image_authenticity'],
     lastSyncAt: null,
@@ -109,7 +106,6 @@ export const DEFAULT_MCP_INTEGRATIONS = [
     name: 'URL Product Scraper',
     category: 'Catalog Ingestion',
     enabled: true,
-    status: 'connected',
     description: 'SSRF-safe JSON-LD & OpenGraph product extraction from public URLs.',
     tools: ['import_product_from_url'],
     lastSyncAt: null,
@@ -141,6 +137,8 @@ export function ensurePlatformState(state) {
   if (!Array.isArray(state.platform.mcpIntegrations) || state.platform.mcpIntegrations.length === 0) {
     state.platform.mcpIntegrations = structuredClone(DEFAULT_MCP_INTEGRATIONS);
   }
+  // WooCommerce was saved as "off" by default when the switch did nothing. Only an admin's own choice counts.
+  for (const item of state.platform.mcpIntegrations) if (!item.enabled && !item.lastSyncAt) item.enabled = true;
   if (!Array.isArray(state.platform.integrationLogs)) {
     state.platform.integrationLogs = [];
   }

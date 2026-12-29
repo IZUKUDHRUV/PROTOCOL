@@ -1,3 +1,4 @@
+import { ensurePlatformState } from '../platformEngine.mjs';
 import { createStateBatchStore } from '../services/batchStore.mjs';
 import { createMemoryCounters, createRedisCounters } from '../loginLimiter.mjs';
 import { createDocuments, getRedisCommand, openState, transaction } from '../stateStore.mjs';
@@ -68,6 +69,7 @@ export function createVercelApi({ getSessionUser, ...options } = {}) {
       const user = (await openState()).state.users.find((u) => u.id === id);
       return user ? { id: user.id, username: user.username, displayName: user.displayName, role: user.role } : null;
     },
+    getPlatform: async () => ensurePlatformState((await openState()).state),
     async openLive(user) {
       const { state, commit } = await openState();
       return createStateServices({ state, commit, transaction, user, mediaStorage, geminiService, sendsEmail: true, batchStore: createStateBatchStore() });

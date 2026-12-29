@@ -47,12 +47,11 @@ import {
   createStateStorefrontDesignStore,
   handleStorefrontDesignRoute,
 } from '../server/services/storefrontDesign.mjs';
-import {
-  buildGoogleSignInUrl,
-  exchangeGoogleAuthCode,
-  getGoogleOAuthConfig,
-  getGoogleRedirectUri,
-} from '../server/googleAuth.mjs';
+import { handleGoogleSignIn } from '../server/googleSignIn.mjs';
+import { assertRouteAllowed, isAiOff } from '../server/services/integrations.mjs';
+import { recordVersion, restoredProduct } from '../server/services/productHistory.mjs';
+import { assertPublishable } from '../server/services/products.mjs';
+import { ensurePlatformState } from '../server/platformEngine.mjs';
 import { createStateStudioStore } from '../server/studioStore.mjs';
 import { createStateWorkflowStore } from '../server/services/workflowStore.mjs';
 import { createStateBatchStore } from '../server/services/batchStore.mjs';
@@ -115,6 +114,9 @@ function verifyToken(token) {
     return null;
   }
 }
+
+/** A changed admin password ends the sessions that began before it. */
+const ownsSession = (user, claims) => user.id === claims.uid && claims.exp - SESSION_TTL_MS >= (user.sessionsFrom || 0);
 
 function parseCookies(cookieHeader) {
   const cookies = {};
@@ -251,7 +253,7 @@ export default async function handler(req, res) {
     getAuthSecret(); // Fails here, before any data is read, when production has no secret.
     const findUser = async (token) => {
       const claims = verifyToken(token);
-      const found = claims && (await openState()).state.users.find((u) => u.id === claims.uid);
+      const found = claims && (await openState()).state.users.find((u) => ownsSession(u, claims));
       return found ? sanitizeUser(found) : null;
     };
     const handledByApi = await createVercelApi({ getSessionUser: findUser }).handle(req, res, {
@@ -272,14 +274,21 @@ export default async function handler(req, res) {
       const isEnvAdmin = (u) => u.username.toLowerCase() === envAdminUser.toLowerCase();
       const displayChanged = (u) =>
         Boolean(process.env.ADMIN_DISPLAY_NAME) && u.displayName !== envAdminDisplay;
+      // Tells whether ADMIN_PASSWORD changed since it was last applied, without keeping it.
+      const mark = crypto.createHmac('sha256', getAuthSecret()).update(`admin-password:${envAdminPass}`).digest('hex');
       const current = state.users.find(isEnvAdmin);
-      if (!current || current.role !== 'admin' || displayChanged(current)) {
-        const passwordHash = current ? null : hashPassword(envAdminPass);
+      if (!current || current.role !== 'admin' || current.envPasswordMark !== mark || displayChanged(current)) {
+        const samePassword = current && verifyPassword(envAdminPass, current.passwordHash);
+        const passwordHash = samePassword ? null : hashPassword(envAdminPass);
         state.users = await transaction((latest) => {
           const existing = latest.users.find(isEnvAdmin);
           if (existing) {
             existing.role = 'admin';
             if (displayChanged(existing)) existing.displayName = envAdminDisplay;
+            if (existing.envPasswordMark !== mark) {
+              existing.envPasswordMark = mark;
+              if (passwordHash) Object.assign(existing, { passwordHash, sessionsFrom: Date.now() }); // Old sessions end too.
+            }
           } else {
             latest.users.push({
               id: latest.nextUserId++,
@@ -287,6 +296,7 @@ export default async function handler(req, res) {
               passwordHash: passwordHash || hashPassword(envAdminPass),
               displayName: envAdminDisplay,
               role: 'admin',
+              envPasswordMark: mark,
               createdAt: new Date().toISOString(),
             });
           }
@@ -299,80 +309,27 @@ export default async function handler(req, res) {
       const token = getSessionToken(req);
       const claims = verifyToken(token);
       if (!claims) return null;
-      const found = state.users.find((u) => u.id === claims.uid);
+      const found = state.users.find((u) => ownsSession(u, claims));
       return found ? sanitizeUser(found) : null;
     };
 
     // ---- GOOGLE OAUTH 2.0 SIGN-IN ----
-    if (method === 'GET' && pathName === '/api/auth/google/status') {
-      const { configured } = getGoogleOAuthConfig();
-      return sendJson(res, 200, {
-        configured,
-        redirectUri: getGoogleRedirectUri(req),
-        requiredEnvVars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
-      });
-    }
-
-    if (method === 'GET' && pathName === '/api/auth/google/start') {
-      try {
-        const authUrl = buildGoogleSignInUrl(req);
-        res.writeHead(302, { Location: authUrl });
-        res.end();
-        return;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Google OAuth not configured.';
-        res.writeHead(302, { Location: `/?auth_error=${encodeURIComponent(msg)}` });
-        res.end();
-        return;
-      }
-    }
-
-    if (method === 'GET' && pathName === '/api/auth/google/callback') {
-      const code = url.searchParams.get('code');
-      const errParam = url.searchParams.get('error');
-      if (errParam || !code) {
-        res.writeHead(302, {
-          Location: `/?auth_error=${encodeURIComponent(errParam || 'Google sign-in canceled.')}`,
-        });
-        res.end();
-        return;
-      }
-      try {
-        const profile = await exchangeGoogleAuthCode({
-          code,
-          redirectUri: getGoogleRedirectUri(req),
-        });
-        const cleanUsername = profile.email.replace(/[^a-zA-Z0-9_.@-]/g, '_').slice(0, 40);
+    const googleHandled = await handleGoogleSignIn({
+      method, pathName, req, res, sendJson,
+      searchParams: new URL(req.url || '/', 'http://127.0.0.1').searchParams,
+      createSession: signToken,
+      findOrCreateUser: ({ username, displayName }) => {
         const passwordHash = hashPassword(crypto.randomBytes(24).toString('hex'));
-        const user = await transaction((latest) => {
-          const existing = latest.users.find(
-            (u) => u.username.toLowerCase() === cleanUsername.toLowerCase()
-          );
+        return transaction((latest) => {
+          const existing = latest.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
           if (existing) return existing;
-          const created = {
-            id: latest.nextUserId++,
-            username: cleanUsername,
-            passwordHash,
-            displayName: profile.name || cleanUsername,
-            role: 'user',
-            createdAt: new Date().toISOString(),
-          };
+          const created = { id: latest.nextUserId++, username, passwordHash, displayName, role: 'user', createdAt: new Date().toISOString() };
           latest.users.push(created);
           return created;
         });
-        const token = signToken(user);
-        res.writeHead(302, {
-          Location: `/?oauth_token=${encodeURIComponent(token)}`,
-        });
-        res.end();
-        return;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Google authentication failed.';
-        res.writeHead(302, { Location: `/?auth_error=${encodeURIComponent(msg)}` });
-        res.end();
-        return;
-      }
-    }
+      },
+    });
+    if (googleHandled) return;
 
     // ---- AUTH ----
     if (method === 'GET' && pathName === '/api/auth/session') {
@@ -531,6 +488,8 @@ export default async function handler(req, res) {
     if (!user) {
       return sendJson(res, 401, { error: 'Authentication required.' });
     }
+    const platform = ensurePlatformState(state);
+    assertRouteAllowed(platform, method, pathName);
 
     const designHandled = await handleStorefrontDesignRoute({
       method,
@@ -544,7 +503,7 @@ export default async function handler(req, res) {
     });
     if (designHandled) return;
 
-    const { createProduct, updateProduct } = createStateCatalog({
+    const { createProduct, updateProduct, deleteProduct } = createStateCatalog({
       state,
       commit,
       user,
@@ -567,6 +526,7 @@ export default async function handler(req, res) {
           studioStore: createStateStudioStore(state, commit),
           mediaStorage: studioMediaStorage,
           geminiService: createStudioGeminiService(),
+          aiOff: isAiOff(platform),
           disclosureStore,
           // A run can take minutes, so products are read again and not from this request's copy.
           listProducts: async () => [...(await openState()).state.products].reverse(),
@@ -636,13 +596,16 @@ export default async function handler(req, res) {
       updateProduct: (id, patch) => updateProduct(id, patch, { leaveOutRestricted: true }),
       restoreProductSnapshot: async (snapshot) => {
         const idx = state.products.findIndex((p) => p.id === snapshot.id);
+        const restored = restoredProduct(snapshot, state.products[idx]);
+        assertPublishable(restored);
         if (idx >= 0) {
-          state.products[idx] = snapshot;
+          recordVersion(platform, state.products[idx], restored);
+          state.products[idx] = restored;
         } else {
-          state.products.push(snapshot);
+          state.products.push(restored);
         }
         await commit();
-        return snapshot;
+        return restored;
       },
     });
     if (platformHandled) return;
@@ -913,8 +876,7 @@ export default async function handler(req, res) {
       }
 
       if (method === 'DELETE') {
-        state.products.splice(idx, 1);
-        await commit();
+        await deleteProduct(productId);
         return sendJson(res, 200, { ok: true });
       }
     }

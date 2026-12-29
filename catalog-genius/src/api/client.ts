@@ -1,3 +1,4 @@
+import type { Integration, IntegrationLog } from '../types/integration';
 import type { StorefrontDesign } from '../../shared/storefrontDesign.mjs';
 import type { ImageCheck } from '../../shared/storeCsv.mjs';
 import type { ApiKey, ApiUsage, ApiWorkspace, DeveloperOverview, McpServerInfo, NewApiKey } from '../types/developer';
@@ -844,16 +845,7 @@ export const api = {
   },
 
   async getMcpIntegrations(): Promise<{
-    integrations: Array<{
-      id: string;
-      name: string;
-      category: string;
-      enabled: boolean;
-      status: string;
-      description: string;
-      tools: string[];
-      lastSyncAt: string | null;
-    }>;
+    integrations: Integration[];
     logs: Array<{
       id: string;
       timestamp: string;
@@ -867,7 +859,7 @@ export const api = {
   },
 
   async toggleMcpIntegration(id: string, enabled: boolean): Promise<{
-    integration: { id: string; enabled: boolean; status: string };
+    integration: Integration;
     logs: Array<{
       id: string;
       timestamp: string;
@@ -881,6 +873,10 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ enabled }),
     });
+  },
+
+  async testMcpIntegration(id: string): Promise<{ integration: Integration; logs: IntegrationLog[] }> {
+    return request(`/api/admin/mcp/integrations/${encodeURIComponent(id)}/test`, { method: 'POST', body: '{}' });
   },
 
   async getBillingState(): Promise<{

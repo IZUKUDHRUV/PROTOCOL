@@ -18,7 +18,7 @@ export function getGoogleRedirectUri(req) {
   return `${proto}://${host}/api/auth/google/callback`;
 }
 
-export function buildGoogleSignInUrl(req, state = 'catalog-genius-oauth') {
+export function buildGoogleSignInUrl(req, state) {
   const { configured, clientId } = getGoogleOAuthConfig();
   if (!configured) {
     throw Object.assign(
@@ -67,6 +67,7 @@ export async function exchangeGoogleAuthCode({ code, redirectUri, fetchFn = glob
   if (!userRes.ok || !profile.email) {
     throw new Error('Could not retrieve Google account profile.');
   }
+  if (profile.verified_email !== true) throw new Error('Google has not verified this email address.');
 
   return {
     email: String(profile.email).toLowerCase().trim(),

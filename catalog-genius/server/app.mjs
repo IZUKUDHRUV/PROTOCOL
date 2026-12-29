@@ -44,12 +44,11 @@ import {
   createSqliteStorefrontDesignStore,
   handleStorefrontDesignRoute,
 } from './services/storefrontDesign.mjs';
-import {
-  buildGoogleSignInUrl,
-  exchangeGoogleAuthCode,
-  getGoogleOAuthConfig,
-  getGoogleRedirectUri,
-} from './googleAuth.mjs';
+import { handleGoogleSignIn } from './googleSignIn.mjs';
+import { ensurePlatformState } from './platformEngine.mjs';
+import { assertRouteAllowed, isAiOff } from './services/integrations.mjs';
+import { recordVersion, restoredProduct } from './services/productHistory.mjs';
+import { assertPublishable } from './services/products.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
 import { createSqliteStudioStore } from './studioStore.mjs';
 import { createSqliteWorkflowStore } from './services/workflowStore.mjs';
@@ -291,12 +290,29 @@ export function createRequestHandler(db, options = {}) {
       ({ images: fields.images, leftOut } = await settleImages({ existing: read().images, incoming, user, leaveOutRestricted }));
     }
     // Read again after the licence check: an order may have changed the stock meanwhile.
-    saveProduct(applyProductPatch(read(), fields), false);
+    const before = read();
+    const after = applyProductPatch(before, fields);
+    saveProduct(after, false);
+    keepVersion(before, after);
     const saved = await readSavedProduct(productId, user);
     return leftOut.length ? { ...saved, photosLeftOut: leftOut } : saved;
   }
 
+  function readPlatform() {
+    const row = db.prepare("SELECT value_json FROM platform_state WHERE key = 'main'").get();
+    return ensurePlatformState({ platform: row ? JSON.parse(row.value_json) : {} });
+  }
+  const writePlatform = (platform) =>
+    db.prepare("INSERT OR REPLACE INTO platform_state (key, value_json) VALUES ('main', ?)").run(JSON.stringify(platform));
+
+  function keepVersion(before, after) {
+    const platform = readPlatform();
+    if (recordVersion(platform, before, after)) writePlatform(platform);
+  }
+
   function deleteProduct(productId) {
+    const row = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+    if (row) keepVersion(rowToProduct(row), null);
     db.prepare('DELETE FROM products WHERE id = ?').run(productId);
   }
 
@@ -333,6 +349,7 @@ export function createRequestHandler(db, options = {}) {
       const row = db.prepare('SELECT id, username, display_name, role FROM users WHERE id = ?').get(id);
       return row ? { id: row.id, username: row.username, displayName: row.display_name, role: row.role } : null;
     },
+    getPlatform: async () => readPlatform(),
     openLive: async (user) => ({
       ...createWorkflowServices({
         studioStore: scopeStudioStore(studioStore, user),
@@ -533,69 +550,20 @@ export function createRequestHandler(db, options = {}) {
         if (handled) return;
       }
 
-      if (method === 'GET' && path === '/api/auth/google/status') {
-        const { configured } = getGoogleOAuthConfig();
-        return sendJson(res, 200, {
-          configured,
-          redirectUri: getGoogleRedirectUri(req),
-          requiredEnvVars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
-        });
-      }
-
-      if (method === 'GET' && path === '/api/auth/google/start') {
-        try {
-          res.writeHead(302, { Location: buildGoogleSignInUrl(req) });
-          res.end();
-          return;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Google OAuth not configured.';
-          res.writeHead(302, { Location: `/?auth_error=${encodeURIComponent(msg)}` });
-          res.end();
-          return;
-        }
-      }
-
-      if (method === 'GET' && path === '/api/auth/google/callback') {
-        const code = url.searchParams.get('code');
-        if (!code) {
-          res.writeHead(302, { Location: '/?auth_error=Google+sign-in+canceled.' });
-          res.end();
-          return;
-        }
-        try {
-          const profile = await exchangeGoogleAuthCode({
-            code,
-            redirectUri: getGoogleRedirectUri(req),
-          });
-          const cleanUsername = profile.email.replace(/[^a-zA-Z0-9_.@-]/g, '_').slice(0, 40);
-          let row = db
-            .prepare('SELECT * FROM users WHERE LOWER(username) = LOWER(?)')
-            .get(cleanUsername);
-          if (!row) {
-            const ins = db
-              .prepare(
-                'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)'
-              )
-              .run(
-                cleanUsername,
-                hashPassword(crypto.randomBytes(24).toString('hex')),
-                profile.name || cleanUsername,
-                'user',
-                new Date().toISOString()
-              );
-            row = db.prepare('SELECT * FROM users WHERE id = ?').get(ins.lastInsertRowid);
+      const googleHandled = await handleGoogleSignIn({
+        method, pathName: path, searchParams: url.searchParams, req, res, sendJson,
+        createSession: (row) => createSessionForUser(row.id),
+        findOrCreateUser: ({ username, displayName }) => {
+          const find = () => db.prepare('SELECT * FROM users WHERE LOWER(username) = LOWER(?)').get(username);
+          if (!find()) {
+            db.prepare('INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)').run(
+              username, hashPassword(crypto.randomBytes(24).toString('hex')), displayName, 'user', new Date().toISOString()
+            );
           }
-          const token = signToken(row);
-          res.writeHead(302, { Location: `/?oauth_token=${encodeURIComponent(token)}` });
-          res.end();
-          return;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Google authentication failed.';
-          res.writeHead(302, { Location: `/?auth_error=${encodeURIComponent(msg)}` });
-          res.end();
-          return;
-        }
-      }
+          return find();
+        },
+      });
+      if (googleHandled) return;
 
       const publicOverhaulHandled = await handlePublicOverhaulRoute({
         method,
@@ -618,6 +586,7 @@ export function createRequestHandler(db, options = {}) {
         return sendJson(res, 401, { error: 'Authentication required.' });
       }
       const { user } = auth;
+      assertRouteAllowed(readPlatform(), method, path);
 
       const designHandled = await handleStorefrontDesignRoute({
         method,
@@ -645,6 +614,7 @@ export function createRequestHandler(db, options = {}) {
           studioStore,
           mediaStorage: studioMediaStorage,
           geminiService: studioGeminiService,
+          aiOff: isAiOff(readPlatform()),
           disclosureStore,
           customDetector,
           listProducts: async () => db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
@@ -686,7 +656,15 @@ export function createRequestHandler(db, options = {}) {
           db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
         createOrUpdateProduct: (prod) => createProduct(prod, user, { leaveOutRestricted: true }),
         updateProduct: (id, patch) => updateProduct(id, patch, user, { leaveOutRestricted: true }),
-        restoreProductSnapshot: async (snapshot) => snapshot,
+        restoreProductSnapshot: async (snapshot) => {
+          const row = db.prepare('SELECT * FROM products WHERE id = ?').get(snapshot.id);
+          const current = row ? rowToProduct(row) : null;
+          const restored = restoredProduct(snapshot, current);
+          assertPublishable(restored);
+          if (current) recordVersion(platformState.platform, current, restored);
+          saveProduct(restored, !current);
+          return restored;
+        },
       });
       if (platformHandled) return;
 

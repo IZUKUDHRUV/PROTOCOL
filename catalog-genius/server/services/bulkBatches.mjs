@@ -543,9 +543,10 @@ export async function runBatchItem({ batchId, index, user, services, onUpdate = 
     }
     const needed =
       batch.mode === 'import' ? 0 : (item.charged.listing ? 0 : CREDITS_PER_LISTING) + (item.imagesPlanned - item.charged.images) * CREDITS_PER_IMAGE;
-    const aiReady = batch.mode === 'import' || batch.allowWithoutAi || (usesImages(batch) ? isImageModelConfigured() : Boolean(process.env.GEMINI_API_KEY));
+    const aiReady = batch.mode === 'import' || (!services.aiOff && (batch.allowWithoutAi || (usesImages(batch) ? isImageModelConfigured() : Boolean(process.env.GEMINI_API_KEY))));
     if (!aiReady) {
-      pause(batch, 'GEMINI_NOT_CONFIGURED', 'The AI key is not set on the server, so nothing was generated. Add GEMINI_API_KEY, then continue.');
+      if (services.aiOff) pause(batch, 'INTEGRATION_OFF', 'Gemini is switched off under MCP & Connectors. Switch it on, then continue.');
+      else pause(batch, 'GEMINI_NOT_CONFIGURED', 'The AI key is not set on the server, so nothing was generated. Add GEMINI_API_KEY, then continue.');
       ran = false;
     } else if (platform.billing.remainingCredits < needed) {
       pause(batch, 'INSUFFICIENT_CREDITS', `The next product needs ${needed} credits, but only ${platform.billing.remainingCredits} are left.`);

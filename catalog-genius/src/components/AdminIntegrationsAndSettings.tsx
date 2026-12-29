@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { AdminUserRecord, AuthUser, GmailSettingsState, StudioConfig } from '../types/catalog';
+import type { Integration } from '../types/integration';
 import type { McpServerInfo } from '../types/developer';
 import { CheckoutSettingsPanel } from './CheckoutSettingsPanel';
 import { ThemePreference, useThemeMode } from './ThemeToggle';
@@ -39,6 +40,15 @@ const EVENT_LABELS: Array<{
   { key: 'refund_issued', label: 'Refund initiated / completed' },
 ];
 
+const CONNECTOR_STATUS: Record<Integration['status'], { label: string; className: string }> = {
+  off: { label: 'Switched off', className: 'text-muted' },
+  not_configured: { label: 'Not configured', className: 'text-muted' },
+  built_in: { label: 'Built in', className: 'text-espresso' },
+  configured: { label: 'Configured, not tested', className: 'text-warning' },
+  connected: { label: 'Connected', className: 'text-success' },
+  error: { label: 'Error', className: 'text-danger' },
+};
+
 export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
   onOpenShopifyExport,
   onSelectProduct,
@@ -53,18 +63,8 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [mcpInfo, setMcpInfo] = useState<McpServerInfo | null>(null);
-  const [connectors, setConnectors] = useState<
-    Array<{
-      id: string;
-      name: string;
-      category: string;
-      enabled: boolean;
-      status: string;
-      description: string;
-      tools: string[];
-      lastSyncAt: string | null;
-    }>
-  >([]);
+  const [connectors, setConnectors] = useState<Integration[]>([]);
+  const [testingConnector, setTestingConnector] = useState<string | null>(null);
   const [integrationLogs, setIntegrationLogs] = useState<
     Array<{ id: string; timestamp: string; integrationId: string; action: string; status: string; detail: string }>
   >([]);
@@ -167,6 +167,20 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
       onToast(err instanceof Error ? err.message : 'Test event failed.');
     } finally {
       setTestingEvt(null);
+    }
+  };
+
+  const handleTestConnector = async (connector: Integration) => {
+    setTestingConnector(connector.id);
+    try {
+      const res = await api.testMcpIntegration(connector.id);
+      setConnectors((prev) => prev.map((x) => (x.id === connector.id ? res.integration : x)));
+      setIntegrationLogs(res.logs || []);
+      onToast(`${connector.name}: ${res.integration.message}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'The connection could not be tested.');
+    } finally {
+      setTestingConnector(null);
     }
   };
 
@@ -523,21 +537,30 @@ export const AdminIntegrationsPanel: React.FC<IntegrationsProps> = ({
                     <p className="font-medium text-espresso">{c.name}</p>
                     <p className="text-[11px] text-muted truncate">{c.description}</p>
                     <p className="text-[10px] text-muted mt-0.5">
-                      Status: <span className={c.enabled ? 'text-success' : 'text-muted'}>{c.status}</span>
+                      Status: <span className={CONNECTOR_STATUS[c.status].className}>{CONNECTOR_STATUS[c.status].label}</span>
+                      {c.lastTestedAt && ` • Last checked ${new Date(c.lastTestedAt).toLocaleString()}`}
                     </p>
+                    {c.message && <p className="text-[11px] text-muted mt-0.5 break-words">{c.message}</p>}
+                    {c.canTest && c.enabled && (
+                      <button
+                        type="button"
+                        disabled={testingConnector !== null}
+                        onClick={() => void handleTestConnector(c)}
+                        className="rounded-full mt-1.5 inline-flex items-center gap-1 border border-line px-2.5 py-1 text-[11px] font-medium text-espresso hover:border-line-strong disabled:opacity-50"
+                      >
+                        <RefreshCw className={`h-3 w-3 ${testingConnector === c.id ? 'animate-spin' : ''}`} />
+                        {testingConnector === c.id ? 'Testing…' : 'Test connection'}
+                      </button>
+                    )}
                   </div>
                   <button
                     type="button"
                     onClick={async () => {
                       try {
                         const res = await api.toggleMcpIntegration(c.id, !c.enabled);
-                        setConnectors((prev) =>
-                          prev.map((x) =>
-                            x.id === c.id ? { ...x, enabled: res.integration.enabled, status: res.integration.status } : x
-                          )
-                        );
+                        setConnectors((prev) => prev.map((x) => (x.id === c.id ? res.integration : x)));
                         setIntegrationLogs(res.logs || []);
-                        onToast(`${c.name} ${res.integration.enabled ? 'enabled' : 'disabled'}.`);
+                        onToast(`${c.name} ${res.integration.enabled ? 'enabled' : 'disabled. Its tools are refused now'}.`);
                       } catch (err) {
                         onToast(err instanceof Error ? err.message : 'Unable to toggle connector.');
                       }

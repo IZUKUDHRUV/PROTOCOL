@@ -7,8 +7,12 @@ import {
   evaluateImageQuality,
   matchCatalogProducts,
 } from './platformEngine.mjs';
+import { integrationView, testIntegration } from './services/integrations.mjs';
 import { retryBulkRow, runBulkCreateJob } from './services/bulkCreate.mjs';
 import { discoverProductReferences, planOrchestrationSteps } from './orchestrator.mjs';
+
+/** The list says only that a version can be restored. The version itself can be large. */
+const listActivity = (platform) => platform.activityHistory.map(({ snapshot, ...entry }) => ({ ...entry, ...(snapshot && { snapshot: true }) }));
 
 export async function handlePlatformAdminRoute({
   method,
@@ -69,7 +73,7 @@ export async function handlePlatformAdminRoute({
   // 2. MCP Integration Dashboard
   if (method === 'GET' && pathName === '/api/admin/mcp/integrations') {
     sendJson(res, 200, {
-      integrations: platform.mcpIntegrations,
+      integrations: platform.mcpIntegrations.map(integrationView),
       logs: platform.integrationLogs.slice(0, 40),
     });
     return true;
@@ -85,7 +89,6 @@ export async function handlePlatformAdminRoute({
       return true;
     }
     item.enabled = Boolean(body?.enabled);
-    item.status = item.enabled ? 'connected' : 'disabled';
     item.lastSyncAt = new Date().toISOString();
     appendIntegrationLog(platform, {
       integrationId: id,
@@ -94,7 +97,21 @@ export async function handlePlatformAdminRoute({
       detail: `${item.name} ${item.enabled ? 'enabled' : 'disabled'} by ${user.username}`,
     });
     await saveState(state);
-    sendJson(res, 200, { integration: item, logs: platform.integrationLogs.slice(0, 40) });
+    sendJson(res, 200, { integration: integrationView(item), logs: platform.integrationLogs.slice(0, 40) });
+    return true;
+  }
+
+  const testMatch = /^\/api\/admin\/mcp\/integrations\/([^/]+)\/test$/.exec(pathName);
+  if (method === 'POST' && testMatch) {
+    const item = platform.mcpIntegrations.find((x) => x.id === decodeURIComponent(testMatch[1]));
+    if (!item) {
+      sendJson(res, 404, { error: 'Integration not found.' });
+      return true;
+    }
+    item.lastTest = await testIntegration(item.id);
+    appendIntegrationLog(platform, { integrationId: item.id, action: 'test', status: item.lastTest.ok ? 'ok' : 'error', detail: item.lastTest.message });
+    await saveState(state);
+    sendJson(res, 200, { integration: integrationView(item), logs: platform.integrationLogs.slice(0, 40) });
     return true;
   }
 
@@ -253,7 +270,7 @@ export async function handlePlatformAdminRoute({
 
   // 6. Activity History & Restore
   if (method === 'GET' && pathName === '/api/admin/activity') {
-    sendJson(res, 200, { activity: platform.activityHistory });
+    sendJson(res, 200, { activity: listActivity(platform) });
     return true;
   }
 
@@ -272,7 +289,7 @@ export async function handlePlatformAdminRoute({
       summary: `Restored earlier version from ${entry.timestamp}`,
     });
     await saveState(state);
-    sendJson(res, 200, { restored, activity: platform.activityHistory });
+    sendJson(res, 200, { restored, activity: listActivity(platform) });
     return true;
   }
 

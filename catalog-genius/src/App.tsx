@@ -81,10 +81,10 @@ export function App() {
     let active = true;
     try {
       const params = new URLSearchParams(window.location.search);
-      const oauthToken = params.get('oauth_token');
+      const hash = new URLSearchParams(window.location.hash.slice(1));
+      const oauthToken = hash.get('oauth_token');
       if (oauthToken) {
         setStoredToken(oauthToken);
-        params.delete('oauth_token');
         const nextQs = params.toString();
         window.history.replaceState(
           null,

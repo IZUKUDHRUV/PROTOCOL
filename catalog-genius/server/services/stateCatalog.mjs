@@ -1,8 +1,10 @@
 import { syncProductDisclosures } from '../disclosureRoutes.mjs';
 import { HttpError } from '../httpError.mjs';
+import { ensurePlatformState } from '../platformEngine.mjs';
 import { createStateStudioStore } from '../studioStore.mjs';
 import { prepareProductImages } from './imageRights.mjs';
 import { keepWebPhotos, useKeptCopies } from './productImages.mjs';
+import { recordVersion } from './productHistory.mjs';
 import { applyProductPatch, buildProductRecord } from './products.mjs';
 
 /** Products kept in a state document: the Vercel catalog, or one API customer's workspace. */
@@ -54,13 +56,15 @@ export function createStateCatalog({ state, commit, user, disclosureStore, media
       }
       const index = find(id);
       const updated = applyProductPatch(state.products[index], fields);
+      recordVersion(ensurePlatformState(state), state.products[index], updated);
       state.products[index] = updated;
       await commit();
       return hydrate(updated, leftOut);
     },
 
     async deleteProduct(id) {
-      state.products.splice(find(id), 1);
+      const [removed] = state.products.splice(find(id), 1);
+      recordVersion(ensurePlatformState(state), removed, null);
       await commit();
     },
   };

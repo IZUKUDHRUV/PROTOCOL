@@ -1,3 +1,4 @@
+import { endOAuth, isOAuthStateValid, startOAuth } from './oauthState.mjs';
 import crypto from 'node:crypto';
 import {
   buildGmailOAuthUrl,
@@ -44,9 +45,11 @@ export async function handlePublicOverhaulRoute({
   if (method === 'GET' && pathName === '/api/admin/gmail/oauth/callback') {
     const code = String(url.searchParams.get('code') || '').trim();
     const errParam = url.searchParams.get('error');
-    if (errParam || !code) {
+    const expired = !isOAuthStateValid(req, 'gmail', url.searchParams.get('state'));
+    if (errParam || !code || expired) {
       res.writeHead(302, {
-        Location: `/admin?gmail_error=${encodeURIComponent(errParam || 'OAuth authorization canceled')}`,
+        'Set-Cookie': endOAuth(req, 'gmail'),
+        Location: `/admin?gmail_error=${encodeURIComponent(errParam || (code ? 'This Gmail connection has expired. Please try again.' : 'OAuth authorization canceled'))}`,
       });
       res.end();
       return true;
@@ -63,7 +66,7 @@ export async function handlePublicOverhaulRoute({
       if (!currentPrefs.recipientEmail && tokens.email) {
         await gmailStore.setPreferences({ ...currentPrefs, recipientEmail: tokens.email });
       }
-      res.writeHead(302, { Location: '/admin?gmail=connected' });
+      res.writeHead(302, { Location: '/admin?gmail=connected', 'Set-Cookie': endOAuth(req, 'gmail') });
       res.end();
     } catch (err) {
       res.writeHead(302, {
@@ -381,11 +384,9 @@ export async function handleAuthenticatedOverhaulRoute({
   if (method === 'POST' && pathName === '/api/admin/gmail/oauth/start') {
     const origin = getOriginFromReq(req);
     try {
-      const authUrl = buildGmailOAuthUrl({
-        origin,
-        stateToken: crypto.randomBytes(8).toString('hex'),
-      });
-      sendJson(res, 200, { authUrl });
+      const { state, cookie } = startOAuth(req, 'gmail');
+      const authUrl = buildGmailOAuthUrl({ origin, stateToken: state });
+      sendJson(res, 200, { authUrl }, { 'Set-Cookie': cookie });
     } catch (err) {
       sendJson(res, err.statusCode || 400, {
         error: err instanceof Error ? err.message : 'Unable to start Gmail OAuth.',

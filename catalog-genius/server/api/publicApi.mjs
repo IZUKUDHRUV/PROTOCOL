@@ -82,14 +82,14 @@ const json = (data, status = 200, headers = {}) => Response.json(data, { status,
  * The public side of the app: MCP at /api/mcp, REST at /api/v1, and the key management that the
  * Developers page uses. Both backends make one of these and differ only in where data is kept.
  */
-export function createPublicApi({ documents, counters, mediaStorage, geminiService, network, openLive, getUser, getSessionUser, dispatch }) {
+export function createPublicApi({ documents, counters, mediaStorage, geminiService, network, openLive, getUser, getPlatform, getSessionUser, dispatch }) {
   const accounts = createAccounts({ documents });
   const usage = createUsage({ documents, counters });
   const start = dispatch || ((message, { delaySeconds = 0 } = {}) => {
     // One server that stays up runs its own jobs.
     setTimeout(() => gateway.runJob(message).catch((err) => console.error('api.job', message.jobId, err)), delaySeconds * 1000).unref();
   });
-  const gateway = createGateway({ documents, accounts, usage, mediaStorage, geminiService, network, openLive, getUser, dispatch: start });
+  const gateway = createGateway({ documents, accounts, usage, mediaStorage, geminiService, network, openLive, getUser, getPlatform, dispatch: start });
 
   async function handleRest(req, path, params, baseUrl) {
     if (path === '/openapi.json') return json(buildOpenApi(baseUrl), 200, { 'Cache-Control': 'public, max-age=300' });
