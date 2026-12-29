@@ -1,179 +1,225 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Download,
-  FileSpreadsheet,
-  Globe,
-  Layers,
-  Loader2,
-  Search,
-  Sparkles,
-  Upload,
-} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { FileSpreadsheet, Globe, Layers, Loader2, Search, Sparkles, Upload } from 'lucide-react';
 import { api } from '../api/client';
-import { checkBulkRow, CREDITS_PER_LISTING, findRepeats, MAX_BULK_ROWS } from '../../shared/bulkRows.mjs';
-import type { BulkDraftItem, BulkJob, BulkJobItem, BulkRowPayload } from '../types/bulk';
-import { ProductListing } from '../types/catalog';
-import { columnWarnings, rowFromProduct, rowsFromSpreadsheet } from '../utils/bulkRows';
-import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
-import { BulkJobRow } from './bulk/BulkJobRow';
-import { BulkQueueChecks } from './bulk/BulkQueueChecks';
-import { ImageRightsForm } from './ImageRightsForm';
 import {
-  CatalogColumnField,
-  ParsedSpreadsheet,
-  parseCsvText,
-  parseXlsxFile,
-} from '../utils/spreadsheetParser';
+  checkBulkRow,
+  CREDITS_PER_IMAGE,
+  CREDITS_PER_LISTING,
+  findRepeats,
+  MAX_BULK_ROWS,
+  MAX_IMAGE_PRODUCTS,
+  MAX_IMAGES_PER_PRODUCT,
+  MAX_PHOTOS_PER_ROW,
+  rowLabel,
+  splitImageLinks,
+  STYLE_TEMPLATES,
+} from '../../shared/bulkRows.mjs';
+import {
+  matchPhoto,
+  nameFromFile,
+  newRow,
+  parseSpreadsheet,
+  rowFromProduct,
+  rowsFromSheet,
+  sortPictures,
+  type ParsedSpreadsheet,
+  type SheetPicture,
+} from '../../shared/spreadsheet.mjs';
+import type { BulkDraftItem, BulkMode, QueuedPhoto, QueuedRow, UnmatchedPhoto } from '../types/bulk';
+import { ProductListing } from '../types/catalog';
+import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
+import { BulkBatchPanel } from './bulk/BulkBatchPanel';
+import { BulkPreviewTable } from './bulk/BulkPreviewTable';
+import { BulkQueueChecks } from './bulk/BulkQueueChecks';
+import { BulkSheetImport, type ChosenSheet } from './bulk/BulkSheetImport';
+import { UnmatchedPhotos } from './bulk/UnmatchedPhotos';
+import { useBulkBatch } from './bulk/useBulkBatch';
+import { ImageRightsForm } from './ImageRightsForm';
 
 interface BulkCreateStudioProps {
   products: ProductListing[];
   onProductUpdated: (product: ProductListing) => void;
   onToast: (msg: string) => void;
 }
+interface FoundReference {
+  id: string;
+  imageUrl: string;
+  sourceUrl: string;
+  sourceName: string;
+  licenseNote: string;
+}
 
-const STYLE_TEMPLATES = [
-  { id: 'white-background', label: 'Clean White Packshot' },
-  { id: 'lifestyle', label: 'Editorial Lifestyle Scene' },
-  { id: 'three-quarter', label: 'Three-Quarter Studio Angle' },
-  { id: 'minimal-dark', label: 'Dark Luxury Backdrop' },
+const MODES: Array<{ value: BulkMode; label: string }> = [
+  { value: 'images', label: 'Listings and images' },
+  { value: 'listings', label: 'Listings only' },
+  { value: 'import', label: 'Import without AI' },
 ];
+const DEFAULT_INSTRUCTION =
+  'Generate professional e-commerce images for every product, preserve brand identity, create SEO-friendly descriptions, and prepare everything for Shopify.';
+const newId = () => crypto.randomUUID();
+const toPhoto = (file: File): QueuedPhoto => ({ key: newId(), name: file.name, file, previewUrl: URL.createObjectURL(file) });
+const drop = (photos: QueuedPhoto[]) => photos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const COLUMN_FIELD_OPTIONS: Array<{ value: CatalogColumnField; label: string }> = [
-  { value: 'ignore', label: '— Ignore —' },
-  { value: 'name', label: 'Product Name' },
-  { value: 'brand', label: 'Brand / Vendor' },
-  { value: 'category', label: 'Category' },
-  { value: 'description', label: 'Description' },
-  { value: 'specs', label: 'Specifications' },
-  { value: 'colour', label: 'Colour' },
-  { value: 'material', label: 'Material' },
-  { value: 'sku', label: 'SKU' },
-  { value: 'price', label: 'Price' },
-  { value: 'stock', label: 'Stock' },
-  { value: 'variants', label: 'Variants' },
-  { value: 'imageUrl', label: 'Reference Image URL' },
-  { value: 'instructions', label: 'Additional Instructions' },
-];
+/** Puts each photo on the one row it clearly belongs to. The rest are handed back for the user to decide. */
+function placePhotos(photos: QueuedPhoto[], queue: QueuedRow[]) {
+  const rows = queue.map((r) => ({ ...r, photos: [...r.photos] }));
+  const left: UnmatchedPhoto[] = [];
+  for (const photo of photos) {
+    const { row, candidates } = matchPhoto(photo.name, rows.map((r) => r.row));
+    if (row !== null && rows[row].photos.length < MAX_PHOTOS_PER_ROW) rows[row].photos.push(photo);
+    else {
+      left.push({
+        photo,
+        candidates: row !== null ? [rows[row].id] : candidates.map((i) => rows[i].id),
+        reason:
+          row !== null
+            ? `${rows[row].row.name} already has ${MAX_PHOTOS_PER_ROW} photos.`
+            : candidates.length
+              ? 'Its name fits more than one product.'
+              : 'Its name fits no SKU or product name.',
+      });
+    }
+  }
+  return { rows, left };
+}
 
-export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
-  products,
-  onProductUpdated,
-  onToast,
-}) => {
-  const [draftItems, setDraftItems] = useState<BulkDraftItem[]>([]);
-  const [parsedSheet, setParsedSheet] = useState<ParsedSpreadsheet | null>(null);
-  const [columnMapping, setColumnMapping] = useState<Record<number, CatalogColumnField>>({});
-  const [orchestratorPrompt, setOrchestratorPrompt] = useState(
-    'Generate professional e-commerce images for every product, preserve brand identity, create SEO-friendly descriptions, and prepare everything for Shopify.'
-  );
-  const [plannedSteps, setPlannedSteps] = useState<
-    Array<{ id: string; toolGroup: string; action: string }>
-  >([]);
+export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({ products, onProductUpdated, onToast }) => {
+  const [queue, setQueue] = useState<QueuedRow[]>([]);
+  const [unmatched, setUnmatched] = useState<UnmatchedPhoto[]>([]);
+  const [importNotes, setImportNotes] = useState<string[]>([]);
+  const [parsedFile, setParsedFile] = useState<ParsedSpreadsheet | null>(null);
+  const [reading, setReading] = useState(false);
+  const [instruction, setInstruction] = useState(DEFAULT_INSTRUCTION);
   const [styleTemplate, setStyleTemplate] = useState('white-background');
-  const [running, setRunning] = useState(false);
+  const [mode, setMode] = useState<BulkMode>('images');
+  const [imagesPerProduct, setImagesPerProduct] = useState(1);
+  const [findReferences, setFindReferences] = useState(false);
   const [rights, setRights] = useState(EMPTY_RIGHTS);
-
-  // Uploaded files need an answer. Links are checked by the server, and saved photos keep their own record.
-  const isUpload = (item: { imageUrl?: string }) =>
-    Boolean(item.imageUrl?.startsWith('data:')) &&
-    !products.some((p) =>
-      p.images.some((img) => img.url === item.imageUrl && img.rights && img.rights.basis !== 'UNCONFIRMED')
-    );
-  const hasUploads = draftItems.some(isUpload);
-  const confirmation = toConfirmation(rights);
-  const [remainingCredits, setRemainingCredits] = useState<number>(1000);
+  const [coverLinks, setCoverLinks] = useState(false);
+  const batches = useBulkBatch({ onProductUpdated, onToast });
+  const { batch } = batches;
+  const working = batches.looping || Boolean(batches.uploading);
+  const busy = batches.busy || working || reading;
 
   // Reference Discovery state
   const [refQuery, setRefQuery] = useState('');
   const [refUrl, setRefUrl] = useState('');
   const [discoveringRefs, setDiscoveringRefs] = useState(false);
-  const [discoveredRefs, setDiscoveredRefs] = useState<
-    Array<{
-      id: string;
-      imageUrl: string;
-      sourceUrl: string;
-      sourceName: string;
-      sourceTier: string;
-      licenseNote: string;
-      selected: boolean;
-    }>
-  >([]);
+  const [discoveredRefs, setDiscoveredRefs] = useState<FoundReference[]>([]);
   const [refNotice, setRefNotice] = useState<string | null>(null);
 
-  const [jobs, setJobs] = useState<BulkJob[]>([]);
-  const [retrying, setRetrying] = useState<number | null>(null);
-  // Uploaded photos are too large for the saved job, so a retry in this visit takes them from here.
-  const sentUploads = useRef(new Map<string, BulkRowPayload>());
+  const changeRow = (id: string, change: (row: QueuedRow) => QueuedRow) =>
+    setQueue((prev) => prev.map((r) => (r.id === id ? change(r) : r)));
 
-  const loadJobs = useCallback(async () => {
-    try {
-      const res = await api.getBulkJobs();
-      setJobs(res.jobs || []);
-      if (typeof res.remainingCredits === 'number') {
-        setRemainingCredits(res.remainingCredits);
+  /** New rows may be what earlier photos were waiting for, so those are tried again. */
+  const addRows = (rows: QueuedRow[]) => {
+    const waiting = unmatched.filter((u) => u.candidates.length === 0).map((u) => u.photo);
+    const placed = placePhotos(waiting, [...queue, ...rows]);
+    setQueue(placed.rows);
+    setUnmatched((prev) => [...prev.filter((u) => u.candidates.length > 0), ...placed.left]);
+  };
+
+  const addImages = (files: FileList | null) => {
+    const list = Array.from(files || []);
+    const images = list.filter((f) => ['image/jpeg', 'image/png', 'image/webp'].includes(f.type));
+    if (images.length > 0) {
+      const { rows, left } = placePhotos(images.map(toPhoto), queue);
+      setQueue(rows);
+      setUnmatched((prev) => [...prev, ...left]);
+      setRights(EMPTY_RIGHTS); // New photos need their own answer.
+      onToast(`${images.length - left.length} of ${plural(images.length, 'photo')} matched a queued product.${left.length ? ' Choose a product for the others.' : ''}`);
+    }
+    if (images.length < list.length) onToast(`${plural(list.length - images.length, 'file')} left out, because only JPEG, PNG and WebP photos work.`);
+  };
+
+  const addRowPhotos = (id: string, files: FileList | null) => {
+    const target = queue.find((r) => r.id === id);
+    const list = Array.from(files || []);
+    if (!target || list.length === 0) return;
+    const room = MAX_PHOTOS_PER_ROW - target.photos.length;
+    if (list.length > room) onToast(`A product can have ${MAX_PHOTOS_PER_ROW} photos, so ${list.length - room} were left out.`);
+    const photos = list.slice(0, room).map(toPhoto);
+    changeRow(id, (r) => ({ ...r, photos: [...r.photos, ...photos] }));
+    setRights(EMPTY_RIGHTS);
+  };
+
+  const assignPhotos = (keys: string[], target: string) => {
+    const chosen = unmatched.filter((u) => keys.includes(u.photo.key)).map((u) => u.photo);
+    if (target === 'remove') drop(chosen);
+    else if (target === 'new') {
+      setQueue((prev) => [...prev, ...chosen.map((photo) => ({ id: newId(), row: newRow({ name: nameFromFile(photo.name) }), photos: [photo] }))]);
+    } else {
+      const row = queue.find((r) => r.id === target);
+      if (!row) return;
+      if (row.photos.length + chosen.length > MAX_PHOTOS_PER_ROW) {
+        onToast(`${row.row.name || 'This product'} already has ${MAX_PHOTOS_PER_ROW} photos. Remove one first.`);
+        return;
       }
-    } catch {
-      // Ignore initial load error if unauthenticated
+      changeRow(target, (r) => ({ ...r, photos: [...r.photos, ...chosen] }));
     }
-  }, []);
-
-  useEffect(() => {
-    loadJobs();
-  }, [loadJobs]);
-
-  const handleImageDrop = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const next: BulkDraftItem[] = [];
-    for (const file of Array.from(files).slice(0, 30)) {
-      if (!file.type.startsWith('image/')) continue;
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-        reader.readAsDataURL(file);
-      });
-      const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
-      next.push({
-        name: cleanName || 'New Product',
-        description: '',
-        category: '',
-        vendor: '',
-        price: '',
-        stock: '',
-        sku: '',
-        imageUrl: dataUrl,
-        duplicateAction: 'skip',
-      });
-    }
-    setDraftItems((prev) => [...prev, ...next]);
-    if (next.length > 0) setRights(EMPTY_RIGHTS); // New photos need their own answer.
-    onToast(
-      files.length > 30
-        ? `Queued ${next.length} image(s). Only the first 30 of ${files.length} files were read. Add the others separately.`
-        : `Queued ${next.length} image(s) for bulk creation.`
-    );
+    setUnmatched((prev) => prev.filter((u) => !keys.includes(u.photo.key)));
   };
 
   const handleSpreadsheetUpload = async (file?: File | null) => {
     if (!file) return;
+    setReading(true);
     try {
-      const parsed = file.name.toLowerCase().endsWith('.xlsx')
-        ? await parseXlsxFile(file)
-        : parseCsvText(await file.text(), file.name);
-      setParsedSheet(parsed);
-      setColumnMapping(parsed.suggestedMapping);
-      onToast(`Loaded ${parsed.rows.length} row(s) from ${file.name}. Confirm column mapping below.`);
+      setParsedFile(await parseSpreadsheet(new Uint8Array(await file.arrayBuffer()), file.name));
+      setImportNotes([]);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to parse spreadsheet.');
+    } finally {
+      setReading(false);
     }
   };
 
-  const applyMappedSpreadsheet = () => {
-    if (!parsedSheet) return;
-    const mapped = rowsFromSpreadsheet(parsedSheet, columnMapping);
-    const unnamed = mapped.filter((item) => !item.name).length;
-    setDraftItems((prev) => [...prev, ...mapped]);
-    setParsedSheet(null);
-    onToast(`Queued ${mapped.length} row(s) from the spreadsheet.${unnamed ? ` ${unnamed} without a product name.` : ''}`);
+  const applyMappedSpreadsheet = (sheets: ChosenSheet[]) => {
+    const rows: QueuedRow[] = [];
+    const undecided: UnmatchedPhoto[] = [];
+    const notes = [...(parsedFile?.warnings || [])];
+    let pictures = 0;
+    const photoOf = (picture: SheetPicture, sheetName: string) => {
+      const type = picture.mimeType || 'image/png';
+      const place = picture.cell || (picture.anchorRow ? `row ${picture.anchorRow}` : 'no cell');
+      return toPhoto(new File([picture.data as BlobPart], `${sheetName} ${place} ${picture.name}`, { type }));
+    };
+    for (const { sheet, mapping } of sheets) {
+      const added = rowsFromSheet(sheet, mapping).map((row) => ({ id: newId(), row, photos: [] as QueuedPhoto[] }));
+      const byNumber = new Map(added.map((r) => [r.row.rowNumber, r]));
+      const sorted = sortPictures(sheet);
+      notes.push(...sheet.warnings, ...sorted.unreadable);
+      let known = 0;
+      for (const picture of sorted.matched) {
+        const target = byNumber.get(picture.row!)!;
+        const saved = target.row.productId && products.find((p) => p.id === target.row.productId);
+        if (saved && saved.images.some((img) => img.id === picture.label)) known += 1;
+        else if (target.photos.length < MAX_PHOTOS_PER_ROW) target.photos.push(photoOf(picture, sheet.name));
+        else {
+          undecided.push({
+            photo: photoOf(picture, sheet.name),
+            candidates: [target.id],
+            reason: `${rowLabel(target.row, 0)} has more than ${MAX_PHOTOS_PER_ROW} pictures.`,
+          });
+        }
+      }
+      if (known) notes.push(`${plural(known, 'picture')} on "${sheet.name}" already ${known === 1 ? 'belongs' : 'belong'} to the saved products, so ${known === 1 ? 'it is' : 'they are'} not added again.`);
+      for (const picture of sorted.undecided) {
+        undecided.push({
+          photo: photoOf(picture, sheet.name),
+          candidates: picture.candidates.flatMap((n) => byNumber.get(n)?.id || []),
+          reason: picture.reason || 'It has no product row.',
+        });
+      }
+      pictures += added.reduce((sum, r) => sum + r.photos.length, 0);
+      rows.push(...added);
+    }
+    addRows(rows);
+    setUnmatched((prev) => [...prev, ...undecided]);
+    if (pictures || undecided.length) setRights(EMPTY_RIGHTS);
+    setImportNotes(notes);
+    setParsedFile(null);
+    onToast(`Queued ${plural(rows.length, 'row')} with ${plural(pictures, 'picture')}.${undecided.length ? ` ${plural(undecided.length, 'picture')} for you to place.` : ''}`);
   };
 
   const handleDiscoverReferences = async () => {
@@ -181,19 +227,10 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
     setDiscoveringRefs(true);
     setRefNotice(null);
     try {
-      const res = await api.discoverReferences({
-        productName: refQuery.trim(),
-        sourceUrl: refUrl.trim() || undefined,
-      });
-      setDiscoveredRefs(
-        (res.references || []).map((r, i) => ({
-          ...r,
-          selected: i === 0,
-        }))
-      );
-      if (res.awaitingCredentials && res.message) {
-        setRefNotice(res.message);
-      } else if (res.references.length === 0) {
+      const res = await api.discoverReferences({ productName: refQuery.trim(), sourceUrl: refUrl.trim() || undefined });
+      setDiscoveredRefs(res.references || []);
+      if (res.awaitingCredentials && res.message) setRefNotice(res.message);
+      else if (res.references.length === 0) {
         setRefNotice('No permitted references found. You can upload photos or continue without references.');
       }
     } catch (err) {
@@ -203,134 +240,87 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
     }
   };
 
+  const addReference = (ref: FoundReference, id: string) => {
+    changeRow(id, (r) => ({
+      ...r,
+      row: { ...r.row, imageUrl: [...new Set([...splitImageLinks(r.row.imageUrl), ref.imageUrl])].join('\n'), sourceUrl: ref.sourceUrl },
+    }));
+    onToast('Photo link added. Its licence is checked when the product runs.');
+  };
+
   const handleLoadExistingProducts = () => {
-    const queued = new Set(draftItems.map((item) => item.productId));
-    const mapped = products.filter((p) => !queued.has(p.id)).slice(0, 10).map(rowFromProduct);
-    setDraftItems((prev) => [...prev, ...mapped]);
+    const queued = new Set(queue.map((r) => r.row.productId));
+    const mapped = products.filter((p) => !queued.has(p.id)).slice(0, 10).map((p) => ({ id: newId(), row: rowFromProduct(p), photos: [] }));
+    addRows(mapped);
     onToast(`Queued ${mapped.length} of your ${products.length} catalog products.${mapped.length ? ' Choose what to do with them below.' : ''}`);
   };
 
-  /** The product list belongs to the page, so it has to hear about what the server saved. */
-  const refreshSaved = async (items: BulkJobItem[]) => {
-    const ids = new Set(items.flatMap((item) => (item.productId ? [item.productId] : [])));
-    if (ids.size === 0) return;
-    const latest = await api.listProducts();
-    latest.filter((p) => ids.has(p.id)).reverse().forEach(onProductUpdated);
+  const clearQueue = () => {
+    drop([...queue.flatMap((r) => r.photos), ...unmatched.map((u) => u.photo)]);
+    setQueue([]);
+    setUnmatched([]);
+    setImportNotes([]);
   };
 
-  const handleRunBulk = async () => {
+  const items = useMemo(() => queue.map((r) => r.row), [queue]);
+  const repeats = useMemo(() => findRepeats(items, products), [items, products]);
+  const runs = queue.filter(({ row }, i) => checkBulkRow(row).problems.length === 0 && !(repeats[i] && row.duplicateAction === 'skip'));
+  const imageCount = mode === 'images' ? runs.length * imagesPerProduct : 0;
+  const cost = (mode === 'import' ? 0 : runs.length * CREDITS_PER_LISTING) + imageCount * CREDITS_PER_IMAGE;
+  const hasUploads = queue.some((r) => r.photos.length > 0);
+  const hasLinks = queue.some((r) => splitImageLinks(r.row.imageUrl).length > 0);
+  const linksCovered = hasLinks && coverLinks;
+  const confirmation = toConfirmation(rights);
+  const openBatch = batch && (batch.status === 'running' || batch.status === 'paused') && batch.counts.waiting + batch.counts.running > 0;
+  const blocker =
+    queue.length > MAX_BULK_ROWS
+      ? `A batch can have up to ${MAX_BULK_ROWS} rows. This queue has ${queue.length}, so split the file.`
+      : mode === 'images' && runs.length > MAX_IMAGE_PRODUCTS
+        ? `A batch with images can have up to ${MAX_IMAGE_PRODUCTS} products, so that finished images are not deleted before you see them. ${runs.length} would run now. Remove some, or choose "Listings only".`
+        : unmatched.length > 0
+          ? 'Choose a product for every photo above, or remove it, before you start.'
+          : openBatch
+            ? 'Your latest batch below still has products waiting. Continue or cancel it before you start another.'
+            : (hasUploads || linksCovered) && !confirmation
+              ? 'Say where the photos are from before you start.'
+              : null;
+  const canRun = queue.length > 0 && !busy && !blocker;
+
+  const handleRun = async () => {
     if (!canRun) return;
-    setRunning(true);
-    try {
-      const selectedRef = discoveredRefs.find((r) => r.selected);
-      const enriched: BulkRowPayload[] = draftItems.map((item) => ({
-        ...item,
-        imageUrl: item.imageUrl || selectedRef?.imageUrl || undefined,
-        sourceUrl: item.imageUrl ? undefined : selectedRef?.sourceUrl,
-        rightsConfirmation: isUpload(item) && confirmation ? confirmation : undefined,
-      }));
-      const res = await api.orchestrateBulkCatalog({
-        instruction: orchestratorPrompt,
-        styleTemplate,
-        items: enriched,
-      });
-      setPlannedSteps(res.steps || []);
-      if (typeof res.remainingCredits === 'number') {
-        setRemainingCredits(res.remainingCredits);
-      }
-      if (res.job) {
-        const { job } = res;
-        sentUploads.current.clear();
-        enriched.forEach((item, i) => {
-          if (isUpload(item)) sentUploads.current.set(`${job.id}:${i}`, item);
-        });
-        setJobs((prev) => [job, ...prev]);
-        setDraftItems([]); // Running the same queue twice would make the products twice.
-        onToast(
-          `Saved ${job.succeededCount} of ${job.totalCount} as drafts or updates. Skipped ${job.skippedCount ?? 0}, failed ${job.failedCount} (${job.creditsConsumed} credits used).`
-        );
-        await refreshSaved(job.items);
-      }
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Bulk Create failed.');
-    } finally {
-      setRunning(false);
+    const started = await batches.start(
+      queue,
+      { mode, styleTemplate, imagesPerProduct, instruction, findReferences, ...(linksCovered && confirmation && { linkRights: confirmation }) },
+      confirmation
+    );
+    if (started) {
+      setQueue([]); // Running the same queue twice would make the products twice.
+      setImportNotes([]);
     }
   };
 
-  const handleRetryRow = async (jobId: string, item: BulkJobItem, changes: Partial<BulkDraftItem>) => {
-    setRetrying(item.index);
-    try {
-      const { imageUrl, rightsConfirmation } = sentUploads.current.get(`${jobId}:${item.index}`) || {};
-      const res = await api.retryBulkRow(jobId, item.index, { ...(imageUrl && { imageUrl, rightsConfirmation }), ...changes });
-      setJobs((prev) => prev.map((job) => (job.id === jobId ? res.job : job)));
-      setRemainingCredits(res.remainingCredits);
-      onToast(res.item.status === 'failed' ? `Still failed: ${res.item.error}` : `${res.item.name}: ${res.item.status}.`);
-      await refreshSaved([res.item]);
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'The retry failed.');
-    } finally {
-      setRetrying(null);
-    }
-  };
-
-  const latestJob = jobs[0];
-  const repeats = useMemo(() => findRepeats(draftItems, products), [draftItems, products]);
-  const runCount = draftItems.filter(
-    (item, i) => checkBulkRow(item).problems.length === 0 && !(repeats[i] && item.duplicateAction === 'skip')
-  ).length;
-  const tooMany = draftItems.length > MAX_BULK_ROWS;
-  const canRun = draftItems.length > 0 && !running && !tooMany && !(hasUploads && !confirmation);
-  const estimatedCost = runCount * CREDITS_PER_LISTING;
-
-  const handleExportLatestCsv = () => {
-    if (!latestJob) return;
-    const rows = [
-      'Handle,Title,Body (HTML),Vendor,Tags,Status',
-      ...latestJob.items
-        .filter((i) => i.status === 'completed')
-        .map((i) => {
-          const handle = i.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          const tags = (i.tags || []).join(', ');
-          return `"${handle}","${i.name.replace(/"/g, '""')}","<p>${(i.seoTitle || i.name).replace(/"/g, '""')}</p>","","${tags}","draft"`;
-        }),
-    ];
-    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bulk-catalog-${latestJob.id}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const KPIS: Array<[string, number | string, string]> = [
+    ['Queued Products', queue.length, ''],
+    ['Last Batch Done', (batch?.counts.done ?? 0) + (batch?.counts.needs_review ?? 0), 'text-success'],
+    ['Last Batch Failed', batch?.counts.failed ?? 0, 'text-danger'],
+    ['Est. Credit Cost', cost, ''],
+    ['Remaining Credits', batches.credits ?? '–', ''],
+  ];
 
   return (
     <div className="space-y-6">
       {/* KPI Summary */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Queued Products</p>
-          <p className="mt-1 font-serif text-3xl font-medium tracking-tight">{draftItems.length}</p>
-        </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Last Job Succeeded</p>
-          <p className="mt-1 font-serif text-3xl font-medium tracking-tight text-success">{latestJob?.succeededCount ?? 0}</p>
-        </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Last Job Failed</p>
-          <p className="mt-1 font-serif text-3xl font-medium tracking-tight text-danger">{latestJob?.failedCount ?? 0}</p>
-        </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Est. Credit Cost</p>
-          <p className="mt-1 font-serif text-3xl font-medium tracking-tight">{estimatedCost}</p>
-        </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-muted">Remaining Credits</p>
-          <p className="mt-1 font-serif text-3xl font-medium tracking-tight">{remainingCredits}</p>
-        </div>
+        {KPIS.map(([label, value, tone]) => (
+          <div key={label} className="rounded-xl border border-line bg-surface p-4">
+            <p className="text-[11px] font-medium uppercase tracking-widest text-muted">{label}</p>
+            <p className={`mt-1 font-serif text-3xl font-medium tracking-tight ${tone}`}>{value}</p>
+          </div>
+        ))}
       </div>
+      {batches.loadError && <p role="alert" className="text-xs text-danger">{batches.loadError}</p>}
 
-      {/* Single-Prompt AI Orchestrator + Spreadsheet Import */}
+      {/* Import, preview and run */}
       <div className="rounded-xl border border-line bg-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -338,23 +328,25 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               <Layers className="h-4 w-4" /> Bulk AI Catalog Studio (Excel .xlsx &amp; CSV)
             </h3>
             <p className="text-xs text-muted mt-0.5">
-              Upload an .xlsx or .csv spreadsheet (or drag &amp; drop photos), map columns, and run one natural-language instruction across your catalog.
+              Upload an .xlsx or .csv spreadsheet (or drag &amp; drop photos), check the products, and run one natural-language instruction across them. Everything is saved as a draft.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              disabled={busy}
               onClick={handleLoadExistingProducts}
-              className="rounded-full border border-line px-3 py-2 text-xs font-medium hover:opacity-80"
+              className="rounded-full border border-line px-3 py-2 text-xs font-medium hover:opacity-80 disabled:opacity-50"
             >
               Load Existing Catalog
             </button>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-2 text-xs font-medium hover:opacity-80">
-              <FileSpreadsheet className="h-3.5 w-3.5" /> Import .XLSX / .CSV
+              {reading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />} Import .XLSX / .CSV
               <input
                 type="file"
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="hidden"
+                disabled={busy}
                 onChange={(e) => {
                   handleSpreadsheetUpload(e.target.files?.[0]);
                   e.target.value = ''; // Lets the same file be chosen again.
@@ -364,76 +356,36 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
           </div>
         </div>
 
-        {/* Flexible Column Mapping Drawer */}
-        {parsedSheet && (
-          <div className="rounded-lg border border-line bg-sandstone p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium">
-                Map Columns from {parsedSheet.fileName} ({parsedSheet.rows.length} rows)
-              </p>
-              <button
-                type="button"
-                onClick={applyMappedSpreadsheet}
-                className="rounded-full bg-terracotta px-3 py-1.5 text-xs font-medium text-white"
-              >
-                Apply Mapping &amp; Queue Rows
-              </button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
-              {parsedSheet.headers.map((header, idx) => (
-                <label key={`${header}-${idx}`} className="block space-y-1">
-                  <span className="text-[11px] font-medium text-muted truncate block">
-                    {header}
-                  </span>
-                  <select
-                    value={columnMapping[idx] || 'ignore'}
-                    onChange={(e) =>
-                      setColumnMapping((prev) => ({
-                        ...prev,
-                        [idx]: e.target.value as CatalogColumnField,
-                      }))
-                    }
-                    className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
-                  >
-                    {COLUMN_FIELD_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-            {columnWarnings(parsedSheet.headers, columnMapping).map((warning) => (
-              <p key={warning} role="alert" className="rounded-lg border border-gold bg-gold-tint p-3 text-xs text-warning">{warning}</p>
-            ))}
-          </div>
-        )}
+        {parsedFile && <BulkSheetImport file={parsedFile} onApply={applyMappedSpreadsheet} onClose={() => setParsedFile(null)} />}
 
         {/* Single Natural-Language Instruction */}
-        <label className="block space-y-1.5">
-          <span className="text-xs font-medium flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" /> Single-Prompt AI Orchestrator Instruction
-          </span>
-          <textarea
-            rows={2}
-            value={orchestratorPrompt}
-            onChange={(e) => setOrchestratorPrompt(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2 text-xs"
-          />
-        </label>
+        {mode !== 'import' && (
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5" /> Instruction for the AI
+            </span>
+            <textarea
+              rows={2}
+              value={instruction}
+              disabled={busy}
+              onChange={(e) => setInstruction(e.target.value)}
+              className="w-full rounded-lg border px-3 py-2 text-xs"
+            />
+          </label>
+        )}
 
         {/* Drag & Drop Zone */}
         <div
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            handleImageDrop(e.dataTransfer.files);
+            if (!busy) addImages(e.dataTransfer.files);
           }}
           className="rounded-lg border border-dashed border-line bg-sandstone p-5 text-center space-y-2"
         >
           <Upload className="h-5 w-5 mx-auto text-muted" />
           <p className="text-xs font-medium">Drag &amp; drop multiple product images here</p>
+          <p className="text-[11px] text-muted">A photo named after a SKU or a product name goes to that product. You decide about the others.</p>
           <label className="inline-block cursor-pointer rounded-lg border border-line px-3 py-1.5 text-[11px] font-medium">
             Browse Images
             <input
@@ -441,78 +393,120 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
               multiple
               accept="image/jpeg,image/png,image/webp"
               className="hidden"
-              onChange={(e) => handleImageDrop(e.target.files)}
+              disabled={busy}
+              onChange={(e) => {
+                addImages(e.target.files);
+                e.target.value = '';
+              }}
             />
           </label>
         </div>
 
+        {importNotes.length > 0 && (
+          <ul role="status" className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-gold bg-gold-tint p-3 text-xs text-warning">
+            {importNotes.map((note, i) => <li key={i}>{note}</li>)}
+          </ul>
+        )}
+        <UnmatchedPhotos photos={unmatched} rows={queue} disabled={busy} onAssign={assignPhotos} />
+        {queue.length > 0 && (
+          <BulkPreviewTable
+            rows={queue}
+            products={products}
+            repeats={repeats}
+            disabled={busy}
+            onChange={(id, changes: Partial<BulkDraftItem>) => changeRow(id, (r) => ({ ...r, row: { ...r.row, ...changes } }))}
+            onRemove={(id) => {
+              drop(queue.find((r) => r.id === id)?.photos || []);
+              setQueue((prev) => prev.filter((r) => r.id !== id));
+            }}
+            onAddPhotos={addRowPhotos}
+            onRemovePhoto={(id, key) => {
+              drop(queue.find((r) => r.id === id)?.photos.filter((p) => p.key === key) || []);
+              changeRow(id, (r) => ({ ...r, photos: r.photos.filter((p) => p.key !== key) }));
+            }}
+          />
+        )}
         <BulkQueueChecks
-          items={draftItems}
+          items={items}
           repeats={repeats}
-          disabled={running}
+          disabled={busy}
           onSetAction={(indexes, duplicateAction) =>
-            setDraftItems((prev) => prev.map((item, i) => (indexes.includes(i) ? { ...item, duplicateAction } : item)))
+            setQueue((prev) => prev.map((r, i) => (indexes.includes(i) ? { ...r, row: { ...r.row, duplicateAction } } : r)))
           }
         />
-        {tooMany && (
-          <p role="alert" className="text-xs text-danger">
-            A batch can have up to {MAX_BULK_ROWS} rows. This queue has {draftItems.length}, so split the file.
-          </p>
-        )}
 
-        {hasUploads && <ImageRightsForm value={rights} onChange={setRights} disabled={running} />}
+        {hasLinks && (
+          <label className="flex items-start gap-2 text-xs">
+            <input type="checkbox" className="mt-0.5 accent-terracotta" checked={coverLinks} disabled={busy} onChange={(e) => setCoverLinks(e.target.checked)} />
+            <span>
+              My answer about the photos also covers the photo links in the file.
+              <span className="block text-muted">Without this, a link is only usable if its licence can be found. Links to stock photo sites are always refused.</span>
+            </span>
+          </label>
+        )}
+        {(hasUploads || linksCovered) && <ImageRightsForm value={rights} onChange={setRights} disabled={busy} />}
+
+        <div className="flex flex-wrap items-end gap-3 text-xs">
+          <label className="space-y-1">
+            <span className="block font-medium text-muted">Make</span>
+            <select value={mode} disabled={busy} onChange={(e) => setMode(e.target.value as BulkMode)} className="rounded-lg border px-3 py-2 text-xs">
+              {MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </label>
+          {mode === 'images' && (
+            <>
+              <label className="space-y-1">
+                <span className="block font-medium text-muted">Style Template</span>
+                <select value={styleTemplate} disabled={busy} onChange={(e) => setStyleTemplate(e.target.value)} className="rounded-lg border px-3 py-2 text-xs">
+                  {STYLE_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="block font-medium text-muted">Images per product</span>
+                <select value={imagesPerProduct} disabled={busy} onChange={(e) => setImagesPerProduct(Number(e.target.value))} className="rounded-lg border px-3 py-2 text-xs">
+                  {Array.from({ length: MAX_IMAGES_PER_PRODUCT }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+                </select>
+              </label>
+              {batches.searchConfigured && (
+                <label className="flex items-center gap-2 py-2">
+                  <input type="checkbox" className="accent-terracotta" checked={findReferences} disabled={busy} onChange={(e) => setFindReferences(e.target.checked)} />
+                  Search the web for reference photos
+                </label>
+              )}
+            </>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-medium text-muted">Style Template:</span>
-            <select
-              value={styleTemplate}
-              onChange={(e) => setStyleTemplate(e.target.value)}
-              className="rounded-lg border px-3 py-2 text-xs"
-            >
-              {STYLE_TEMPLATES.map((t) => (
-                <option key={t.id} value={t.id}>{t.label}</option>
-              ))}
-            </select>
+          <div className="max-w-2xl space-y-1 text-xs text-muted">
+            {queue.length > 0 && (
+              <p>
+                {plural(runs.length, 'product')} will run{mode === 'images' && ` and ${plural(imageCount, 'image')} will be made`}, for up to {cost} credits. Failed products are not charged.
+                {mode === 'images' && ' An image that does not match the product may be corrected up to 2 times, at no extra credits. Keep this page open while it runs. If it closes, you can continue later.'}
+              </p>
+            )}
+            {queue.length > 0 && blocker && <p role="alert" className="text-danger">{blocker}</p>}
           </div>
           <div className="flex items-center gap-2">
-            {draftItems.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setDraftItems([])}
-                className="rounded-full border border-line px-3 py-2 text-xs font-medium text-muted"
-              >
+            {(queue.length > 0 || unmatched.length > 0) && (
+              <button type="button" disabled={busy} onClick={clearQueue} className="rounded-full border border-line px-3 py-2 text-xs font-medium text-muted">
                 Clear Queue
               </button>
             )}
             <button
               type="button"
               disabled={!canRun}
-              onClick={handleRunBulk}
+              onClick={handleRun}
               className="inline-flex items-center gap-2 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
-              {running ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Orchestrating...
-                </>
-              ) : (
-                `Run Orchestrator (${runCount} of ${draftItems.length} rows · up to ${estimatedCost} credits)`
-              )}
+              {working && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {working ? 'Batch is running' : `Start ${plural(runs.length, 'product')}${imageCount ? ` and ${plural(imageCount, 'image')}` : ''}`}
             </button>
           </div>
         </div>
-
-        {plannedSteps.length > 0 && (
-          <div className="grid gap-2 sm:grid-cols-3 pt-2">
-            {plannedSteps.map((st, idx) => (
-              <div key={st.id} className="rounded-lg border border-line bg-sandstone p-2.5 text-[11px]">
-                <span className="font-medium">{idx + 1}. {st.toolGroup}</span>
-                <p className="text-muted">{st.action}</p>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
+
+      <BulkBatchPanel state={batches} />
 
       {/* Automatic Product Reference Discovery */}
       <div className="rounded-xl border border-line bg-surface p-5 space-y-3">
@@ -559,71 +553,25 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
         {discoveredRefs.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-3">
             {discoveredRefs.map((ref) => (
-              <div
-                key={ref.id}
-                onClick={() =>
-                  setDiscoveredRefs((prev) =>
-                    prev.map((r) => (r.id === ref.id ? { ...r, selected: !r.selected } : r))
-                  )
-                }
-                className={`cursor-pointer rounded-lg border p-2.5 text-xs space-y-1.5 ${
-                  ref.selected
-                    ? 'border-terracotta bg-sandstone'
-                    : 'border-line opacity-75'
-                }`}
-              >
-                <img src={ref.imageUrl} alt={ref.sourceName} className="h-28 w-full object-contain rounded-lg bg-black/30" />
-                <p className="font-medium truncate">{ref.sourceName}</p>
+              <div key={ref.id} className="space-y-1.5 rounded-lg border border-line p-2.5 text-xs">
+                <img src={ref.imageUrl} alt={ref.sourceName} className="h-28 w-full rounded-lg bg-paper object-contain" />
+                <p className="truncate font-medium">{ref.sourceName}</p>
                 <p className="text-[10px] text-muted">{ref.licenseNote}</p>
+                <select
+                  aria-label={`Use the photo from ${ref.sourceName} for`}
+                  value=""
+                  disabled={busy || queue.length === 0}
+                  onChange={(e) => addReference(ref, e.target.value)}
+                  className="w-full rounded-lg border px-2 py-1.5 text-xs"
+                >
+                  <option value="" disabled>{queue.length ? 'Use it for…' : 'Queue a product first'}</option>
+                  {queue.map(({ id, row }, i) => <option key={id} value={id}>{rowLabel(row, i)}: {row.name || 'no name'}</option>)}
+                </select>
               </div>
             ))}
           </div>
         )}
       </div>
-
-      {/* Soft Accent Shimmer Placeholder Rows While AI Is Generating */}
-      {running && (
-        <div className="rounded-xl border border-line bg-surface p-5 space-y-2.5" aria-busy="true" aria-label="Generating catalog content">
-          <p className="text-xs font-medium text-muted">
-            AI is generating catalog listings…
-          </p>
-          {[1, 2, 3].map((row) => (
-            <div key={row} className="h-11 w-full rounded-lg cg-shimmer" />
-          ))}
-        </div>
-      )}
-
-      {/* Latest Job Results */}
-      {latestJob && (
-        <div className="rounded-xl border border-line bg-surface p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-serif text-lg font-medium tracking-tight">
-              Batch Results ({latestJob.id}) — {latestJob.styleTemplate}
-            </h3>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleExportLatestCsv}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium"
-              >
-                <Download className="h-3.5 w-3.5" /> Export Completed CSV
-              </button>
-            </div>
-          </div>
-          <div className="divide-y divide-line rounded-lg border border-line text-sm">
-            {latestJob.items.map((item) => (
-              <BulkJobRow
-                key={`${latestJob.id}-${item.index}`}
-                item={item}
-                hasPhotoInMemory={sentUploads.current.has(`${latestJob.id}:${item.index}`)}
-                busy={retrying === item.index}
-                disabled={retrying !== null || running}
-                onRetry={(changes) => handleRetryRow(latestJob.id, item, changes)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

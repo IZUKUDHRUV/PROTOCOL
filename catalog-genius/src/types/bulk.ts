@@ -1,7 +1,7 @@
-import type { BulkRowField, BulkRowInput, DuplicateAction } from '../../shared/bulkRows.mjs';
+import type { BulkMode, BulkRowField, BulkRowInput, DuplicateAction } from '../../shared/bulkRows.mjs';
 import type { RightsConfirmation } from './catalog';
 
-export type { BulkRowField, DuplicateAction };
+export type { BulkMode, BulkRowField, DuplicateAction };
 
 /** One product waiting in the Bulk AI Studio queue. Values stay as the user gave them. */
 export interface BulkDraftItem extends BulkRowInput {
@@ -10,45 +10,106 @@ export interface BulkDraftItem extends BulkRowInput {
   category: string;
   vendor: string;
   price: string;
+  compareAtPrice: string;
   stock: string;
   sku: string;
+  /** Photo links, one per line. */
   imageUrl: string;
+  sourceUrl?: string;
+  title: string;
+  colour: string;
+  size: string;
+  material: string;
+  specs: string;
+  options: string;
+  variants: string;
+  tags: string;
+  seoTitle: string;
+  seoDescription: string;
+  instructions: string;
+  sheet?: string;
   duplicateAction: DuplicateAction;
 }
 
-export type BulkRowPayload = Partial<BulkDraftItem> & {
-  sourceUrl?: string;
-  rightsConfirmation?: RightsConfirmation;
-};
-
-export interface BulkJobItem {
-  index: number;
-  rowNumber?: number;
-  productId?: string;
+/** A photo that is still only in the browser. */
+export interface QueuedPhoto {
+  key: string;
   name: string;
-  status: 'completed' | 'failed' | 'skipped';
-  action?: 'created' | 'updated';
-  error?: string;
-  /** The value that has to change before a retry can work. */
-  field?: BulkRowField | 'sku';
-  reason?: string;
-  priceNeeded?: boolean;
-  notes?: string[];
-  seoTitle?: string;
-  tags?: string[];
-  photoNote?: string;
-  /** The original row, kept while it is failed. */
-  input?: Partial<BulkDraftItem> & { photoMissing?: boolean };
+  file: File;
+  previewUrl: string;
+}
+export interface QueuedRow {
+  id: string;
+  row: BulkDraftItem;
+  photos: QueuedPhoto[];
+}
+/** A photo that fits no row, or more than one. The user decides. */
+export interface UnmatchedPhoto {
+  photo: QueuedPhoto;
+  reason: string;
+  /** Rows it could belong to, by their id. */
+  candidates: string[];
 }
 
-export interface BulkJob {
+export interface BatchSettings {
+  mode: BulkMode;
+  styleTemplate: string;
+  imagesPerProduct: number;
+  instruction: string;
+  findReferences: boolean;
+  linkRights?: RightsConfirmation;
+}
+
+export interface BatchImage {
+  imageId: string;
+  url: string;
+  title: string;
+  altText: string;
+  model: string;
+  changes: string[];
+  validation: { status: string; explanation: string; problems?: string[] } | null;
+}
+
+export interface BatchItem {
+  index: number;
+  rowNumber?: number;
+  sheet?: string;
+  name: string;
+  sku: string;
+  status: 'waiting' | 'running' | 'needs_review' | 'done' | 'failed' | 'skipped' | 'cancelled';
+  action?: 'created' | 'updated';
+  reason: string | null;
+  /** What has to change before a retry can work. */
+  field: BulkRowField | 'sku' | 'photos' | null;
+  notes: string[];
+  stage?: string | null;
+  earlierRow: number | null;
+  productId: string | null;
+  priceNeeded?: boolean;
+  usedAi?: boolean | null;
+  imagesPlanned: number;
+  imagesMade: number;
+  approvedImages?: number;
+  photos: Array<{ key: string; name: string; uploaded: boolean }>;
+  credits: number;
+  providerCalls: { total: number; failed: number; last: { model: string; ok: boolean | null; message: string | null } | null };
+  images?: BatchImage[];
+  warnings?: string[];
+  /** The original row, sent while it is failed. */
+  row?: BulkDraftItem;
+}
+
+export interface Batch {
   id: string;
   createdAt: string;
+  mode: BulkMode;
   styleTemplate: string;
-  totalCount: number;
-  succeededCount: number;
-  failedCount: number;
-  skippedCount?: number;
-  creditsConsumed: number;
-  items: BulkJobItem[];
+  imagesPerProduct: number;
+  status: 'running' | 'paused' | 'cancelled' | 'done';
+  pause: { code: string; message: string } | null;
+  items: BatchItem[];
+  counts: Record<BatchItem['status'], number>;
+  credits: number;
+  imageModelCalls: number;
+  imageModel: string | null;
 }

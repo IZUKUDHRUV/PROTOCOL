@@ -78,7 +78,7 @@ export const StudioWorkflowView: React.FC<{
 
   const submit = (values: WorkflowFormValues) =>
     attempt(async () => {
-      const uploads = await Promise.all(values.files.map(prepareUpload));
+      const uploads = await Promise.all(values.files.map((file) => prepareUpload(file)));
       const { files: _files, rights, ...input } = values;
       const created = await studioWorkflows.create(input);
       // One at a time keeps each request below Vercel's size limit.

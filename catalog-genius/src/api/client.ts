@@ -1,5 +1,4 @@
 import type { StorefrontDesign } from '../../shared/storefrontDesign.mjs';
-import type { BulkJob, BulkJobItem, BulkRowPayload } from '../types/bulk';
 import {
   AdminImageDisclosureRecord,
   AdminUserRecord,
@@ -793,21 +792,6 @@ export const api = {
     });
   },
 
-  async getBulkJobs(): Promise<{ jobs: BulkJob[]; remainingCredits: number }> {
-    return request('/api/admin/bulk-jobs');
-  },
-
-  async retryBulkRow(
-    jobId: string,
-    index: number,
-    row: BulkRowPayload
-  ): Promise<{ job: BulkJob; item: BulkJobItem; remainingCredits: number }> {
-    return request(`/api/admin/bulk-jobs/${encodeURIComponent(jobId)}/rows/${index}/retry`, {
-      method: 'POST',
-      body: JSON.stringify({ row }),
-    });
-  },
-
   async getBillingState(): Promise<{
     plans: Array<{
       id: string;
@@ -958,22 +942,6 @@ export const api = {
     });
   },
 
-  async orchestrateBulkCatalog(payload: {
-    instruction: string;
-    styleTemplate: string;
-    items: BulkRowPayload[];
-  }): Promise<{
-    instruction: string;
-    steps: Array<{ id: string; toolGroup: string; action: string }>;
-    executed: boolean;
-    job?: BulkJob;
-    remainingCredits?: number;
-  }> {
-    return request('/api/admin/orchestrate', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
 };
 
 export function formatCents(cents: number): string {

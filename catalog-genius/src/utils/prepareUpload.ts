@@ -1,8 +1,8 @@
 const MAX_SIDE = 2048;
 
 /** Shrinks a photo in the browser, because Vercel refuses request bodies above 4.5 MB. */
-export async function prepareUpload(file: File): Promise<{ dataUrl: string; mimeType: string; fileName: string }> {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+export async function prepareUpload(file: File, alsoAccept: string[] = []): Promise<{ dataUrl: string; mimeType: string; fileName: string }> {
+  if (!['image/jpeg', 'image/png', 'image/webp', ...alsoAccept].includes(file.type)) {
     throw new Error(`${file.name} is not a JPEG, PNG or WebP image.`);
   }
   let bitmap: ImageBitmap;

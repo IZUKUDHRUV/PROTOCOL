@@ -388,6 +388,26 @@ async function collectLinks({ batch, item, session, target, services }) {
   return { photos, notes: [...new Set(notes)] };
 }
 
+/** An existing product is shown to the image model with its own photos, as long as their rights are known. */
+async function useProductPhotos({ target, session, user, services }) {
+  const store = services.studioStore;
+  if ((await store.listReferences(session.id)).length) return [];
+  const photos = (target.images || []).filter((img) => img.originType !== 'ai-generated').sort((a, b) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)));
+  let unknown = 0;
+  for (const img of photos.slice(0, MAX_PHOTOS_PER_ROW)) {
+    try {
+      await addStudioReferences({
+        store, mediaStorage: services.mediaStorage, session, user, network: services.network,
+        items: [{ fromProduct: { productId: target.id, imageId: img.id }, fileName: img.name }],
+      });
+    } catch (err) {
+      if (!(err instanceof HttpError) && !err.statusCode) throw err;
+      unknown += 1;
+    }
+  }
+  return unknown ? [`${unknown} of this product’s photos could not be shown to the AI, because their rights are not confirmed or the file cannot be read.`] : [];
+}
+
 /** Saves the draft, or updates the product the row belongs to. Blank cells never erase anything. */
 async function saveRow({ batch, item, listing, target, links, uploads, services }) {
   const { row } = item;
@@ -597,6 +617,7 @@ async function processItem({ batch, item, earlier, user, services, emit }) {
   let listing = null;
   let workflow = null;
   if (usesImages(batch)) {
+    if (target && !item.workflowId && !item.photos.length) notes.push(...(await useProductPhotos({ target, session, user, services })));
     workflow = await runImages({ batch, item, session, user, services, emit });
     if (workflow.status === 'interrupted') return { status: 'waiting', notes };
     if (workflow.status === 'cancelled') return { status: 'cancelled', reason: 'Its image workflow was cancelled.' };
@@ -624,7 +645,7 @@ async function processItem({ batch, item, earlier, user, services, emit }) {
     priceNeeded: !(saved.priceCents > 0),
     imagesMade: made,
     notes: [...new Set([...notes, ...saveNotes])],
-    charge: { listing: usedAi, images: made },
+    charge: { listing: usedAi && !target?.isPublished, images: made },
     // Some images were made before the quota ran out: keep them, and stop the rest of the batch.
     ...(PAUSES.has(workflow?.errorCode) && { pause: { code: workflow.errorCode, message: workflow.providerCalls.at(-1)?.message || 'The image model stopped answering.' } }),
   };
