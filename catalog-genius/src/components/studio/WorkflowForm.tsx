@@ -1,14 +1,46 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Sparkles, X } from 'lucide-react';
 import type { ProductListing, RightsConfirmation, StudioViewType } from '../../types/catalog';
 import type { WorkflowSettings } from '../../types/studioWorkflow';
+import { suggestProductDetails, type CopySuggestions } from '../../api/copywriting';
 import { EMPTY_RIGHTS, toConfirmation } from '../../utils/imageRights';
+import {
+  addSuggestions,
+  confirmedValues,
+  discardSuggestion,
+  type DraftField as FieldName,
+  editField,
+  EMPTY_DRAFT,
+  EMPTY_VALUES,
+  keepSuggestion,
+  openFields,
+  type ProductDraft,
+  splitList,
+  suggestedFields,
+} from '../../utils/productDraft';
 import { ImageRightsForm } from '../ImageRightsForm';
 import { PillButton } from '../ui/editorial';
+import { type DraftActions, DraftField, fieldClass } from './DraftField';
+import { ProductPromptBox } from './ProductPromptBox';
 
 export interface WorkflowFormValues {
   productId: string | null;
-  productInfo: { name: string; brand: string; category: string; description: string; model: string; colour: string };
+  productInfo: Pick<
+    ProductDraft['values'],
+    'name' | 'brand' | 'category' | 'description' | 'model' | 'colour' | 'material' | 'dimensions' | 'specifications'
+  >;
+  /** Text that goes to the product as it is. */
+  copy: {
+    title: string;
+    price: string;
+    sizes: string;
+    tags: string;
+    seoTitle: string;
+    seoDescription: string;
+    useDescription: boolean;
+    /** Suggestions that were not reviewed. The product keeps a note of them. */
+    unconfirmed: FieldName[];
+  };
   instructions: string;
   files: File[];
   /** Set whenever there are files. */
@@ -28,10 +60,7 @@ export const VIEW_LABELS: Record<StudioViewType, string> = {
 const VIEW_OPTIONS: StudioViewType[] = ['white-background', 'three-quarter', 'front', 'side', 'rear', 'lifestyle'];
 const MAX_VIEWS = 4;
 const MAX_FILES = 4;
-const EMPTY = { name: '', brand: '', category: '', description: '', model: '', colour: '' };
-
-export const fieldClass =
-  'w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-espresso placeholder:text-muted/70';
+const MORE_FIELDS: FieldName[] = ['title', 'sizes', 'material', 'dimensions', 'specifications', 'tags', 'seoTitle', 'seoDescription'];
 
 const Field: React.FC<{ label: string; optional?: boolean; className?: string; children: React.ReactNode }> = ({
   label,
@@ -77,8 +106,14 @@ export const WorkflowForm: React.FC<{
   onSubmit: (values: WorkflowFormValues) => void;
 }> = ({ products, searchConfigured, busy, onSubmit }) => {
   const [productId, setProductId] = useState('');
-  const [info, setInfo] = useState(EMPTY);
-  const [instructions, setInstructions] = useState('');
+  const [draft, setDraft] = useState<ProductDraft>(EMPTY_DRAFT);
+  const [prompt, setPrompt] = useState('');
+  const [writing, setWriting] = useState<FieldName | 'all' | null>(null);
+  const [copyError, setCopyError] = useState('');
+  const [copyResult, setCopyResult] = useState<CopySuggestions | null>(null);
+  const [showMore, setShowMore] = useState(false);
+  // Counts product changes, so an answer about the previous product is not put into this one.
+  const productRound = useRef(0);
   const [files, setFiles] = useState<File[]>([]);
   const [rights, setRights] = useState(EMPTY_RIGHTS);
   const [views, setViews] = useState<StudioViewType[]>(['white-background', 'three-quarter']);
@@ -86,22 +121,71 @@ export const WorkflowForm: React.FC<{
   const [findReferences, setFindReferences] = useState(true);
   const [askMe, setAskMe] = useState(false);
 
-  const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setInfo((prev) => ({ ...prev, [key]: e.target.value }));
+  const { values } = draft;
 
   const chooseProduct = (id: string) => {
+    productRound.current += 1;
     setProductId(id);
+    setCopyResult(null);
+    setCopyError('');
     const product = products.find((p) => p.id === id);
     if (!product) return;
-    setInfo({
-      name: product.productNameInput || product.generatedTitle,
-      brand: product.vendor || '',
-      category: product.generatedCategory || '',
-      description: product.sellerNotes || product.generatedDescription || '',
-      model: product.sku || '',
-      colour: '',
+    setDraft({
+      ...EMPTY_DRAFT,
+      values: {
+        ...EMPTY_VALUES,
+        name: product.productNameInput || product.generatedTitle,
+        brand: product.vendor || '',
+        category: product.generatedCategory || '',
+        description: product.sellerNotes || product.generatedDescription || '',
+        price: product.askingPrice || '',
+        model: product.sku || '',
+        instructions: values.instructions,
+      },
     });
   };
+
+  const write = async (target: FieldName | 'all') => {
+    // An existing product keeps its own price and variants.
+    const fields = target === 'all' ? openFields(draft).filter((f) => !productId || (f !== 'price' && f !== 'sizes')) : [target];
+    const round = productRound.current;
+    setWriting(target);
+    setCopyError('');
+    try {
+      const result = await suggestProductDetails({
+        prompt,
+        confirmed: confirmedValues(draft, target === 'all' ? undefined : target),
+        fields,
+        previous: target === 'all' ? {} : { [target]: draft.alternatives[target] || values[target] },
+      });
+      if (round !== productRound.current) return;
+      // Writing one field again must not hide what the full request reported about the others.
+      setCopyResult((last) =>
+        target === 'all' || !last
+          ? result
+          : { ...last, leftOut: [...last.leftOut.filter((l) => l.field !== target), ...result.leftOut] }
+      );
+      setDraft((latest) => addSuggestions(latest, result.suggestions));
+      if (result.suggestions.some(({ field }) => MORE_FIELDS.includes(field))) setShowMore(true);
+    } catch (err) {
+      if (round === productRound.current) setCopyError(err instanceof Error ? err.message : 'The details could not be written. Try again.');
+    } finally {
+      setWriting(null);
+    }
+  };
+
+  const waiting = suggestedFields(draft);
+  const actions: DraftActions = {
+    draft,
+    writing,
+    onEdit: (field, value) => setDraft((latest) => editField(latest, field, value)),
+    onKeep: (field) => setDraft((latest) => keepSuggestion(latest, field)),
+    onDiscard: (field) => setDraft((latest) => discardSuggestion(latest, field)),
+    onRewrite: (field) => void write(field),
+  };
+  const colours = splitList(values.colour);
+  const sizes = productId ? [] : splitList(values.sizes);
+  const variantCount = productId ? 0 : Math.max(sizes.length, 1) * Math.max(colours.length, 1);
 
   const confirmation = files.length > 0 ? toConfirmation(rights) : null;
   const rightsMissing = files.length > 0 && !confirmation;
@@ -125,8 +209,28 @@ export const WorkflowForm: React.FC<{
         if (rightsMissing) return;
         onSubmit({
           productId: productId || null,
-          productInfo: info,
-          instructions,
+          productInfo: {
+            name: values.name,
+            brand: values.brand,
+            category: values.category,
+            description: values.description,
+            model: values.model,
+            colour: values.colour,
+            material: values.material,
+            dimensions: values.dimensions,
+            specifications: values.specifications,
+          },
+          copy: {
+            title: values.title,
+            price: productId ? '' : values.price,
+            sizes: productId ? '' : values.sizes,
+            tags: values.tags,
+            seoTitle: values.seoTitle,
+            seoDescription: values.seoDescription,
+            useDescription: Boolean(draft.origin.description),
+            unconfirmed: waiting,
+          },
+          instructions: values.instructions,
           files,
           rights: confirmation,
           settings: { views, aspectRatio, findReferences, uncertainPolicy: askMe ? 'ask' : 'skip' },
@@ -146,39 +250,76 @@ export const WorkflowForm: React.FC<{
           </select>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Product name">
-            <input required maxLength={140} value={info.name} onChange={set('name')} className={fieldClass} />
-          </Field>
-          <Field label="Brand">
-            <input maxLength={100} value={info.brand} onChange={set('brand')} className={fieldClass} />
-          </Field>
-          <Field label="Category" className="sm:col-span-2">
-            <input maxLength={120} value={info.category} onChange={set('category')} className={fieldClass} />
-          </Field>
-          <Field label="Product description" className="sm:col-span-2">
-            <textarea rows={3} maxLength={1500} value={info.description} onChange={set('description')} className={fieldClass} />
-          </Field>
-          <Field label="Model or SKU" optional>
-            <input maxLength={100} value={info.model} onChange={set('model')} className={fieldClass} />
-          </Field>
-          <Field label="Colour or variant" optional>
-            <input maxLength={80} value={info.colour} onChange={set('colour')} className={fieldClass} />
-          </Field>
+          <DraftField {...actions} name="name" required maxLength={140} />
+          <DraftField {...actions} name="brand" maxLength={100} />
+          <DraftField {...actions} name="category" maxLength={120} className="sm:col-span-2" />
+          <DraftField {...actions} name="description" rows={values.description.length > 120 ? 7 : 3} maxLength={1500} className="sm:col-span-2" />
+          <DraftField
+            {...actions}
+            name="price"
+            optional
+            maxLength={40}
+            placeholder="₹1,999"
+            disabled={Boolean(productId)}
+            hint={productId ? 'Change the price of a saved product in its editor.' : undefined}
+            className="sm:col-span-2"
+          />
+          <DraftField {...actions} name="model" optional maxLength={100} />
+          <DraftField
+            {...actions}
+            name="colour"
+            optional
+            maxLength={80}
+            hint={colours.length > 1 ? `The images will show ${colours[0]}.` : undefined}
+          />
         </div>
+
+        <ProductPromptBox
+          prompt={prompt}
+          onPrompt={setPrompt}
+          writing={writing === 'all'}
+          disabled={busy || writing !== null}
+          error={copyError}
+          result={copyResult}
+          waiting={waiting}
+          toConfirm={(copyResult?.toConfirm || []).filter((f) => !values[f].trim())}
+          onGenerate={() => void write('all')}
+          onKeepAll={() => setDraft((latest) => suggestedFields(latest).reduce(keepSuggestion, latest))}
+          onDiscardAll={() => setDraft((latest) => suggestedFields(latest).reduce(discardSuggestion, latest))}
+        />
+
+        <details open={showMore} onToggle={(e) => setShowMore(e.currentTarget.open)}>
+          <summary className="cursor-pointer text-sm font-medium text-espresso">More product details</summary>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <DraftField {...actions} name="title" maxLength={140} className="sm:col-span-2" />
+            {!productId && (
+              <DraftField
+                {...actions}
+                name="sizes"
+                maxLength={200}
+                placeholder="S, M, L"
+                hint={variantCount > 1 ? `Saves ${variantCount} variants. Add their stock and SKUs in the product editor.` : 'Separate sizes with commas.'}
+              />
+            )}
+            <DraftField {...actions} name="material" maxLength={120} />
+            <DraftField {...actions} name="dimensions" maxLength={120} />
+            <DraftField {...actions} name="tags" maxLength={300} hint="Separate tags with commas." />
+            <DraftField {...actions} name="specifications" rows={3} maxLength={800} placeholder="Fit: Oversized" className="sm:col-span-2" />
+            <DraftField {...actions} name="seoTitle" maxLength={70} className="sm:col-span-2" />
+            <DraftField {...actions} name="seoDescription" rows={2} maxLength={160} className="sm:col-span-2" />
+          </div>
+        </details>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
+      <section className="flex flex-col gap-4 self-start rounded-xl border border-line bg-surface p-5">
         <h2 className="font-serif text-xl text-espresso">What should we make?</h2>
-        <Field label="Instructions">
-          <textarea
-            rows={3}
-            maxLength={1200}
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-            placeholder="For example: soft daylight, plain stone surface, show the stitching clearly"
-            className={fieldClass}
-          />
-        </Field>
+        <DraftField
+          {...actions}
+          name="instructions"
+          rows={values.instructions.length > 160 ? 6 : 3}
+          maxLength={1200}
+          placeholder="For example: soft daylight, plain stone surface, show the stitching clearly"
+        />
 
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-espresso">
@@ -256,7 +397,7 @@ export const WorkflowForm: React.FC<{
           )}
         </div>
 
-        <PillButton type="submit" variant="primary" size="lg" disabled={busy || !info.name.trim() || rightsMissing} className="mt-auto w-full">
+        <PillButton type="submit" variant="primary" size="lg" disabled={busy || writing !== null || !values.name.trim() || rightsMissing} className="w-full">
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           {busy ? 'Starting…' : 'Generate'}
         </PillButton>

@@ -60,13 +60,14 @@ class RunStopped extends Error {
   }
 }
 
-export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, productInfo, instructions, settings, intendedUse }) {
+export function createWorkflowRecord({ id, ownerUserId, sessionId, productId, productInfo, approvedCopy = null, instructions, settings, intendedUse }) {
   return {
     id,
     ownerUserId,
     sessionId,
     productId,
     productInfo,
+    approvedCopy,
     instructions,
     settings,
     intendedUse,

@@ -9,6 +9,7 @@ import {
   toPublicWorkflow,
 } from './agents/workflowOrchestrator.mjs';
 import { HttpError } from './httpError.mjs';
+import { readApprovedCopy } from './services/approvedCopy.mjs';
 import { analyzeImageForProcessing } from './imageProcessor.mjs';
 import { generateGroundedProductListing } from './listingGenerator.mjs';
 import { readRightsConfirmation } from './services/imageRights.mjs';
@@ -187,6 +188,9 @@ export async function handleStudioWorkflowRoute({ method, pathName, req, res, us
     const body = await readBody(req);
     const productInfo = sanitizeProductInfoInput(body.productInfo);
     if (!productInfo.name) throw new HttpError(400, 'Enter the product name.');
+    const approvedCopy = readApprovedCopy(body.copy, productInfo);
+    // One photo shows one colour. The others are kept for the variants.
+    if (approvedCopy?.colours.length > 1) productInfo.colour = approvedCopy.colours[0];
     const productId = body.productId ? String(body.productId) : null;
     if (productId && !(await studioStore.getProduct(productId))) throw new HttpError(404, 'That product does not exist.');
     const suffix = crypto.randomUUID().replaceAll('-', '').slice(0, 16);
@@ -208,6 +212,7 @@ export async function handleStudioWorkflowRoute({ method, pathName, req, res, us
         sessionId: session.id,
         productId,
         productInfo,
+        approvedCopy,
         instructions: sanitizeUntrustedText(body.instructions, MAX_INSTRUCTIONS),
         settings: readSettings(body.settings),
         intendedUse: DEFAULT_INTENDED_USE,
