@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import sharp from 'sharp';
 import { createWorkflowRecord, runWorkflow } from './agents/workflowOrchestrator.mjs';
 import { createDatabase, hashPassword } from './db.mjs';
 import { AGENT_TOOLS, connectAgent } from './mcp/agentServer.mjs';
 import { createBraveImageSearch, parseBraveImages } from './services/braveImages.mjs';
-import { differenceHash, enhanceImage, hashDistance, inspectImage } from './services/imageProcessing.mjs';
+import { compactImage, differenceHash, enhanceImage, hashDistance, inspectImage } from './services/imageProcessing.mjs';
 import { assessReference, isReferenceEligible, parseCreativeCommons, readPageLicence } from './services/licensing.mjs';
 import { buildReferenceQueries, classifySource } from './services/references.mjs';
+import { storeStudioImage } from './services/studioGeneration.mjs';
 import { createSqliteWorkflowStore, purgeSearchResults } from './services/workflowStore.mjs';
 import { picture } from './testing/outsideWorld.mjs';
 
@@ -157,6 +159,50 @@ describe('Image processing', () => {
     assert.ok(enhanced.changes.includes('Brightness 112%'));
     assert.equal((await inspectImage(enhanced.buffer)).width, 600, 'enlarged at most twice');
     assert.equal((await inspectImage(a)).blank, false);
+  });
+});
+
+describe('Storing generated images', () => {
+  const noisyPng = () => {
+    // Smooth colour with fine grain, like a real render: PNG handles that badly.
+    const side = 600;
+    const px = Buffer.alloc(side * side * 3);
+    let seed = 1;
+    for (let i = 0; i < px.length; i++) {
+      seed = (seed * 48271) % 2147483647;
+      px[i] = 120 + (Math.floor(i / 3 / side) / side) * 80 + (seed % 9);
+    }
+    return sharp(px, { raw: { width: side, height: side, channels: 3 } }).png().toBuffer();
+  };
+  const save = async (mode, buffer) => {
+    const calls = [];
+    const mediaStorage = {
+      getCapabilities: () => ({ mode }),
+      saveImage: async (input) => {
+        calls.push(input);
+        return { mediaId: 'gen-1', storagePath: 'x', publicUrl: '/x', mimeType: input.mimeType, byteSize: input.buffer.length };
+      },
+    };
+    const store = { addImage: async (record) => record };
+    await storeStudioImage({ store, mediaStorage, buffer, mimeType: 'image/png', record: { viewType: 'front' } });
+    return calls[0];
+  };
+
+  it('keeps full size but uses less space in Redis, and leaves other storage alone', async () => {
+    const png = await noisyPng();
+    const redis = await save('vercel-kv', png);
+    assert.equal(redis.mimeType, 'image/jpeg');
+    assert.equal(redis.fileName, 'front.jpg');
+    assert.ok(redis.buffer.length < png.length);
+    assert.equal((await inspectImage(redis.buffer)).width, 600);
+    assert.equal((await save('local-fs', png)).buffer, png);
+  });
+
+  it('keeps transparency, and stores unreadable data unchanged', async () => {
+    const clear = await sharp(await noisyPng()).ensureAlpha(0.5).png().toBuffer();
+    assert.equal((await compactImage(clear)).mimeType, 'image/webp');
+    const junk = Buffer.from('not an image');
+    assert.equal((await save('vercel-kv', junk)).buffer, junk);
   });
 });
 

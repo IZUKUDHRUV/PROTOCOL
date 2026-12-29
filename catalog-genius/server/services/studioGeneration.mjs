@@ -4,6 +4,8 @@ import {
 } from '../disclosureService.mjs';
 import { HttpError } from '../httpError.mjs';
 import { VIEW_TYPE_LABELS } from '../studioGemini.mjs';
+import { mimeToExtension } from '../studioSecurity.mjs';
+import { compactImage } from './imageProcessing.mjs';
 
 /** Image generation and saving shared by the manual studio routes and the AI Studio agent. */
 
@@ -27,11 +29,13 @@ export async function loadReferenceBuffers({ store, mediaStorage, sessionId }) {
 
 /** Stores one finished image and its record. New images always wait for approval. */
 export async function storeStudioImage({ store, mediaStorage, buffer, mimeType, record }) {
+  // Redis plans are small and cap each request, and the catalog shares that space.
+  const inRedis = mediaStorage.getCapabilities?.().mode === 'vercel-kv';
+  const image = (inRedis && (await compactImage(buffer))) || { buffer, mimeType };
   const saved = await mediaStorage.saveImage({
     kind: 'generated',
-    buffer,
-    mimeType,
-    fileName: `${record.viewType}.png`,
+    ...image,
+    fileName: `${record.viewType}.${mimeToExtension(image.mimeType)}`,
   });
   return store.addImage({
     parentImageId: null,

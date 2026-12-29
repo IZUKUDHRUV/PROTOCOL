@@ -99,3 +99,19 @@ export async function previewJpeg(buffer) {
     .toBuffer();
   return { buffer: out, mimeType: 'image/jpeg' };
 }
+
+/** The same picture at full size as a high-quality JPEG (WebP when it has transparency). Null when that saves nothing. */
+export async function compactImage(buffer) {
+  try {
+    const { format } = await open(buffer).metadata();
+    if (format !== 'png') return null;
+    const { isOpaque } = await open(buffer).stats();
+    const out = isOpaque
+      ? await open(buffer).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer()
+      : await open(buffer).webp({ quality: 92 }).toBuffer();
+    if (out.length >= buffer.length) return null;
+    return { buffer: out, mimeType: isOpaque ? 'image/jpeg' : 'image/webp' };
+  } catch {
+    return null; // Unreadable data is stored as it came; validation reports it.
+  }
+}

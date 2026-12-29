@@ -344,7 +344,10 @@ export const STUDIO_TOOLS = [
           parentImageId: imageId,
         },
       });
-      run.cache.outputs.set(saved.id, { record: saved, buffer: enhanced.buffer, mimeType: enhanced.mimeType });
+      // Storage may have compacted the file; then checks must read what was really stored.
+      if (saved.mimeType === enhanced.mimeType) {
+        run.cache.outputs.set(saved.id, { record: saved, buffer: enhanced.buffer, mimeType: enhanced.mimeType });
+      }
       addOutput(run, saved, {
         kind: 'enhanced',
         planIndex: source.planIndex,

@@ -83,6 +83,8 @@ Reference uploads use the existing `POST /api/studio/sessions/:sessionId/referen
 
 SQLite gets one new table, `studio_workflows`, created at start-up. On Vercel the same records are in `studioWorkflows` in the state document, limited to the newest 40. No existing table or record is changed.
 
+When images are stored in Redis, generated PNGs are saved at full size as high-quality JPEG (WebP if transparent), because the same small database holds the catalog. Uploads, and images in any other storage, are kept as they are.
+
 ## Tests
 
 `npm test` runs everything. `server/studio-workflow.test.mjs` runs the same scenarios on both backends. Brave, Gemini and source websites are simulated there by `server/testing/outsideWorld.mjs`; no test calls a live service.
