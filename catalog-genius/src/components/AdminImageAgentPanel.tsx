@@ -12,7 +12,9 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { ProductImage, ProductListing } from '../types/catalog';
+import { ProductImage, ProductListing, RightsConfirmation } from '../types/catalog';
+import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
+import { ImageRightsForm } from './ImageRightsForm';
 import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
 
 interface ReferenceImageItem {
@@ -32,6 +34,8 @@ interface AgentMessage {
     dataUrl: string;
     watermarkedUrl: string;
   }>;
+  /** What the user stated about the photos this answer was made from. */
+  rights?: RightsConfirmation | null;
   model?: string;
 }
 
@@ -85,6 +89,9 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [targetProductId, setTargetProductId] = useState<string>(products[0]?.id || '');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [rights, setRights] = useState(EMPTY_RIGHTS);
+  const confirmation = referenceImages.length > 0 ? toConfirmation(rights) : null;
+  const rightsMissing = referenceImages.length > 0 && !confirmation;
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -168,7 +175,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPrompt = prompt.trim();
-    if (!cleanPrompt || isGenerating) return;
+    if (!cleanPrompt || isGenerating || rightsMissing) return;
 
     setError(null);
     const userMsg: AgentMessage = {
@@ -206,6 +213,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
         role: 'assistant',
         text: res.replyText,
         generatedImages: watermarkedImages,
+        rights: confirmation,
         model: res.model,
       };
       setMessages((prev) => [...prev, assistantMsg]);
@@ -216,7 +224,12 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
     }
   };
 
-  const buildProductImage = (watermarkedUrl: string, index: number): ProductImage => ({
+  const buildProductImage = (
+    watermarkedUrl: string,
+    index: number,
+    imageRights?: RightsConfirmation | null
+  ): ProductImage => ({
+    ...(imageRights && { rightsConfirmation: imageRights }),
     id: `ai-photo-${Date.now()}-${index}`,
     name: `ai-generated-${Date.now()}.png`,
     url: watermarkedUrl,
@@ -322,6 +335,8 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
               </div>
             )}
           </div>
+
+          {referenceImages.length > 0 && <ImageRightsForm value={rights} onChange={setRights} disabled={isGenerating} />}
 
           <p className="rounded-lg border border-line bg-canvas px-3 py-2 text-[11px] leading-relaxed text-muted">
             When reference photos are attached, the agent preserves exact silhouette, materials,
@@ -471,7 +486,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
                   {msg.generatedImages && msg.generatedImages.length > 0 && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {msg.generatedImages.map((img, i) => {
-                        const prodImg = buildProductImage(img.watermarkedUrl, i);
+                        const prodImg = buildProductImage(img.watermarkedUrl, i, msg.rights);
                         return (
                           <div
                             key={img.id}
@@ -574,7 +589,7 @@ export const AdminImageAgentPanel: React.FC<AdminImageAgentPanelProps> = ({
             />
             <button
               type="submit"
-              disabled={isGenerating || !prompt.trim()}
+              disabled={isGenerating || !prompt.trim() || rightsMissing}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-terracotta px-4 py-2.5 text-xs font-medium text-white hover:bg-terracotta-hover disabled:opacity-50 shrink-0"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />

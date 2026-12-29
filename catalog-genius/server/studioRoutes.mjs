@@ -1,6 +1,15 @@
 import crypto from 'node:crypto';
 import { verifyExportMediaSignature } from './orderAutomation.mjs';
 import {
+  assertSourceAllowed,
+  confirmRights,
+  mergeRights,
+  readRightsConfirmation,
+  rightsFromStudioImage,
+  rightsFromUpload,
+} from './services/imageRights.mjs';
+import { downloadReference } from './services/references.mjs';
+import {
   generateStudioView,
   loadReferenceBuffers,
   saveImageToProduct,
@@ -96,6 +105,25 @@ export async function handleStudioRoute({
       return true;
     }
     throw err;
+  }
+}
+
+/** A saved product photo reused as a reference keeps its recorded rights, so its bytes come from here and not from the browser. */
+async function readProductPhoto({ store, mediaStorage, network, from }) {
+  const product = await store.getProduct(String(from.productId || ''));
+  const photo = product?.images?.find((img) => img.id === String(from.imageId || ''));
+  if (!photo) return null;
+  const found = { rights: photo.rights, url: photo.url };
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(photo.url)) return { ...found, dataUrl: photo.url };
+  try {
+    const mediaId = /^\/api\/studio\/media\/([^/?#]+)$/.exec(photo.url)?.[1];
+    const media = mediaId && (await store.findMediaRecordById(decodeURIComponent(mediaId)));
+    const file = media
+      ? await mediaStorage.readImage(media)
+      : /^https?:/i.test(photo.url) && (await downloadReference({ imageUrl: photo.url }, network || {}));
+    return file ? { ...found, dataUrl: `data:${file.mimeType};base64,${file.buffer.toString('base64')}` } : found;
+  } catch {
+    return found; // Without the file its rights cannot be passed on, so the person is asked.
   }
 }
 
@@ -357,14 +385,30 @@ async function handleStudioRouteInner({
       return true;
     }
 
+    // Rights first, then the files themselves: nothing is saved unless every photo passes.
+    const ready = [];
+    for (const item of items) {
+      const network = workflowServices?.network;
+      const own = item.fromProduct && (await readProductPhoto({ store, mediaStorage, network, from: item.fromProduct }));
+      let rights = own?.rights;
+      if (!own?.dataUrl || !rights || rights.basis === 'UNCONFIRMED') {
+        rights = confirmRights(own?.rights, readRightsConfirmation(item.rights || body.rights, user));
+        await assertSourceAllowed({ sourceUrl: rights.sourceUrl, imageUrl: own?.url, title: item.fileName }, network);
+      }
+      ready.push({
+        rights,
+        validated: validateImageUpload({
+          dataUrl: own?.dataUrl || item.dataUrl,
+          mimeType: own ? undefined : item.mimeType,
+          fileName: item.fileName,
+        }),
+      });
+    }
+
     const createdRefs = [];
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      const validated = validateImageUpload({
-        dataUrl: item.dataUrl,
-        mimeType: item.mimeType,
-        fileName: item.fileName,
-      });
+      const { rights, validated } = ready[i];
 
       const saved = await mediaStorage.saveImage({
         kind: 'reference',
@@ -386,6 +430,7 @@ async function handleStudioRouteInner({
         storagePath: saved.storagePath,
         publicUrl: saved.publicUrl,
         isPrimary: shouldBePrimary,
+        rights,
         createdAt: new Date().toISOString(),
       });
       createdRefs.push(record);
@@ -507,6 +552,7 @@ async function handleStudioRouteInner({
     });
 
     let previousGenerated = null;
+    const sourceRights = refs.map(rightsFromUpload);
     if (targetImageId) {
       const prevImg = await store.getImage(targetImageId);
       if (!prevImg || prevImg.sessionId !== sessionId) {
@@ -514,6 +560,7 @@ async function handleStudioRouteInner({
         sendJson(res, 404, { error: 'Target generated image not found in this session.' });
         return true;
       }
+      sourceRights.push(rightsFromStudioImage(prevImg));
       const prevBin = await mediaStorage.readImage({
         mediaId: prevImg.id,
         storagePath: prevImg.generatedPath,
@@ -553,6 +600,7 @@ async function handleStudioRouteInner({
           aspectRatio,
           referenceBuffers,
           referencePaths: refs.map((r) => r.storagePath),
+          rights: mergeRights(sourceRights),
           previousGenerated,
           parentImageId: targetImageId,
           conversationHistory,

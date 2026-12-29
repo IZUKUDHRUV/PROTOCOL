@@ -17,6 +17,7 @@ import {
   OrderStatus,
   ProductImage,
   ProductListing,
+  RightsConfirmation,
   SellerDeclarationOption,
 } from './types/catalog';
 
@@ -304,7 +305,11 @@ export function App() {
     }
   };
 
-  const handleAddImages = (files: FileList, sellerDeclaration: SellerDeclarationOption) => {
+  const handleAddImages = (
+    files: FileList,
+    sellerDeclaration: SellerDeclarationOption,
+    rights: RightsConfirmation
+  ) => {
     if (!activeListing) return;
     const fileArray = Array.from(files).filter((f) =>
       ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(f.type.toLowerCase())
@@ -377,6 +382,7 @@ export function App() {
             dataUrl: entry.rawUrl,
             mimeType: entry.file.type,
             fileName: entry.file.name,
+            rights,
             newImage: {
               name: entry.image.name,
               url: entry.rawUrl,
@@ -477,13 +483,16 @@ export function App() {
     id: string,
     patch: Partial<ProductListing>,
     msg: string
-  ) => {
+  ): Promise<string | null> => {
     try {
       const updated = await api.updateProduct(id, patch);
       setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       showToast(msg);
+      return null;
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Update failed.');
+      const problem = err instanceof Error ? err.message : 'Update failed.';
+      showToast(problem);
+      return problem;
     }
   };
 

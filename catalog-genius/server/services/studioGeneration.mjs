@@ -6,6 +6,7 @@ import { HttpError } from '../httpError.mjs';
 import { VIEW_TYPE_LABELS } from '../studioGemini.mjs';
 import { mimeToExtension } from '../studioSecurity.mjs';
 import { compactImage } from './imageProcessing.mjs';
+import { assertRightsForPublishing, rightsFromStudioImage } from './imageRights.mjs';
 
 /** Image generation and saving shared by the manual studio routes and the AI Studio agent. */
 
@@ -21,7 +22,7 @@ export async function loadReferenceBuffers({ store, mediaStorage, sessionId }) {
       mimeType: ref.mimeType,
     });
     if (loaded) {
-      buffers.push({ ...loaded, id: ref.id, storagePath: ref.storagePath, isPrimary: ref.isPrimary });
+      buffers.push({ ...loaded, id: ref.id, storagePath: ref.storagePath, isPrimary: ref.isPrimary, rights: ref.rights });
     }
   }
   return { references, buffers };
@@ -65,6 +66,7 @@ export async function generateStudioView({
   aspectRatio,
   referenceBuffers,
   referencePaths,
+  rights,
   previousGenerated = null,
   parentImageId = null,
   conversationHistory = [],
@@ -106,6 +108,7 @@ export async function generateStudioView({
           sessionId: session.id,
           productId: session.productId,
           referencePaths,
+          rights,
           prompt,
           modelUsed: result.model,
           viewType,
@@ -142,6 +145,11 @@ export async function saveImageToProduct({
 
   const existingImages = Array.isArray(product.images) ? product.images : [];
   const galleryImageId = `studio-gallery-${image.id}`;
+  const rights = galleryFields.rights || rightsFromStudioImage(image);
+  const angleLabel = VIEW_TYPE_LABELS[image.viewType] || 'AI Studio View';
+  if (!existingImages.some((entry) => entry.url === image.publicUrl)) {
+    assertRightsForPublishing({ ...product, images: [...existingImages, { id: galleryImageId, name: angleLabel, rights }] });
+  }
 
   let disclosure;
   if (disclosureStore) {
@@ -173,7 +181,7 @@ export async function saveImageToProduct({
           id: galleryImageId,
           name: `${image.viewType}-${image.id}.png`,
           url: image.publicUrl,
-          angleLabel: VIEW_TYPE_LABELS[image.viewType] || 'AI Studio View',
+          angleLabel,
           isPrimary: existingImages.length === 0,
           originType: 'ai-generated',
           originConfidence: 'Gemini Studio',
@@ -181,6 +189,7 @@ export async function saveImageToProduct({
           isWatermarked,
           ...(disclosure ? { disclosure } : {}),
           ...galleryFields,
+          rights,
         },
       ];
 

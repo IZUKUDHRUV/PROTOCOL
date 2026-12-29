@@ -22,6 +22,7 @@ import {
   formatShopifyPrice,
 } from '../utils/shopifyCsv';
 import { downloadCatalogZip } from '../utils/simpleZip';
+import { isExportable, withoutPrivateRights } from '../utils/imageRights';
 import { buildWooCommerceCsv, downloadWooCommerceCsv } from '../utils/woocommerceCsv';
 
 interface ShopifyExportModuleProps {
@@ -180,7 +181,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       '   - Open WordPress Admin -> WooCommerce -> Products -> Import.',
       '   - Upload `woocommerce-products.csv` and confirm column mapping.',
       '',
-      `Included products: ${selectedProducts.length}`,
+      `Included products: ${csvPreview.validation.productsIncluded}`,
       `Included variants: ${csvPreview.validation.variantsIncluded}`,
       `Hosted Image Src URLs: ${csvPreview.validation.imagesIncluded}`,
     ].join('\n');
@@ -189,7 +190,7 @@ export const ShopifyExportModule: React.FC<ShopifyExportModuleProps> = ({
       [
         { name: 'shopify-products.csv', content: `\uFEFF${csvPreview.csv}` },
         { name: 'woocommerce-products.csv', content: `\uFEFF${woo.csv}` },
-        { name: 'canonical-products.json', content: JSON.stringify(selectedProducts, null, 2) },
+        { name: 'canonical-products.json', content: JSON.stringify(selectedProducts.filter(isExportable).map(withoutPrivateRights), null, 2) },
         { name: 'IMPORT-GUIDE.txt', content: guide },
       ],
       'catalog-genius-bundle.zip'

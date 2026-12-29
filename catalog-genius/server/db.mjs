@@ -243,6 +243,14 @@ export function createDatabase(dbPath, { seedProducts = true } = {}) {
     // Column already exists
   }
 
+  for (const table of ['studio_references', 'studio_images']) {
+    try {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN rights_json TEXT`);
+    } catch {
+      // Column already exists
+    }
+  }
+
   if (seedProducts) {
     const productCount = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
     if (productCount === 0) {

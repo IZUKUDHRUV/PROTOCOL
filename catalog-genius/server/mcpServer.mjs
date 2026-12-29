@@ -1,5 +1,6 @@
 import { analyzeImageForensics } from './imageForensics.mjs';
 import { buildShopifyCsv } from './shopifyExport.mjs';
+import { checkImportedPhotos, publishingBlock } from './services/imageRights.mjs';
 import { scrapeProductFromUrl } from './urlImporter.mjs';
 
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
@@ -215,7 +216,10 @@ export async function handleMcpJsonRpc(
 
     if (toolName === 'import_product_from_url') {
       try {
-        const imported = await scrapeProductFromUrl(args.url, urlImporterOptions);
+        const imported = await checkImportedPhotos(
+          await scrapeProductFromUrl(args.url, urlImporterOptions),
+          urlImporterOptions
+        );
         return {
           status: 200,
           body: jsonRpcResult(id, {
@@ -277,12 +281,19 @@ export async function handleMcpJsonRpc(
       const selected = (Array.isArray(all) ? all : []).filter(
         (p) => !idFilter || idFilter.has(String(p.id))
       );
-      const csv = buildShopifyCsv(selected);
-      const data = { exportedCount: selected.length, csv };
+      const leftOut = selected
+        .map((p) => ({ productId: p.id, reason: publishingBlock(p) }))
+        .filter((p) => p.reason);
+      const ready = selected.filter((p) => !leftOut.some((l) => l.productId === p.id));
+      const csv = buildShopifyCsv(ready);
+      const data = { exportedCount: ready.length, csv, leftOut };
       return {
         status: 200,
         body: jsonRpcResult(id, {
-          content: [{ type: 'text', text: csv }],
+          content: [
+            { type: 'text', text: csv },
+            ...leftOut.map((p) => ({ type: 'text', text: `Not exported: ${p.reason}` })),
+          ],
           structuredContent: data,
         }),
       };

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, RefreshCw, Save, Wand2 } from 'lucide-react';
 import type { ProductListing } from '../../types/catalog';
 import type { StudioWorkflow, WorkflowOutput } from '../../types/studioWorkflow';
+import { rightsLabel } from '../../utils/imageRights';
 import { PillButton } from '../ui/editorial';
 import { fieldClass, VIEW_LABELS } from './WorkflowForm';
 import { LicenceBadge, SourceCard } from './WorkflowSources';
@@ -86,6 +87,11 @@ const OutputCard: React.FC<{
           <div className="space-y-1">
             {report.status && <LicenceBadge status={report.status} />}
             <p className="text-muted">{report.explanation}</p>
+            {report.creditLines.map((credit) => (
+              <p key={credit} className="text-espresso [overflow-wrap:anywhere]">
+                Credit: {credit}
+              </p>
+            ))}
           </div>
         )}
         {corrections.length > 0 && (
@@ -181,6 +187,7 @@ export const WorkflowResults: React.FC<{
   const outputs = finished.filter((o) => !o.supersededBy).reverse();
   const usedIds = new Set(workflow.usedSources.map((s) => s.id));
   const sources = [...workflow.usedSources.filter((s) => !workflow.references.some((r) => r.id === s.id)), ...workflow.references];
+  const uploads = workflow.copyrightReport?.uploads || [];
   const target = products.find((p) => p.id === productId);
 
   return (
@@ -287,6 +294,32 @@ export const WorkflowResults: React.FC<{
             </div>
           </details>
         </>
+      )}
+
+      {uploads.length > 0 && (
+        <details className="rounded-xl border border-line bg-surface p-5">
+          <summary className="cursor-pointer text-sm font-medium text-espresso">Rights in your photos ({uploads.length})</summary>
+          <ul className="mt-3 space-y-3 text-xs [overflow-wrap:anywhere]">
+            {uploads.map(({ id, name, rights }) => (
+              <li key={id}>
+                <p className="font-medium text-espresso">{name}</p>
+                <p className="text-espresso">
+                  {rights.confirmedAt ? `Rights confirmed by the seller: ${rightsLabel(rights)}` : rightsLabel(rights)}
+                </p>
+                {rights.confirmedAt && (
+                  <p className="text-muted">
+                    {rights.confirmedByName || 'An admin'}, {new Date(rights.confirmedAt).toLocaleString()}
+                  </p>
+                )}
+                {(rights.licenceName || rights.licenceUrl) && (
+                  <p className="text-muted">Licence: {[rights.licenceName, rights.licenceUrl].filter(Boolean).join(', ')}</p>
+                )}
+                {rights.note && <p className="text-muted">Note: {rights.note}</p>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-muted">{workflow.copyrightReport?.notice}</p>
+        </details>
       )}
 
       {sources.length > 0 && (

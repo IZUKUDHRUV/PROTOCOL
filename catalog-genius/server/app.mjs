@@ -30,6 +30,7 @@ import {
 import { HttpError } from './httpError.mjs';
 import { beginLoginAttempt, createMemoryCounters } from './loginLimiter.mjs';
 import { prepareOrder } from './services/orders.mjs';
+import { prepareProductImages, toShopperProduct } from './services/imageRights.mjs';
 import { applyProductPatch, buildProductRecord } from './services/products.mjs';
 import { exportProductsToShopify } from './shopifyExport.mjs';
 import { createStudioGeminiService } from './studioGemini.mjs';
@@ -242,19 +243,38 @@ export function createRequestHandler(db, options = {}) {
     return hydrated;
   }
 
-  async function createProduct(input, user) {
-    const product = buildProductRecord(input);
+  const settleImages = (args) =>
+    prepareProductImages({
+      ...args,
+      studioStore,
+      products: db.prepare('SELECT * FROM products').all().map(rowToProduct),
+      network: options.workflowServices?.network,
+    });
+
+  async function createProduct(input, user, { leaveOutRestricted = false } = {}) {
+    const incoming = Array.isArray(input?.images) ? input.images : [];
+    const { images, leftOut } = await settleImages({ incoming, user, leaveOutRestricted });
+    const product = buildProductRecord({ ...input, images });
     if (db.prepare('SELECT 1 FROM products WHERE id = ?').get(product.id)) {
       throw new HttpError(409, 'A product with this ID already exists.');
     }
     saveProduct(product, true);
-    return readSavedProduct(product.id, user);
+    const saved = await readSavedProduct(product.id, user);
+    return leftOut.length ? { ...saved, photosLeftOut: leftOut } : saved;
   }
 
   async function updateProduct(productId, patch, user) {
-    const current = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
-    if (!current) throw new HttpError(404, 'Product not found.');
-    saveProduct(applyProductPatch(rowToProduct(current), patch), false);
+    const read = () => {
+      const row = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+      if (!row) throw new HttpError(404, 'Product not found.');
+      return rowToProduct(row);
+    };
+    const { images: incoming, ...fields } = patch || {};
+    if (Array.isArray(incoming)) {
+      fields.images = (await settleImages({ existing: read().images, incoming, user })).images;
+    }
+    // Read again after the licence check: an order may have changed the stock meanwhile.
+    saveProduct(applyProductPatch(read(), fields), false);
     return readSavedProduct(productId, user);
   }
 
@@ -570,7 +590,7 @@ export function createRequestHandler(db, options = {}) {
         saveState: savePlatformState,
         listAllProducts: async () =>
           db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
-        createOrUpdateProduct: (prod) => createProduct(prod, user),
+        createOrUpdateProduct: (prod) => createProduct(prod, user, { leaveOutRestricted: true }),
         restoreProductSnapshot: async (snapshot) => snapshot,
       });
       if (platformHandled) return;
@@ -617,7 +637,7 @@ export function createRequestHandler(db, options = {}) {
             .map(rowToReview),
         listAllProducts: async () =>
           db.prepare('SELECT * FROM products ORDER BY rowid DESC').all().map(rowToProduct),
-        createOrUpdateProduct: (prod) => createProduct(prod, user),
+        createOrUpdateProduct: (prod) => createProduct(prod, user, { leaveOutRestricted: true }),
       });
       if (overhaulHandled) return;
 
@@ -873,7 +893,7 @@ export function createRequestHandler(db, options = {}) {
           customDetector,
           mediaStorage: studioMediaStorage,
         });
-        return sendJson(res, 200, { products });
+        return sendJson(res, 200, { products: user.role === 'admin' ? products : products.map(toShopperProduct) });
       }
 
       if (method === 'POST' && path === '/api/products') {

@@ -20,6 +20,8 @@ function toDataUrl(buf, mimeType) {
   return `data:${mimeType};base64,${buf.toString('base64')}`;
 }
 
+const OWN_PHOTO = { basis: 'OWN_PHOTO', confirmed: true };
+
 describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
   let server;
   let baseUrl;
@@ -214,6 +216,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
             url: toDataUrl(VALID_JPEG_BYTES, 'image/jpeg'),
             angleLabel: 'Primary Camera Photo',
             isPrimary: true,
+            rightsConfirmation: OWN_PHOTO,
           },
           {
             id: 'img-mod',
@@ -221,6 +224,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
             url: toDataUrl(VALID_PNG_BYTES, 'image/png'),
             angleLabel: 'Background Edited Photo',
             isPrimary: false,
+            rightsConfirmation: OWN_PHOTO,
           },
           {
             id: 'img-susp',
@@ -228,6 +232,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
             url: toDataUrl(VALID_PNG_BYTES, 'image/png'),
             angleLabel: 'Listing Angle 3',
             isPrimary: false,
+            rightsConfirmation: OWN_PHOTO,
           },
           {
             id: 'img-inconc',
@@ -235,6 +240,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
             url: toDataUrl(VALID_PNG_BYTES, 'image/png'),
             angleLabel: 'Listing Angle 4',
             isPrimary: false,
+            rightsConfirmation: OWN_PHOTO,
           },
         ],
       }),
@@ -430,6 +436,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
         ? {
             ...i,
             url: 'https://cdn.example.com/completely-different-photo.jpg',
+            rightsConfirmation: OWN_PHOTO,
           }
         : i
     );
@@ -459,6 +466,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
         sellerDeclaration: 'original',
         dataUrl: toDataUrl(VALID_JPEG_BYTES, 'image/jpeg'),
         fileName: 'studio-detail.jpg',
+        rights: OWN_PHOTO,
         newImage: {
           id: 'img-atomic-orig',
           name: 'studio-detail.jpg',
@@ -490,6 +498,7 @@ describe('Customer-Facing AI Image Transparency & Disclosure System', () => {
         sellerDeclaration: 'unsure',
         dataUrl: toDataUrl(VALID_PNG_BYTES, 'image/png'),
         fileName: 'neutral-check.png',
+        rights: OWN_PHOTO,
         newImage: {
           id: 'img-rerun-check',
           name: 'neutral-check.png',

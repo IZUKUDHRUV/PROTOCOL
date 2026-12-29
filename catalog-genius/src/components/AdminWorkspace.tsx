@@ -35,6 +35,7 @@ import {
   OrderStatus,
   ProductImage,
   ProductListing,
+  RightsConfirmation,
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
@@ -46,6 +47,7 @@ import { AdminReviewChatPanel } from './AdminReviewChatPanel';
 import { AdminTransparencyPanel } from './AdminTransparencyPanel';
 import { AdminUnifiedStudio, UnifiedStudioStep } from './AdminUnifiedStudio';
 import { ShopifyExportModal } from './ShopifyExportModal';
+import { isUnconfirmed } from '../utils/imageRights';
 import { ShopifyExportModule } from './ShopifyExportModule';
 import { StorefrontBuilder } from './builder/StorefrontBuilder';
 import { StudioWorkflowView } from './studio/StudioWorkflowView';
@@ -77,12 +79,13 @@ interface AdminWorkspaceProps {
   onSelectProduct: (id: string) => void;
   onCreateProduct: () => void;
   onChangeField: <K extends keyof ProductListing>(field: K, value: ProductListing[K]) => void;
-  onAddImages: (files: FileList, sellerDeclaration: SellerDeclarationOption) => void;
+  onAddImages: (files: FileList, sellerDeclaration: SellerDeclarationOption, rights: RightsConfirmation) => void;
   onRemoveImage: (id: string) => void;
   onSetPrimaryImage: (id: string) => void;
   onRegenerate: (marketplace?: MarketplaceStyleId, tone?: ListingTone) => void;
   onSaveBuilder: (publish: boolean) => void;
-  onQuickUpdateProduct: (id: string, patch: Partial<ProductListing>, msg: string) => void;
+  /** Resolves with the reason when the change was refused. */
+  onQuickUpdateProduct: (id: string, patch: Partial<ProductListing>, msg: string) => Promise<string | null>;
   onDeleteProduct: (id: string) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus, options?: { autoFulfill?: boolean }) => void;
   onOrdersReplaced?: (orders: Order[]) => void;
@@ -216,15 +219,19 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     if (selectedIds.length === 0 || bulkBusy) return;
     setBulkBusy(true);
     try {
+      const refused: Array<{ id: string; reason: string }> = [];
       for (const id of selectedIds) {
-        await onQuickUpdateProduct(
+        const reason = await onQuickUpdateProduct(
           id,
           { isPublished: publish, draftStatus: publish ? 'published' : 'draft' },
           publish ? 'Published selected items.' : 'Hidden selected items.'
         );
+        if (reason) refused.push({ id, reason });
       }
-      setSelectedIds([]);
-      onToast(`${publish ? 'Published' : 'Hidden'} ${selectedIds.length} product(s).`);
+      // The refused products stay selected, so they are easy to find.
+      setSelectedIds(refused.map((r) => r.id));
+      const done = `${publish ? 'Published' : 'Hidden'} ${selectedIds.length - refused.length} product(s).`;
+      onToast(refused.length ? `${done} ${refused.length} not changed: ${refused[0].reason}` : done);
     } finally {
       setBulkBusy(false);
     }
@@ -701,6 +708,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                 <p className="truncate text-[11px] text-muted">
                                   {p.generatedCategory}
                                 </p>
+                                {p.images.some(isUnconfirmed) ? (
+                                  <p className="truncate text-[11px] text-warning">Photo rights not confirmed</p>
+                                ) : (
+                                  p.images.some((img) => !img.rights) && (
+                                    <p className="truncate text-[11px] text-muted">Rights not recorded</p>
+                                  )
+                                )}
                               </div>
                             </div>
                           </td>

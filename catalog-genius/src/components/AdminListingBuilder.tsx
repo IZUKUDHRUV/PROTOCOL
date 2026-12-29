@@ -28,8 +28,11 @@ import {
   ProductAttribute,
   ProductImage,
   ProductListing,
+  RightsConfirmation,
   SellerDeclarationOption,
 } from '../types/catalog';
+import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
+import { ImageRightsForm, ImageRightsSection } from './ImageRightsForm';
 import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
 import { ImageDisclosureBadge } from './ImageDisclosureBadge';
 import { SeverityPill, StatusBadge } from './StatusBadge';
@@ -39,7 +42,7 @@ interface AdminListingBuilderProps {
   isGenerating: boolean;
   isSaving: boolean;
   onChangeField: <K extends keyof ProductListing>(field: K, value: ProductListing[K]) => void;
-  onAddImages: (files: FileList, sellerDeclaration: SellerDeclarationOption) => void;
+  onAddImages: (files: FileList, sellerDeclaration: SellerDeclarationOption, rights: RightsConfirmation) => void;
   onRemoveImage: (id: string) => void;
   onSetPrimaryImage: (id: string) => void;
   onRegenerate: (marketplace?: MarketplaceStyleId, tone?: ListingTone) => void;
@@ -94,6 +97,13 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
   const [newTag, setNewTag] = useState('');
   const [pendingUploadFiles, setPendingUploadFiles] = useState<FileList | null>(null);
   const [pendingDeclaration, setPendingDeclaration] = useState<SellerDeclarationOption | ''>('');
+  const [pendingRights, setPendingRights] = useState(EMPTY_RIGHTS);
+  const pendingConfirmation = toConfirmation(pendingRights);
+  const closeUpload = () => {
+    setPendingUploadFiles(null);
+    setPendingDeclaration('');
+    setPendingRights(EMPTY_RIGHTS);
+  };
 
   const handleClassifyActiveImage = async () => {
     if (!activeImage || isClassifyingImg) return;
@@ -446,6 +456,16 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
               Add
             </button>
           </div>
+
+          <ImageRightsSection
+            images={listing.images}
+            onConfirm={(imageId, rightsConfirmation) =>
+              onChangeField(
+                'images',
+                listing.images.map((img) => (img.id === imageId ? { ...img, rightsConfirmation } : img))
+              )
+            }
+          />
 
           {/* Side-by-Side Reference vs Generated Comparison */}
           {(referenceCandidate || generatedCandidate) && (
@@ -956,7 +976,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
           aria-modal="true"
           aria-labelledby="seller-disclosure-prompt-title"
         >
-          <div className="w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-lift space-y-4">
+          <div className="max-h-full w-full max-w-md overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-lift space-y-4">
             <div className="flex items-center justify-between">
               <h3
                 id="seller-disclosure-prompt-title"
@@ -967,10 +987,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
               </h3>
               <button
                 type="button"
-                onClick={() => {
-                  setPendingUploadFiles(null);
-                  setPendingDeclaration('');
-                }}
+                onClick={closeUpload}
                 aria-label="Cancel upload"
                 className="rounded-full p-1 text-muted hover:bg-sandstone/60"
               >
@@ -1013,25 +1030,23 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
               and are not presented as independent verification.
             </p>
 
+            <ImageRightsForm value={pendingRights} onChange={setPendingRights} />
+
             <div className="flex justify-end gap-2 border-t border-line pt-3">
               <button
                 type="button"
-                onClick={() => {
-                  setPendingUploadFiles(null);
-                  setPendingDeclaration('');
-                }}
+                onClick={closeUpload}
                 className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-muted"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={!pendingDeclaration}
+                disabled={!pendingDeclaration || !pendingConfirmation}
                 onClick={() => {
-                  if (!pendingDeclaration || !pendingUploadFiles) return;
-                  onAddImages(pendingUploadFiles, pendingDeclaration);
-                  setPendingUploadFiles(null);
-                  setPendingDeclaration('');
+                  if (!pendingDeclaration || !pendingUploadFiles || !pendingConfirmation) return;
+                  onAddImages(pendingUploadFiles, pendingDeclaration, pendingConfirmation);
+                  closeUpload();
                 }}
                 className="rounded-full bg-terracotta px-4 py-1.5 text-xs font-medium text-white hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-50"
               >

@@ -18,6 +18,8 @@ import {
   ProductListing,
   SellerDeclarationOption,
 } from '../types/catalog';
+import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
+import { ImageRightsForm } from './ImageRightsForm';
 import { applyAiWatermarkToDataUrl } from '../utils/imageWatermark';
 
 interface AdminImageProcessingPanelProps {
@@ -175,6 +177,12 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
   const [error, setError] = useState<string | null>(null);
   const [saveDeclaration, setSaveDeclaration] = useState<SellerDeclarationOption>('ai_modified');
   const [isSavingToProduct, setIsSavingToProduct] = useState(false);
+  const [rights, setRights] = useState(EMPTY_RIGHTS);
+  // An edited copy keeps the rights of its original. Only a photo without recorded rights needs an answer.
+  const [origin, setOrigin] = useState<(typeof catalogPhotos)[number] | null>(catalogPhotos[0] || null);
+  const originRights = products.find((p) => p.id === origin?.productId)?.images.find((i) => i.id === origin?.imageId)?.rights;
+  const needsRights = Boolean(sourceUrl) && (!originRights || originRights.basis === 'UNCONFIRMED');
+  const confirmation = needsRights ? toConfirmation(rights) : null;
 
   useEffect(() => {
     if (!targetProductId && products[0]?.id) {
@@ -220,6 +228,8 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
     const reader = new FileReader();
     reader.onload = () => {
       setSourceUrl(String(reader.result || ''));
+      setOrigin(null);
+      setRights(EMPTY_RIGHTS);
       setSourceName(file.name);
       setControls(DEFAULT_CONTROLS);
     };
@@ -227,7 +237,10 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
     e.target.value = '';
   };
 
-  const handleSelectCatalogPhoto = (productId: string, url: string, name: string) => {
+  const handleSelectCatalogPhoto = (photo: (typeof catalogPhotos)[number]) => {
+    const { productId, url, name } = photo;
+    setOrigin(photo);
+    setRights(EMPTY_RIGHTS);
     setSourceUrl(url);
     setSourceName(name);
     setTargetProductId(productId);
@@ -290,7 +303,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
   };
 
   const handleSaveToProduct = async () => {
-    if (!processedPreview || !targetProductId || isSavingToProduct) return;
+    if (!processedPreview || !targetProductId || isSavingToProduct || (needsRights && !confirmation)) return;
     setIsSavingToProduct(true);
     setError(null);
     try {
@@ -310,6 +323,8 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
         dataUrl: processedPreview.dataUrl,
         mimeType: controls.outputFormat,
         fileName,
+        rights: confirmation,
+        derivedFrom: origin && { productId: origin.productId, imageId: origin.imageId },
         modificationOperation:
           saveDeclaration === 'ai_modified'
             ? `Image Processing (${analysis?.model || 'Gemini'} auto-tune + canvas enhance)`
@@ -407,7 +422,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                     key={`${item.productId}-${item.imageId}`}
                     type="button"
                     onClick={() =>
-                      handleSelectCatalogPhoto(item.productId, item.url, item.name)
+                      handleSelectCatalogPhoto(item)
                     }
                     title={`${item.productTitle} — ${item.angleLabel}`}
                     className={`overflow-hidden rounded-xl border bg-canvas p-1 transition ${
@@ -760,6 +775,10 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
               </select>
             </div>
 
+            {needsRights && processedPreview && (
+              <ImageRightsForm value={rights} onChange={setRights} disabled={isSavingToProduct} />
+            )}
+
             {/* Save & Download Actions */}
             <div className="border-t border-line pt-4 flex flex-col sm:flex-row sm:items-end gap-3">
               <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -805,7 +824,7 @@ export const AdminImageProcessingPanel: React.FC<AdminImageProcessingPanelProps>
                 </button>
                 <button
                   type="button"
-                  disabled={!processedPreview || !targetProductId || isSavingToProduct}
+                  disabled={!processedPreview || !targetProductId || isSavingToProduct || (needsRights && !confirmation)}
                   onClick={handleSaveToProduct}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white hover:bg-terracotta-hover disabled:opacity-40"
                 >

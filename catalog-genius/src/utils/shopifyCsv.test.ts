@@ -183,3 +183,29 @@ describe('heuristicClassifyImageOrigin', () => {
     expect(original.originType).toBe('original');
   });
 });
+
+describe('image rights in the CSV files', () => {
+  const base = { confirmedBy: 7, confirmedByName: 'Dev', confirmedAt: null, sourceUrl: null, licenceName: null, licenceUrl: null, note: 'private note' };
+  const withRights = (basis: 'WEB_LICENCE' | 'UNCONFIRMED', creditLine: string | null) =>
+    makeProduct({ images: [{ ...makeProduct().images[0], rights: { ...base, basis, creditLine } }] });
+
+  it.each([
+    ['Shopify', buildShopifyCsv],
+    ['WooCommerce', buildWooCommerceCsv],
+  ])('puts escaped credits at the end of the %s description and nothing private', (_name, build) => {
+    const { csv } = build([withRights('WEB_LICENCE', '"Lamp" by <b>Asha Rao</b>, CC BY 4.0')]);
+    expect(csv).toContain('by &lt;b&gt;Asha Rao&lt;/b&gt;, CC BY 4.0');
+    expect(csv.indexOf('Asha Rao')).toBeGreaterThan(csv.indexOf('Great for desks'));
+    expect(csv).not.toContain('private note');
+    expect(csv).not.toContain('WEB_LICENCE');
+  });
+
+  it.each([
+    ['Shopify', buildShopifyCsv],
+    ['WooCommerce', buildWooCommerceCsv],
+  ])('leaves a product with an unconfirmed photo out of the %s file and keeps older products', (_name, build) => {
+    const { csv } = build([withRights('UNCONFIRMED', null)]);
+    expect(csv).not.toContain('Architect');
+    expect(build([makeProduct()]).csv).toContain('Architect');
+  });
+});

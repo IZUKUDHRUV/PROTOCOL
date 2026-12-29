@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { formatPaise, parsePrice } from '../shared/price.mjs';
 import { generateGroundedProductListing } from './listingGenerator.mjs';
+import { readRightsConfirmation } from './services/imageRights.mjs';
 
 export const DEFAULT_PLANS = [
   {
@@ -310,6 +311,7 @@ export async function runBulkCreateJob({
   platform,
   existingProducts = [],
   createProductFn,
+  user,
 }) {
   const normalizedItems = (Array.isArray(items) ? items : []).slice(0, 100);
   const estimatedCredits = normalizedItems.length * 2;
@@ -319,6 +321,16 @@ export async function runBulkCreateJob({
     );
     err.statusCode = 402;
     throw err;
+  }
+
+  // Uploaded photos need a confirmation, unless they are saved catalog photos that already have one.
+  const known = new Set(
+    existingProducts.flatMap((p) => p.images || []).filter((img) => img.rights && img.rights.basis !== 'UNCONFIRMED').map((img) => img.url)
+  );
+  for (const item of normalizedItems) {
+    if (/^data:/i.test(String(item?.imageUrl || '').trim()) && !known.has(String(item.imageUrl).trim())) {
+      readRightsConfirmation(item.rightsConfirmation, user);
+    }
   }
 
   const jobItems = [];
@@ -385,6 +397,8 @@ export async function runBulkCreateJob({
                 source: 'upload',
                 disclosureStatus: 'ORIGIN_UNVERIFIED',
                 sellerDeclaration: 'unsure',
+                sourceUrl: raw.sourceUrl,
+                rightsConfirmation: raw.rightsConfirmation,
               },
             ]
           : [],
@@ -402,6 +416,7 @@ export async function runBulkCreateJob({
         styleTemplate,
         seoTitle: gen.seoTitle,
         tags: gen.generatedTags,
+        photoNote: saved?.photosLeftOut?.[0]?.reason,
       });
     } catch (err) {
       failedCount++;

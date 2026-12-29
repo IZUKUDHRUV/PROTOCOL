@@ -1,4 +1,4 @@
-import type { ProductListing, StudioProductInfo, StudioViewType } from '../types/catalog';
+import type { ProductListing, RightsConfirmation, StudioProductInfo, StudioViewType } from '../types/catalog';
 import type { StudioWorkflow, WorkflowSettings, WorkflowSummary } from '../types/studioWorkflow';
 import { getStoredToken, request } from './client';
 
@@ -19,8 +19,12 @@ export const studioWorkflows = {
     settings: Partial<WorkflowSettings>;
   }) => (await post<{ workflow: StudioWorkflow }>('', input)).workflow,
   cancel: async (id: string) => (await post<{ workflow: StudioWorkflow }>(`/${id}/cancel`)).workflow,
-  reviewReferences: async (id: string, approvedIds: string[], confirmRights: boolean) =>
-    (await post<{ workflow: StudioWorkflow }>(`/${id}/references/review`, { approvedIds, confirmRights })).workflow,
+  reviewReferences: async (id: string, approvedIds: string[], rights: RightsConfirmation | null) =>
+    (await post<{ workflow: StudioWorkflow }>(`/${id}/references/review`, {
+      approvedIds,
+      confirmRights: Boolean(rights),
+      rights,
+    })).workflow,
   regenerate: async (id: string, input: { prompt?: string; views?: StudioViewType[] }) =>
     (await post<{ workflow: StudioWorkflow }>(`/${id}/regenerate`, input)).workflow,
   enhanceImage: async (id: string, imageId: string, instruction: string) =>

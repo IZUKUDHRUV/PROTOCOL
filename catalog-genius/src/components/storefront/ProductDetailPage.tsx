@@ -29,6 +29,7 @@ import {
 } from '../../types/catalog';
 import { ImageDisclosureBadge } from '../ImageDisclosureBadge';
 import { StatusBadge } from '../StatusBadge';
+import { imageCredits } from '../../utils/imageRights';
 import { EditorialProductCard } from './EditorialProductCard';
 import { ProvenanceSealCard } from './ProvenanceSealCard';
 import { useStorefrontDesign } from './storefrontDesign';
@@ -457,6 +458,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 <span className="text-xs tabular-nums text-muted">
                   {activeImage.angleLabel || 'Photo'} · {photoIdx + 1} / {product.images.length}
                 </span>
+                {imageCredits(activeImage).map((credit) => (
+                  <p key={credit} className="w-full text-[11px] text-muted [overflow-wrap:anywhere]">
+                    Photo credit: {credit}
+                  </p>
+                ))}
               </div>
             )}
           </div>

@@ -34,7 +34,11 @@ import {
   StudioProductInfo,
   StudioSession,
   StudioViewType,
+  RightsConfirmation,
 } from '../types/catalog';
+import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
+import { PillButton } from './ui/editorial';
+import { ImageRightsForm } from './ImageRightsForm';
 
 interface AdminProductStudioProps {
   products: ProductListing[];
@@ -42,6 +46,14 @@ interface AdminProductStudioProps {
   onProductUpdated: (product: ProductListing) => void;
   onCreateProductWithImage?: (promptText: string, image: ProductImage) => void;
   onToast: (message: string) => void;
+}
+
+/** A chosen photo that waits for its rights to be confirmed. */
+interface PendingUpload {
+  dataUrl: string;
+  mimeType: string;
+  fileName: string;
+  fromProduct?: { productId: string; imageId: string };
 }
 
 const PROMPT_SUGGESTIONS = [
@@ -128,6 +140,8 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
   const activeRequestIdRef = useRef<string | null>(null);
 
   const [config, setConfig] = useState<StudioConfig | null>(null);
+  const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
+  const [rights, setRights] = useState(EMPTY_RIGHTS);
   const [sessions, setSessions] = useState<StudioSession[]>([]);
   const [activeData, setActiveData] = useState<StudioHydratedSession | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string>(activeProductId || products[0]?.id || '');
@@ -292,6 +306,33 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
     }
   };
 
+  const uploadReferences = async (uploads: PendingUpload[], confirmation: RightsConfirmation | null) => {
+    if (!activeData || isUploadingRef) return;
+    setIsUploadingRef(true);
+    setError(null);
+    let waiting = uploads;
+    try {
+      // Upload one file per request so Vercel serverless payloads remain compact
+      for (const upload of uploads) {
+        const res = await api.uploadStudioReferences(activeData.session.id, [upload], confirmation);
+        waiting = waiting.slice(1);
+        setActiveData((prev) => (prev ? { ...prev, references: res.references } : prev));
+      }
+      setRights(EMPTY_RIGHTS);
+      onToast(`Added ${uploads.length} reference photo(s).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reference upload failed.');
+    } finally {
+      setPendingUploads(waiting);
+      setIsUploadingRef(false);
+    }
+  };
+
+  const addPending = (uploads: PendingUpload[]) => {
+    setPendingUploads((prev) => [...prev, ...uploads]);
+    setRights(EMPTY_RIGHTS); // Another photo needs its own answer.
+  };
+
   const handleUploadFiles = async (fileList: FileList) => {
     if (!activeData || isUploadingRef) return;
     const files = Array.from(fileList);
@@ -309,28 +350,19 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
       }
     }
 
-    setIsUploadingRef(true);
     setError(null);
     try {
-      let latestRefs = activeData.references;
-      // Upload one file per request so Vercel serverless payloads remain compact
-      for (const file of files) {
-        const dataUrl = await fileToDataUrl(file);
-        const res = await api.uploadStudioReferences(activeData.session.id, [
-          {
-            dataUrl,
+      addPending(
+        await Promise.all(
+          files.map(async (file) => ({
+            dataUrl: await fileToDataUrl(file),
             mimeType: file.type.toLowerCase(),
             fileName: file.name,
-          },
-        ]);
-        latestRefs = res.references;
-      }
-      setActiveData((prev) => (prev ? { ...prev, references: latestRefs } : prev));
-      onToast(`Uploaded ${files.length} original reference photograph(s).`);
+          }))
+        )
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Reference upload failed.');
-    } finally {
-      setIsUploadingRef(false);
+      setError(err instanceof Error ? err.message : 'Could not read those files.');
     }
   };
 
@@ -358,7 +390,6 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
 
   const handleUseCatalogPhotoAsRef = async (img: ProductImage) => {
     if (!activeData || isUploadingRef) return;
-    setIsUploadingRef(true);
     setError(null);
     try {
       const rasterDataUrl = await new Promise<string>((resolve, reject) => {
@@ -382,19 +413,20 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
         probe.onerror = () => reject(new Error('Could not load catalog photo'));
         probe.src = img.url;
       });
-      const res = await api.uploadStudioReferences(activeData.session.id, [
-        {
-          dataUrl: rasterDataUrl,
-          mimeType: 'image/png',
-          fileName: img.name || 'catalog-ref.png',
-        },
-      ]);
-      setActiveData((prev) => (prev ? { ...prev, references: res.references } : prev));
-      onToast(`Added "${img.name}" as reference image.`);
+      const upload: PendingUpload = {
+        dataUrl: rasterDataUrl,
+        mimeType: 'image/png',
+        fileName: img.name || 'catalog-ref.png',
+        fromProduct: { productId: selectedProductId, imageId: img.id },
+      };
+      // Rights that are already recorded stay with the photo. Otherwise ask.
+      if (img.rights && img.rights.basis !== 'UNCONFIRMED' && pendingUploads.length === 0) {
+        await uploadReferences([upload], null);
+      } else {
+        addPending([upload]);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not attach catalog reference.');
-    } finally {
-      setIsUploadingRef(false);
     }
   };
 
@@ -425,6 +457,10 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
     const clean = instruction.trim();
     if (!clean) {
       setError('Enter generation instructions or select a conversational prompt.');
+      return;
+    }
+    if (pendingUploads.length > 0) {
+      setError('Say where the new photos are from and upload them first, or remove them.');
       return;
     }
 
@@ -971,6 +1007,32 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
               )}
             </div>
 
+            {pendingUploads.length > 0 && (
+              <div className="space-y-3">
+                <ul className="flex flex-wrap gap-2">
+                  {pendingUploads.map((upload, i) => (
+                    <li key={`${upload.fileName}-${i}`} className="w-20 text-[10px] text-muted">
+                      <img src={upload.dataUrl} alt="" className="h-16 w-20 rounded-md border border-line bg-paper object-contain" />
+                      <p className="truncate">{upload.fileName}</p>
+                    </li>
+                  ))}
+                </ul>
+                <ImageRightsForm value={rights} onChange={setRights} disabled={isUploadingRef} />
+                <div className="flex flex-wrap gap-2">
+                  <PillButton
+                    variant="primary"
+                    disabled={isUploadingRef || !toConfirmation(rights)}
+                    onClick={() => uploadReferences(pendingUploads, toConfirmation(rights))}
+                  >
+                    {isUploadingRef ? 'Uploading…' : `Upload ${pendingUploads.length} photo(s)`}
+                  </PillButton>
+                  <PillButton variant="ghost" disabled={isUploadingRef} onClick={() => setPendingUploads([])}>
+                    Remove
+                  </PillButton>
+                </div>
+              </div>
+            )}
+
             {selectedProductId &&
               (() => {
                 const linkedProd = products.find((p) => p.id === selectedProductId);
@@ -1122,7 +1184,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={isGenerating || !prompt.trim()}
+                disabled={isGenerating || !prompt.trim() || pendingUploads.length > 0}
                 onClick={() =>
                   runGeneration({
                     instruction: prompt,

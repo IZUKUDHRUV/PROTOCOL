@@ -11,6 +11,7 @@ import {
 import { HttpError } from './httpError.mjs';
 import { analyzeImageForProcessing } from './imageProcessor.mjs';
 import { generateGroundedProductListing } from './listingGenerator.mjs';
+import { readRightsConfirmation } from './services/imageRights.mjs';
 import { createSerpApiImageSearch } from './services/serpApiImages.mjs';
 import { DEFAULT_INTENDED_USE } from './services/licensing.mjs';
 import { getGeminiImageModel, getImageModelCapabilities, VIEW_TYPE_LABELS } from './studioGemini.mjs';
@@ -251,6 +252,8 @@ export async function handleStudioWorkflowRoute({ method, pathName, req, res, us
     if (approved.size && body.confirmRights !== true) {
       throw new HttpError(400, 'Confirm that you have the right to use the photos you chose.', { code: 'RIGHTS_NOT_CONFIRMED' });
     }
+    // Without a stated basis the photos can be used, but the result stays unconfirmed and cannot be published.
+    const rights = approved.size && body.rights ? readRightsConfirmation(body.rights, user) : null;
     const updated = await workflowStore.update(workflow.id, (latest) => {
       if (latest.status !== 'awaiting_review') throw new HttpError(409, 'There is nothing to decide right now.', { code: 'NO_REVIEW_PENDING' });
       const undecided = latest.references.filter(
@@ -260,7 +263,10 @@ export async function handleStudioWorkflowRoute({ method, pathName, req, res, us
         throw new HttpError(400, 'Only photos with an unclear licence can be approved here.', { code: 'NOT_REVIEWABLE' });
       }
       const decidedAt = new Date().toISOString();
-      undecided.forEach((r) => Object.assign(r, { decision: approved.has(r.id) ? 'approved' : 'rejected', decidedBy: user.id, decidedAt }));
+      undecided.forEach((r) => {
+        Object.assign(r, { decision: approved.has(r.id) ? 'approved' : 'rejected', decidedBy: user.id, decidedAt });
+        if (rights && approved.has(r.id)) r.rights = { ...rights, sourceUrl: r.sourceUrl };
+      });
       latest.status = 'queued';
       Object.assign(latest.stages.find((s) => s.id === 'check_licensing'), { status: 'pending', detail: null });
       latest.history.push({ at: decidedAt, event: 'references_reviewed', version: latest.version, approvedIds: [...approved] });

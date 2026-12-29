@@ -87,6 +87,8 @@ export function createSqliteDisclosureStore(db) {
         viewType: row.view_type,
         prompt: row.prompt,
         parentImageId: row.parent_image_id || null,
+        referencePaths: JSON.parse(row.reference_paths_json || '[]'),
+        rights: row.rights_json ? JSON.parse(row.rights_json) : null,
         createdAt: row.created_at,
       };
     },

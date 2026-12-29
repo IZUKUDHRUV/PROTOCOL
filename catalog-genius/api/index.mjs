@@ -27,6 +27,7 @@ import {
 } from '../server/loginLimiter.mjs';
 import { getAuthSecret, hasAuthSecret } from '../server/runtimeEnv.mjs';
 import { prepareOrder } from '../server/services/orders.mjs';
+import { prepareProductImages, toShopperProduct } from '../server/services/imageRights.mjs';
 import { applyProductPatch, buildProductRecord } from '../server/services/products.mjs';
 import {
   getRedisCommand,
@@ -535,8 +536,13 @@ export default async function handler(req, res) {
     });
     if (designHandled) return;
 
-    const createProduct = async (input) => {
-      const product = buildProductRecord(input);
+    const settleImages = (args) =>
+      prepareProductImages({ ...args, user, studioStore: createStateStudioStore(state, commit), products: state.products });
+
+    const createProduct = async (input, { leaveOutRestricted = false } = {}) => {
+      const incoming = Array.isArray(input?.images) ? input.images : [];
+      const { images, leftOut } = await settleImages({ incoming, leaveOutRestricted });
+      const product = buildProductRecord({ ...input, images });
       if (state.products.some((p) => p.id === product.id)) {
         throw new HttpError(409, 'A product with this ID already exists.');
       }
@@ -548,13 +554,21 @@ export default async function handler(req, res) {
         actorUser: user,
         mediaStorage: studioMediaStorage,
       });
-      return hydrated;
+      return leftOut.length ? { ...hydrated, photosLeftOut: leftOut } : hydrated;
     };
 
     const updateProduct = async (productId, patch) => {
-      const idx = state.products.findIndex((p) => p.id === productId);
-      if (idx === -1) throw new HttpError(404, 'Product not found.');
-      const updated = applyProductPatch(state.products[idx], patch);
+      const find = () => {
+        const index = state.products.findIndex((p) => p.id === productId);
+        if (index === -1) throw new HttpError(404, 'Product not found.');
+        return index;
+      };
+      const { images: incoming, ...fields } = patch || {};
+      if (Array.isArray(incoming)) {
+        fields.images = (await settleImages({ existing: state.products[find()].images, incoming })).images;
+      }
+      const idx = find();
+      const updated = applyProductPatch(state.products[idx], fields);
       state.products[idx] = updated;
       await commit();
       const [hydrated] = await syncProductDisclosures({
@@ -606,7 +620,7 @@ export default async function handler(req, res) {
           (r) => r.productId === prodId && r.status === 'published'
         ),
       listAllProducts: async () => [...state.products].reverse(),
-      createOrUpdateProduct: createProduct,
+      createOrUpdateProduct: (prod) => createProduct(prod, { leaveOutRestricted: true }),
     });
     if (overhaulHandled) return;
 
@@ -621,7 +635,7 @@ export default async function handler(req, res) {
       state,
       saveState: commit,
       listAllProducts: async () => [...state.products].reverse(),
-      createOrUpdateProduct: createProduct,
+      createOrUpdateProduct: (prod) => createProduct(prod, { leaveOutRestricted: true }),
       restoreProductSnapshot: async (snapshot) => {
         const idx = state.products.findIndex((p) => p.id === snapshot.id);
         if (idx >= 0) {
@@ -876,7 +890,7 @@ export default async function handler(req, res) {
         actorUser: user,
         mediaStorage: studioMediaStorage,
       });
-      return sendJson(res, 200, { products });
+      return sendJson(res, 200, { products: user.role === 'admin' ? products : products.map(toShopperProduct) });
     }
 
     if (method === 'POST' && pathName === '/api/products') {

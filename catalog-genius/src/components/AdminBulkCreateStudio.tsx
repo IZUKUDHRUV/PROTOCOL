@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ProductListing } from '../types/catalog';
+import { EMPTY_RIGHTS, toConfirmation } from '../utils/imageRights';
+import { ImageRightsForm } from './ImageRightsForm';
 import {
   CatalogColumnField,
   ParsedSpreadsheet,
@@ -76,6 +78,16 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
   >([]);
   const [styleTemplate, setStyleTemplate] = useState('white-background');
   const [running, setRunning] = useState(false);
+  const [rights, setRights] = useState(EMPTY_RIGHTS);
+
+  // Uploaded files need an answer. Links are checked by the server, and saved photos keep their own record.
+  const isUpload = (item: BulkDraftItem) =>
+    Boolean(item.imageUrl?.startsWith('data:')) &&
+    !products.some((p) =>
+      p.images.some((img) => img.url === item.imageUrl && img.rights && img.rights.basis !== 'UNCONFIRMED')
+    );
+  const hasUploads = draftItems.some(isUpload);
+  const confirmation = toConfirmation(rights);
   const [remainingCredits, setRemainingCredits] = useState<number>(1000);
 
   // Reference Discovery state
@@ -112,6 +124,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
         error?: string;
         seoTitle?: string;
         tags?: string[];
+        photoNote?: string;
       }>;
     }>
   >([]);
@@ -155,6 +168,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
       });
     }
     setDraftItems((prev) => [...prev, ...next]);
+    if (next.length > 0) setRights(EMPTY_RIGHTS); // New photos need their own answer.
     onToast(`Queued ${next.length} image(s) for bulk creation.`);
   };
 
@@ -247,13 +261,15 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
   };
 
   const handleRunBulk = async (itemsToRun = draftItems) => {
-    if (itemsToRun.length === 0 || running) return;
+    if (itemsToRun.length === 0 || running || (itemsToRun.some(isUpload) && !confirmation)) return;
     setRunning(true);
     try {
-      const selectedRefUrl = discoveredRefs.find((r) => r.selected)?.imageUrl;
+      const selectedRef = discoveredRefs.find((r) => r.selected);
       const enriched = itemsToRun.map((item) => ({
         ...item,
-        imageUrl: item.imageUrl || selectedRefUrl || undefined,
+        imageUrl: item.imageUrl || selectedRef?.imageUrl || undefined,
+        sourceUrl: item.imageUrl ? undefined : selectedRef?.sourceUrl,
+        rightsConfirmation: isUpload(item) && confirmation ? confirmation : undefined,
       }));
       const res = await api.orchestrateBulkCatalog({
         instruction: orchestratorPrompt,
@@ -437,6 +453,8 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
           </label>
         </div>
 
+        {hasUploads && <ImageRightsForm value={rights} onChange={setRights} disabled={running} />}
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
             <span className="font-medium text-muted">Style Template:</span>
@@ -462,7 +480,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
             )}
             <button
               type="button"
-              disabled={running || draftItems.length === 0}
+              disabled={running || draftItems.length === 0 || (hasUploads && !confirmation)}
               onClick={() => handleRunBulk(draftItems)}
               className="inline-flex items-center gap-2 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
@@ -619,6 +637,7 @@ export const AdminBulkCreateStudio: React.FC<BulkCreateStudioProps> = ({
                       SEO: {item.seoTitle} • Tags: {(item.tags || []).slice(0, 4).join(', ')}
                     </p>
                   )}
+                  {item.photoNote && <p className="text-[11px] text-warning">Photo not added. {item.photoNote}</p>}
                 </div>
                 {item.status === 'completed' ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">

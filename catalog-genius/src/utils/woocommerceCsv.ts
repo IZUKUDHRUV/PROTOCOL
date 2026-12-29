@@ -1,4 +1,5 @@
 import { ProductListing } from '../types/catalog';
+import { creditsHtml, isExportable } from './imageRights';
 import { formatShopifyPrice, ShopifyCsvOptions } from './shopifyCsv';
 
 const WOO_HEADERS = [
@@ -57,7 +58,7 @@ function resolveImageUrl(
 }
 
 export function buildWooCommerceCsv(
-  products: ProductListing[],
+  selected: ProductListing[],
   options?: ShopifyCsvOptions
 ): { csv: string; exportedImageCount: number; productCount: number } {
   const rows: string[] = [WOO_HEADERS.map(csvEscape).join(',')];
@@ -65,6 +66,7 @@ export function buildWooCommerceCsv(
     options?.origin ?? (typeof window !== 'undefined' ? window.location.origin : undefined);
   const signedUrlMap = options?.signedUrlMap;
   let exportedImageCount = 0;
+  const products = selected.filter(isExportable);
 
   for (const product of products) {
     const skuAttr =
@@ -100,7 +102,7 @@ export function buildWooCommerceCsv(
         0,
         product.isPublished ? 'visible' : 'hidden',
         product.shortDescription || product.generatedDescription.slice(0, 160),
-        product.generatedDescription,
+        [product.generatedDescription, creditsHtml(product)].filter(Boolean).join('\n\n'),
         (product.stockQty ?? 1) > 0 ? 1 : 0,
         product.stockQty ?? 1,
         regularPrice,

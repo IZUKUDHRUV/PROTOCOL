@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import type { LicenceStatus, WorkflowReference, WorkflowSource } from '../../types/studioWorkflow';
+import type { RightsConfirmation } from '../../types/catalog';
+import { EMPTY_RIGHTS, toConfirmation } from '../../utils/imageRights';
+import { ImageRightsForm } from '../ImageRightsForm';
 import { PillButton } from '../ui/editorial';
 
 const STATUS: Record<LicenceStatus, { label: string; className: string }> = {
@@ -80,10 +83,11 @@ export const SourceCard: React.FC<{ source: WorkflowSource; used: boolean; child
 export const ReferenceReview: React.FC<{
   references: WorkflowReference[];
   busy: boolean;
-  onDecide: (approvedIds: string[], confirmRights: boolean) => void;
+  onDecide: (approvedIds: string[], rights: RightsConfirmation | null) => void;
 }> = ({ references, busy, onDecide }) => {
   const [chosen, setChosen] = useState<string[]>([]);
-  const [confirmed, setConfirmed] = useState(false);
+  const [rights, setRights] = useState(EMPTY_RIGHTS);
+  const confirmation = chosen.length > 0 ? toConfirmation(rights) : null;
   const undecided = references.filter(
     (r) => !r.decision && (r.assessment?.status === 'UNKNOWN' || r.assessment?.status === 'REVIEW_REQUIRED')
   );
@@ -113,21 +117,13 @@ export const ReferenceReview: React.FC<{
         ))}
       </ul>
       {chosen.length > 0 && (
-        <label className="flex items-start gap-2 text-sm text-espresso">
-          <input
-            type="checkbox"
-            className="mt-1 accent-terracotta"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />
-          I have the right to use {chosen.length === 1 ? 'this photo' : 'these photos'} for commercial product images.
-        </label>
+        <ImageRightsForm value={rights} onChange={setRights} disabled={busy} />
       )}
       <PillButton
         variant="primary"
         size="md"
-        disabled={busy || (chosen.length > 0 && !confirmed)}
-        onClick={() => onDecide(chosen, confirmed)}
+        disabled={busy || (chosen.length > 0 && !confirmation)}
+        onClick={() => onDecide(chosen, confirmation)}
       >
         {chosen.length === 0 ? 'Continue without them' : `Continue with ${chosen.length}`}
       </PillButton>

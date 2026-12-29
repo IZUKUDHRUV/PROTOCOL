@@ -18,6 +18,7 @@ import {
 import { formatPaise, parsePrice } from '../shared/price.mjs';
 import { isProduction } from './runtimeEnv.mjs';
 import { checkStudioRateLimit } from './studioSecurity.mjs';
+import { checkImportedPhotos } from './services/imageRights.mjs';
 import { scrapeProductFromUrl } from './urlImporter.mjs';
 
 function getOriginFromReq(req) {
@@ -207,6 +208,7 @@ export async function handleAuthenticatedOverhaulRoute({
     const targetLanguage = body.targetLanguage === 'hi' || body.targetLanguage === 'kn' ? body.targetLanguage : 'en';
     const createdProducts = [];
     const failedRows = [];
+    const photosLeftOut = [];
 
     for (let i = 0; i < items.length; i++) {
       const row = items[i] || {};
@@ -284,6 +286,7 @@ export async function handleAuthenticatedOverhaulRoute({
         };
         const saved = await createOrUpdateProduct(productRecord);
         createdProducts.push(saved);
+        (saved.photosLeftOut || []).forEach(({ reason }) => photosLeftOut.push({ name, reason }));
       } catch (err) {
         failedRows.push({
           index: i + 1,
@@ -298,6 +301,7 @@ export async function handleAuthenticatedOverhaulRoute({
       failedCount: failedRows.length,
       products: createdProducts,
       failedRows,
+      photosLeftOut,
     });
     return true;
   }
@@ -470,7 +474,7 @@ export async function handleAuthenticatedOverhaulRoute({
       return true;
     }
     try {
-      const imported = await scrapeProductFromUrl(targetUrl);
+      const imported = await checkImportedPhotos(await scrapeProductFromUrl(targetUrl));
       sendJson(res, 200, imported);
     } catch (err) {
       sendJson(res, 400, {

@@ -24,6 +24,7 @@ function mapReferenceRow(row) {
     storagePath: row.storage_path,
     publicUrl: row.public_url,
     isPrimary: Boolean(row.is_primary),
+    rights: row.rights_json ? JSON.parse(row.rights_json) : null,
     createdAt: row.created_at,
   };
 }
@@ -46,6 +47,7 @@ function mapImageRow(row) {
     generationStatus: row.generation_status,
     parentImageId: row.parent_image_id || null,
     savedToProduct: Boolean(row.saved_to_product),
+    rights: row.rights_json ? JSON.parse(row.rights_json) : null,
     createdAt: row.created_at,
   };
 }
@@ -189,8 +191,8 @@ export function createSqliteStudioStore(db) {
       db.prepare(
         `INSERT INTO studio_references (
           id, session_id, product_id, original_filename, mime_type, byte_size,
-          storage_path, public_url, is_primary, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          storage_path, public_url, is_primary, created_at, rights_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         ref.id,
         ref.sessionId,
@@ -201,7 +203,8 @@ export function createSqliteStudioStore(db) {
         ref.storagePath,
         ref.publicUrl,
         ref.isPrimary ? 1 : 0,
-        ref.createdAt
+        ref.createdAt,
+        ref.rights ? JSON.stringify(ref.rights) : null
       );
       return this.getReference(ref.id);
     },
@@ -244,8 +247,8 @@ export function createSqliteStudioStore(db) {
         `INSERT INTO studio_images (
           id, session_id, product_id, reference_paths_json, generated_path, public_url,
           mime_type, byte_size, prompt, model_used, view_type, fidelity_review_json,
-          approval_status, generation_status, parent_image_id, saved_to_product, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          approval_status, generation_status, parent_image_id, saved_to_product, created_at, rights_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         img.id,
         img.sessionId,
@@ -263,7 +266,8 @@ export function createSqliteStudioStore(db) {
         img.generationStatus || 'completed',
         img.parentImageId || null,
         img.savedToProduct ? 1 : 0,
-        img.createdAt
+        img.createdAt,
+        img.rights ? JSON.stringify(img.rights) : null
       );
       return this.getImage(img.id);
     },

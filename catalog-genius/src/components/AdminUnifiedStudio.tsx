@@ -24,6 +24,7 @@ import {
   ProductImage,
   ProductListing,
   ProductVariant,
+  RightsConfirmation,
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminImageProcessingPanel } from './AdminImageProcessingPanel';
@@ -42,7 +43,7 @@ interface AdminUnifiedStudioProps {
   onSelectProduct: (id: string) => void;
   onCreateProduct: () => void;
   onChangeField: <K extends keyof ProductListing>(field: K, value: ProductListing[K]) => void;
-  onAddImages: (files: FileList, sellerDeclaration: SellerDeclarationOption) => void;
+  onAddImages: (files: FileList, sellerDeclaration: SellerDeclarationOption, rights: RightsConfirmation) => void;
   onRemoveImage: (id: string) => void;
   onSetPrimaryImage: (id: string) => void;
   onRegenerate: (marketplace?: MarketplaceStyleId, tone?: ListingTone) => void;
@@ -155,6 +156,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
     processedCount: number;
     failedCount: number;
     failedRows: Array<{ index: number; name: string; error: string }>;
+    photosLeftOut: Array<{ name: string; reason: string }>;
   } | null>(null);
 
   const [newVariantOpt, setNewVariantOpt] = useState('');
@@ -162,6 +164,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
   const [newVariantPrice, setNewVariantPrice] = useState('');
   const [importUrl, setImportUrl] = useState('');
   const [importingUrl, setImportingUrl] = useState(false);
+  const [importNote, setImportNote] = useState('');
 
   const handleImportFromUrl = async () => {
     if (!activeListing || importingUrl) return;
@@ -180,15 +183,17 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
       if (p.category) onChangeField('generatedCategory', p.category);
       if (p.askingPrice) onChangeField('askingPrice', p.askingPrice);
       if (p.description) onChangeField('sellerNotes', p.description);
-      if (Array.isArray(p.imageUrls) && p.imageUrls.length > 0) {
+      if (p.images.length > 0) {
         const existingUrls = new Set(activeListing.images.map((img) => img.url));
         const hasPrimary = activeListing.images.some((img) => img.isPrimary);
-        const importedImgs: ProductImage[] = p.imageUrls
-          .filter((u) => !existingUrls.has(u))
-          .map((u, idx) => ({
+        const importedImgs: ProductImage[] = p.images
+          .filter((photo) => !existingUrls.has(photo.url))
+          .map(({ url, sourceUrl, rights }, idx) => ({
             id: `url-import-${Date.now()}-${idx}`,
             name: `Imported Image ${idx + 1}`,
-            url: u,
+            url,
+            sourceUrl,
+            rights,
             angleLabel: idx === 0 ? 'Primary / Imported' : `Imported View ${idx + 1}`,
             isPrimary: !hasPrimary && idx === 0,
             source: 'upload',
@@ -201,7 +206,11 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
         }
       }
       onToast(
-        `Imported product data (${res.extractionMethod}) with ${p.imageUrls.length} image(s).`
+        `Imported product data (${res.extractionMethod}) with ${p.images.length} image(s).`
+      );
+      const leftOut = res.photosLeftOut;
+      setImportNote(
+        leftOut.length ? `${leftOut.length} photo(s) were not added. ${[...new Set(leftOut.map((l) => l.reason))].join(' ')}` : ''
       );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to import from URL.');
@@ -286,6 +295,7 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
         processedCount: res.processedCount,
         failedCount: res.failedCount,
         failedRows: res.failedRows,
+        photosLeftOut: res.photosLeftOut,
       });
       for (const created of res.products) {
         onProductUpdated(created);
@@ -465,6 +475,11 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                       ))}
                     </div>
                   )}
+                  {batchResult.photosLeftOut.map((photo, i) => (
+                    <p key={i} className="text-warning">
+                      {photo.name}: the photo was not added. {photo.reason}
+                    </p>
+                  ))}
                 </div>
               )}
             </div>
@@ -525,6 +540,11 @@ export const AdminUnifiedStudio: React.FC<AdminUnifiedStudioProps> = ({
                     )}
                   </button>
                 </div>
+                {importNote && (
+                  <p role="status" className="mt-2 rounded-lg border border-gold bg-gold-tint p-3 text-xs text-gold-ink">
+                    {importNote}
+                  </p>
+                )}
               </div>
 
               <div className="rounded-xl border border-line bg-surface p-5 shadow-soft space-y-4">

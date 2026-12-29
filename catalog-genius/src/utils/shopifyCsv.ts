@@ -1,5 +1,6 @@
 import { resolvePriceCents } from '../../shared/price.mjs';
 import { ProductListing } from '../types/catalog';
+import { creditsHtml, isExportable } from './imageRights';
 
 const SHOPIFY_HEADERS = [
   'Handle',
@@ -125,7 +126,7 @@ function resolveShopifyImageUrl(
 }
 
 export function buildShopifyCsv(
-  products: ProductListing[],
+  selected: ProductListing[],
   options?: ShopifyCsvOptions
 ): ShopifyCsvResult {
   const rows: string[] = [SHOPIFY_HEADERS.map(csvEscape).join(',')];
@@ -137,6 +138,14 @@ export function buildShopifyCsv(
   let variantsIncluded = 0;
   const warnings: string[] = [];
   const errors: string[] = [];
+  const products = selected.filter(isExportable);
+  for (const product of selected) {
+    if (isExportable(product)) continue;
+    warnings.push(
+      `"${product.generatedTitle || product.id}" is left out: a new photo has no confirmed rights. Confirm them under Image rights in the product editor.`
+    );
+  }
+  if (selected.length > 0 && products.length === 0) errors.push(warnings[0]);
   const seenHandles = new Set<string>();
 
   for (const product of products) {
@@ -239,7 +248,7 @@ export function buildShopifyCsv(
       [
         handle,
         product.generatedTitle,
-        descriptionToHtml(product.generatedDescription),
+        descriptionToHtml(product.generatedDescription) + creditsHtml(product),
         vendor,
         product.generatedCategory,
         type,

@@ -79,6 +79,33 @@ export interface PublicImageDisclosure {
   reviewStatus: string;
 }
 
+export type SellerRightsBasis = 'OWN_PHOTO' | 'BRAND_PERMISSION' | 'LICENSED';
+
+/** What a person states about a photo. The server adds who and when. */
+export interface RightsConfirmation {
+  basis: SellerRightsBasis;
+  confirmed: true;
+  licenceName?: string;
+  licenceUrl?: string;
+  creditLine?: string;
+  note?: string;
+}
+
+export interface ImageRights {
+  /** Null for an AI image that was made without any photo. */
+  basis: SellerRightsBasis | 'WEB_LICENCE' | 'UNCONFIRMED' | null;
+  confirmedBy: number | string | null;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+  sourceUrl: string | null;
+  licenceName: string | null;
+  licenceUrl: string | null;
+  creditLine: string | null;
+  note: string | null;
+  checkNote?: string | null;
+  sources?: ImageRights[];
+}
+
 export interface ProductImage {
   id: string;
   name: string;
@@ -92,6 +119,14 @@ export interface ProductImage {
   originReason?: string;
   isWatermarked?: boolean;
   disclosure?: PublicImageDisclosure;
+  /** Set by the server for admins only. Missing on photos from before rights were recorded. */
+  rights?: ImageRights;
+  /** The only rights detail a shopper receives. */
+  credit?: string;
+  provenance?: { sources?: Array<{ creditLine?: string | null }> };
+  /** Sent with a save; never returned by the server. */
+  rightsConfirmation?: RightsConfirmation;
+  sourceUrl?: string;
 }
 
 export interface ProductVariant {
@@ -290,6 +325,7 @@ export interface StudioReferenceImage {
   storagePath: string;
   publicUrl: string;
   isPrimary: boolean;
+  rights?: ImageRights | null;
   createdAt: string;
 }
 

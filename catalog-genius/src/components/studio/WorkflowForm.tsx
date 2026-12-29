@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ImagePlus, Sparkles, X } from 'lucide-react';
-import type { ProductListing, StudioViewType } from '../../types/catalog';
+import type { ProductListing, RightsConfirmation, StudioViewType } from '../../types/catalog';
 import type { WorkflowSettings } from '../../types/studioWorkflow';
+import { EMPTY_RIGHTS, toConfirmation } from '../../utils/imageRights';
+import { ImageRightsForm } from '../ImageRightsForm';
 import { PillButton } from '../ui/editorial';
 
 export interface WorkflowFormValues {
@@ -9,6 +11,8 @@ export interface WorkflowFormValues {
   productInfo: { name: string; brand: string; category: string; description: string; model: string; colour: string };
   instructions: string;
   files: File[];
+  /** Set whenever there are files. */
+  rights: RightsConfirmation | null;
   settings: Partial<WorkflowSettings>;
 }
 
@@ -76,6 +80,7 @@ export const WorkflowForm: React.FC<{
   const [info, setInfo] = useState(EMPTY);
   const [instructions, setInstructions] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [rights, setRights] = useState(EMPTY_RIGHTS);
   const [views, setViews] = useState<StudioViewType[]>(['white-background', 'three-quarter']);
   const [aspectRatio, setAspectRatio] = useState('1:1');
   const [findReferences, setFindReferences] = useState(true);
@@ -98,6 +103,14 @@ export const WorkflowForm: React.FC<{
     });
   };
 
+  const confirmation = files.length > 0 ? toConfirmation(rights) : null;
+  const rightsMissing = files.length > 0 && !confirmation;
+  // Another set of photos needs its own answer.
+  const changeFiles = (next: File[]) => {
+    setFiles(next);
+    if (next.length === 0 || next.length > files.length) setRights(EMPTY_RIGHTS);
+  };
+
   const toggleView = (view: StudioViewType) =>
     setViews((prev) => {
       if (prev.includes(view)) return prev.length > 1 ? prev.filter((v) => v !== view) : prev;
@@ -109,11 +122,13 @@ export const WorkflowForm: React.FC<{
       className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
       onSubmit={(e) => {
         e.preventDefault();
+        if (rightsMissing) return;
         onSubmit({
           productId: productId || null,
           productInfo: info,
           instructions,
           files,
+          rights: confirmation,
           settings: { views, aspectRatio, findReferences, uncertainPolicy: askMe ? 'ask' : 'skip' },
         });
       }}
@@ -171,7 +186,7 @@ export const WorkflowForm: React.FC<{
           </p>
           <div className="flex flex-wrap gap-2">
             {files.map((file, i) => (
-              <FilePreview key={`${file.name}-${i}`} file={file} onRemove={() => setFiles(files.filter((_, n) => n !== i))} />
+              <FilePreview key={`${file.name}-${i}`} file={file} onRemove={() => changeFiles(files.filter((_, n) => n !== i))} />
             ))}
             {files.length < MAX_FILES && (
               <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line-strong text-muted focus-within:ring-2 focus-within:ring-terracotta hover:text-espresso">
@@ -183,13 +198,14 @@ export const WorkflowForm: React.FC<{
                   accept="image/jpeg,image/png,image/webp"
                   className="sr-only"
                   onChange={(e) => {
-                    setFiles([...files, ...Array.from(e.target.files || [])].slice(0, MAX_FILES));
+                    changeFiles([...files, ...Array.from(e.target.files || [])].slice(0, MAX_FILES));
                     e.target.value = '';
                   }}
                 />
               </label>
             )}
           </div>
+          {files.length > 0 && <ImageRightsForm value={rights} onChange={setRights} disabled={busy} />}
         </div>
 
         <fieldset className="space-y-1.5">
@@ -240,7 +256,7 @@ export const WorkflowForm: React.FC<{
           )}
         </div>
 
-        <PillButton type="submit" variant="primary" size="lg" disabled={busy || !info.name.trim()} className="mt-auto w-full">
+        <PillButton type="submit" variant="primary" size="lg" disabled={busy || !info.name.trim() || rightsMissing} className="mt-auto w-full">
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           {busy ? 'Starting…' : 'Generate'}
         </PillButton>

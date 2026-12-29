@@ -1,5 +1,6 @@
 import { formatPaise, parsePrice, resolvePriceCents } from '../../shared/price.mjs';
 import { HttpError } from '../httpError.mjs';
+import { assertRightsForPublishing } from './imageRights.mjs';
 
 function requirePrice(value) {
   const parsed = parsePrice(value);
@@ -18,6 +19,7 @@ export function assertPublishable(product) {
   if (product.isPublished && resolvePriceCents(product) <= 0) {
     throw new HttpError(400, 'Set a price above ₹0 before publishing this product.');
   }
+  assertRightsForPublishing(product);
 }
 
 const isBlank = (value) => value === undefined || value === null || String(value).trim() === '';

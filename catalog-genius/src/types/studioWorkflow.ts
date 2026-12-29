@@ -1,4 +1,4 @@
-import type { StudioProductInfo, StudioViewType } from './catalog';
+import type { ImageRights, StudioProductInfo, StudioViewType } from './catalog';
 
 export type LicenceStatus = 'PERMITTED' | 'RESTRICTED' | 'ATTRIBUTION_REQUIRED' | 'UNKNOWN' | 'REVIEW_REQUIRED';
 
@@ -110,6 +110,8 @@ export interface StudioWorkflow {
   listing: { generatedTitle: string; model: string } | null;
   copyrightReport: {
     images: Array<{ imageId: string; status: LicenceStatus | null; creditLines: string[]; explanation: string }>;
+    /** Missing in reports from before rights were recorded. */
+    uploads?: Array<{ id: string; name: string; rights: ImageRights }>;
     notice: string;
   } | null;
   warnings: string[];

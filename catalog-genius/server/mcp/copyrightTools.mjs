@@ -6,6 +6,7 @@ import {
   evaluateCommercialUse,
   inspectSource,
 } from '../services/licensing.mjs';
+import { BASIS_LABELS, imageCredits, rightsFromUpload, rightsOfOutput } from '../services/imageRights.mjs';
 import { listUsedSources } from '../services/workflowStore.mjs';
 import * as shapes from './toolSchemas.mjs';
 
@@ -29,7 +30,7 @@ async function getEvidence(run, ref, signal) {
 const SEVERITY = ['RESTRICTED', 'REVIEW_REQUIRED', 'UNKNOWN', 'ATTRIBUTION_REQUIRED', 'PERMITTED'];
 
 export const COPYRIGHT_NOTICE =
-  'This is an assessment of the evidence found, not legal advice. Generating an image with AI does not remove rights in the photos, brands or designs it is based on.';
+  'This is an assessment of the evidence found, not legal advice. Generating an image with AI does not remove rights in the photos, brands or designs it is based on. A photo licence does not cover trademarks.';
 
 export const COPYRIGHT_TOOLS = [
   {
@@ -98,30 +99,43 @@ export const COPYRIGHT_TOOLS = [
     input: workflowInput,
     output: shapes.copyrightReport,
     annotations: readOnly,
-    async handler(_args, { workflow }) {
+    async handler(_args, { workflow, services }) {
+      const uploadIds = new Set(workflow.outputs.flatMap((o) => o.uploadedReferenceIds));
+      const uploads = (uploadIds.size ? await services.studioStore.listReferences(workflow.sessionId) : [])
+        .filter((r) => uploadIds.has(r.id))
+        .map((r) => ({ id: r.id, name: r.originalFilename, rights: rightsFromUpload(r) }));
       const used = listUsedSources(workflow);
       const images = workflow.outputs.map((output) => {
         const sources = used.filter((r) => output.externalReferenceIds.includes(r.id));
         const status = SEVERITY.find((s) => sources.some((r) => r.assessment?.status === s)) || null;
+        const rights = rightsOfOutput(workflow, output);
+        const bases = [...new Set(uploads.filter((u) => output.uploadedReferenceIds.includes(u.id)).map((u) => u.rights.basis))];
+        const confirmed = bases.filter((b) => b !== 'UNCONFIRMED').map((b) => BASIS_LABELS[b]);
+        const uploadText = [
+          confirmed.length && `Rights confirmed by the seller: ${confirmed.join(', ')}.`,
+          confirmed.length < Math.max(bases.length, 1) && 'The rights in an uploaded photo have not been confirmed.',
+        ].filter(Boolean).join(' ');
         const approved = sources.some((r) => r.decision === 'approved');
         return {
           imageId: output.imageId,
           externalReferenceIds: output.externalReferenceIds,
           uploadedReferenceIds: output.uploadedReferenceIds,
           status,
-          creditLines: sources.map((r) => r.assessment?.creditLine).filter(Boolean),
+          creditLines: imageCredits({ rights }),
+          rights,
           explanation: sources.length
             ? `Based on ${sources.length} external photo${sources.length > 1 ? 's' : ''} from ${[...new Set(sources.map((r) => r.sourceDomain))].join(', ')}.${
                 approved ? ' You confirmed that you have the right to use at least one of them.' : ''
-              }`
+              }${output.uploadedReferenceIds.length ? ` Also based on photos you uploaded. ${uploadText}` : ''}`
             : output.uploadedReferenceIds.length
-              ? 'Based only on photos you uploaded. You are responsible for the rights in them.'
+              ? `Based only on photos you uploaded. ${uploadText}`
               : 'Made without reference photos.',
         };
       });
       workflow.copyrightReport = {
         references: used.map((r) => r.assessment).filter(Boolean),
         images,
+        uploads,
         notice: COPYRIGHT_NOTICE,
         createdAt: new Date().toISOString(),
       };

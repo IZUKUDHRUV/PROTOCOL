@@ -33,6 +33,10 @@ const SOURCES = {
     html: '<script type="application/ld+json">{"@type":"ImageObject","contentUrl":"https://nc.example.net/aero-x1.jpg","license":"https://creativecommons.org/licenses/by-nc/4.0/"}</script>',
   },
   unknown: { page: 'https://forum.example.com/aero-x1', image: 'https://forum.example.com/aero-x1.jpg', title: 'Aero X1 blue shoe', seed: 5, html: '<p>nice shoes</p>' },
+  shop: {
+    page: 'https://shop.example.org/aero-x1', image: 'https://shop.example.org/aero-x1.jpg', title: 'Aero X1', seed: 8,
+    html: '<script type="application/ld+json">{"@type":"Product","name":"Aero X1","image":["https://shop.example.org/aero-x1.jpg","https://image.shutterstock.com/aero-9.jpg"],"offers":{"price":"999","priceCurrency":"INR"}}</script>',
+  },
 };
 
 export function installWorld() {

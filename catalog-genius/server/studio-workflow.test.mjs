@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import vercelHandler from '../api/index.mjs';
-import { createRequestHandler } from './app.mjs';
-import { createDatabase, hashPassword } from './db.mjs';
 import { resetStudioRateLimitsForTest } from './studioSecurity.mjs';
 import { clearSearchCacheForTest } from './services/serpApiImages.mjs';
+import { BACKENDS } from './testing/backends.mjs';
 import { installWorld, picture } from './testing/outsideWorld.mjs';
 
 const ENV = {
@@ -38,32 +35,6 @@ after(async () => {
   }
   await fs.rm(mediaDir, { recursive: true, force: true });
 });
-
-const listen = async (handler) => {
-  const server = http.createServer(handler);
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return server;
-};
-
-const BACKENDS = {
-  'local SQLite backend': async () => {
-    const db = createDatabase(':memory:', { seedProducts: false });
-    for (const name of ['owner_admin', 'other_admin']) {
-      db.prepare('INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)').run(
-        name, hashPassword('password123'), name, 'admin', new Date().toISOString()
-      );
-    }
-    return { server: await listen(createRequestHandler(db)), toUrl: (p) => p, login: ['owner_admin', 'other_admin'] };
-  },
-  'Vercel backend': async () => ({
-    server: await listen(vercelHandler),
-    toUrl: (p) => `/api/index?route=${p.replace('/api/', '').replace('?', '&')}`,
-    login: ['owner_admin', 'other_admin'],
-    useAdmin: (name) => {
-      process.env.ADMIN_USERNAME = name; // Each configured admin is created on the next request.
-    },
-  }),
-};
 
 for (const [label, start] of Object.entries(BACKENDS)) {
   describe(`AI Studio workflow on the ${label}`, () => {
@@ -363,7 +334,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
 
     it('uses uploaded photos and refuses invalid ones', async () => {
       const { id, sessionId } = await owner.create({ settings: { views: ['front'], findReferences: false } });
-      const upload = (dataUrl) => owner.api(`/api/studio/sessions/${sessionId}/references`, { method: 'POST', body: { files: [{ dataUrl, fileName: 'a.jpg' }] } });
+      const upload = (dataUrl) => owner.api(`/api/studio/sessions/${sessionId}/references`, { method: 'POST', body: { files: [{ dataUrl, fileName: 'a.jpg' }], rights: { basis: 'OWN_PHOTO', confirmed: true } } });
       assert.equal((await upload(`data:image/jpeg;base64,${Buffer.from('not an image at all').toString('base64')}`)).status, 400);
       assert.equal((await upload(`data:image/jpeg;base64,${(await picture(9)).toString('base64')}`)).status, 201);
       const { workflow } = await owner.run(id);

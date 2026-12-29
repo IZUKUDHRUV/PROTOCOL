@@ -79,10 +79,10 @@ export const StudioWorkflowView: React.FC<{
   const submit = (values: WorkflowFormValues) =>
     attempt(async () => {
       const uploads = await Promise.all(values.files.map(prepareUpload));
-      const { files: _files, ...input } = values;
+      const { files: _files, rights, ...input } = values;
       const created = await studioWorkflows.create(input);
       // One at a time keeps each request below Vercel's size limit.
-      for (const upload of uploads) await api.uploadStudioReferences(created.sessionId, [upload]);
+      for (const upload of uploads) await api.uploadStudioReferences(created.sessionId, [upload], rights);
       setWorkflow(created);
       void follow(created.id);
     });
@@ -207,7 +207,7 @@ export const StudioWorkflowView: React.FC<{
         <ReferenceReview
           references={workflow.references}
           busy={busy}
-          onDecide={(ids, confirmed) => changeAndRun(() => studioWorkflows.reviewReferences(workflow.id, ids, confirmed))}
+          onDecide={(ids, rights) => changeAndRun(() => studioWorkflows.reviewReferences(workflow.id, ids, rights))}
         />
       )}
 

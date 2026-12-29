@@ -16,8 +16,8 @@ export function listUsedSources(record) {
   const byId = new Map((record.usedSources || []).map((ref) => [ref.id, ref]));
   for (const ref of record.references) {
     if (!ref.usedInGeneration) continue;
-    const { id, sourceUrl, sourceDomain, sourceType, retrievedAt, decision, decidedBy, decidedAt, assessment } = ref;
-    byId.set(id, { id, sourceUrl, sourceDomain, sourceType, retrievedAt, decision, decidedBy, decidedAt, assessment });
+    const { id, sourceUrl, sourceDomain, sourceType, retrievedAt, decision, decidedBy, decidedAt, assessment, rights } = ref;
+    byId.set(id, { id, sourceUrl, sourceDomain, sourceType, retrievedAt, decision, decidedBy, decidedAt, assessment, ...(rights && { rights }) });
   }
   return [...byId.values()];
 }

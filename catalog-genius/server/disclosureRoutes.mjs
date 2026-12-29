@@ -10,6 +10,7 @@ import {
   runDedicatedDetector,
   SELLER_DECLARATION_OPTIONS,
 } from './disclosureService.mjs';
+import { prepareProductImages, readRightsConfirmation } from './services/imageRights.mjs';
 import { sanitizeFilename, validateImageUpload } from './studioSecurity.mjs';
 
 const ADMIN_ACTION_TO_STATUS = {
@@ -280,6 +281,26 @@ export async function handleDisclosureRoute({
         });
       }
 
+      // A new photo needs its rights settled before anything about it is saved.
+      const isNewImage = Boolean(body.newImage) && !(product.images || []).some((i) => i.id === imageId);
+      let rights;
+      if (isNewImage) {
+        const { images } = await prepareProductImages({
+          incoming: [{
+            id: imageId,
+            name: body.newImage.name || body.fileName,
+            url: String(body.newImage.url || body.dataUrl || body.imageUrl || ''),
+            rightsConfirmation: body.rights,
+            derivedFrom: body.derivedFrom,
+          }],
+          user,
+          studioStore: { getImage: (id) => store.getStudioImageRecord(id), getReference: async () => null },
+          products: await store.listProducts(),
+        });
+        rights = images[0].rights;
+        if (rights.basis === 'UNCONFIRMED') readRightsConfirmation(null, user);
+      }
+
       const modificationRecord = body.modificationOperation
         ? { summary: String(body.modificationOperation).slice(0, 200) }
         : null;
@@ -302,7 +323,7 @@ export async function handleDisclosureRoute({
       });
 
       let currentImages = Array.isArray(product.images) ? [...product.images] : [];
-      if (!currentImages.some((i) => i.id === imageId) && body.newImage) {
+      if (isNewImage) {
         const ni = body.newImage;
         currentImages.push({
           id: imageId,
@@ -318,6 +339,7 @@ export async function handleDisclosureRoute({
               ? 'ai-generated'
               : 'original',
           disclosure: buildCompactProductImageDisclosure(record),
+          rights,
         });
       }
 
@@ -649,6 +671,7 @@ export async function handleDisclosureRoute({
     if (err && typeof err === 'object' && 'statusCode' in err) {
       return sendJson(res, Number(err.statusCode) || 400, {
         error: err instanceof Error ? err.message : 'Disclosure request failed.',
+        code: err.code,
       });
     }
     throw err;

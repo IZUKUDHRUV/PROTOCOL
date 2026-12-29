@@ -3,6 +3,7 @@ import { HttpError } from '../httpError.mjs';
 import { evaluateImageQuality } from '../platformEngine.mjs';
 import { VIEW_TYPE_LABELS } from '../studioGemini.mjs';
 import { differenceHash, enhanceImage, inspectImage, previewJpeg } from '../services/imageProcessing.mjs';
+import { assertRightsForPublishing, mergeRights, rightsFromReference, rightsFromUpload, rightsOfOutput } from '../services/imageRights.mjs';
 import { isReferenceEligible } from '../services/licensing.mjs';
 import { buildReferenceQueries, downloadReference, rankReferences, toReference } from '../services/references.mjs';
 import { listUsedSources } from '../services/workflowStore.mjs';
@@ -276,6 +277,16 @@ export const STUDIO_TOOLS = [
       const parent = parentImageId ? await readOutput(run, findOutput(run, parentImageId).imageId) : null;
       const prompt = item.instruction || workflow.prompt.text;
       const requestId = `${workflow.id}:${workflow.version}:${planIndex}`;
+      const ids = new Set(references.map((r) => r.id));
+      const external = workflow.references.filter((r) => ids.has(r.id));
+      const externalReferenceIds = external.map((r) => r.id);
+      const parentSources = parentImageId ? findOutput(run, parentImageId) : null;
+      // A new version keeps the rights and credits of every photo behind it.
+      const rights = mergeRights([
+        ...references.filter((r) => !externalReferenceIds.includes(r.id)).map(rightsFromUpload),
+        ...external.map(rightsFromReference),
+        parentSources && rightsOfOutput(workflow, parentSources),
+      ]);
       const result = await withProviderCancel(run, requestId, signal, () =>
         generateStudioView({
           store: services.studioStore,
@@ -288,6 +299,7 @@ export const STUDIO_TOOLS = [
           aspectRatio: workflow.settings.aspectRatio,
           referenceBuffers: references,
           referencePaths: references.map((r) => r.storagePath),
+          rights,
           previousGenerated: parent,
           parentImageId,
           outputIndex: planIndex,
@@ -296,9 +308,6 @@ export const STUDIO_TOOLS = [
           review: false, // Validation runs on the final image, after enhancement.
         })
       );
-      const ids = new Set(references.map((r) => r.id));
-      const externalReferenceIds = workflow.references.filter((r) => ids.has(r.id)).map((r) => r.id);
-      const parentSources = parentImageId ? findOutput(run, parentImageId) : null;
       workflow.references.forEach((ref) => {
         if (ids.has(ref.id)) ref.usedInGeneration = true;
       });
@@ -306,6 +315,7 @@ export const STUDIO_TOOLS = [
         addOutput(run, image, {
           kind: item.parentImageId ? 'edited' : 'generated',
           planIndex,
+          rights,
           ...(faulty && {
             correctionOf: faulty.correctionOf || faulty.imageId,
             corrections: correction.corrections,
@@ -346,6 +356,7 @@ export const STUDIO_TOOLS = [
         padToSquareWhite: advice.recommendedAdjustments.padToSquareWhite && workflow.settings.aspectRatio === '1:1',
       });
       if (!enhanced) return { imageId: null, changes: [], notes: advice.warnings };
+      const rights = rightsOfOutput(workflow, source);
       const saved = await storeStudioImage({
         store: services.studioStore,
         mediaStorage: services.mediaStorage,
@@ -355,6 +366,7 @@ export const STUDIO_TOOLS = [
           sessionId: workflow.sessionId,
           productId: workflow.productId,
           referencePaths: image.record.referencePaths,
+          rights,
           prompt: image.record.prompt,
           modelUsed: image.record.modelUsed,
           viewType: image.record.viewType,
@@ -370,6 +382,7 @@ export const STUDIO_TOOLS = [
         planIndex: source.planIndex,
         altText: source.altText,
         changes: enhanced.changes,
+        rights,
         externalReferenceIds: source.externalReferenceIds,
         uploadedReferenceIds: source.uploadedReferenceIds,
       });
@@ -508,11 +521,19 @@ export const STUDIO_TOOLS = [
           )
         : { generatedTitle: info.name, generatedDescription: info.description, generatedCategory: info.category || undefined, vendor: info.brand };
 
+      const reported = (output) => workflow.copyrightReport?.images.find((i) => i.imageId === output.imageId)?.rights;
+      const rightsOf = (output) => reported(output) || rightsOfOutput(workflow, output);
+
       let product;
       let created = false;
       if (productId) {
         product = await services.studioStore.getProduct(productId);
         if (!product) throw new HttpError(404, 'That product no longer exists.', { code: 'PRODUCT_NOT_FOUND' });
+        // Checked for all images first, so a refusal leaves a live product exactly as it was.
+        assertRightsForPublishing({
+          ...product,
+          images: [...(product.images || []), ...outputs.map((o) => ({ id: o.imageId, name: o.title, rights: rightsOf(o) }))],
+        });
         if (applyListing) product = await services.updateProduct(productId, copy);
       } else {
         const draftId = `studio-${workflow.id}`;
@@ -547,6 +568,7 @@ export const STUDIO_TOOLS = [
           user,
           galleryFields: {
             altText: output.altText,
+            rights: rightsOf(output),
             provenance: {
               workflowId: workflow.id,
               kind: output.kind,

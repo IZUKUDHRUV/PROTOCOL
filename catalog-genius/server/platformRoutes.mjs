@@ -162,6 +162,7 @@ export async function handlePlatformAdminRoute({
         platform,
         existingProducts,
         createProductFn: createOrUpdateProduct,
+        user,
       });
       appendActivityHistory(platform, {
         action: 'bulk_create_job',
@@ -176,6 +177,7 @@ export async function handlePlatformAdminRoute({
     } catch (err) {
       sendJson(res, err?.statusCode || 400, {
         error: err instanceof Error ? err.message : 'Bulk Create job failed.',
+        code: err?.code,
       });
     }
     return true;
@@ -307,6 +309,7 @@ export async function handlePlatformAdminRoute({
         platform,
         existingProducts,
         createProductFn: createOrUpdateProduct,
+        user,
       });
       appendActivityHistory(platform, {
         action: 'ai_orchestrator_batch',
@@ -323,6 +326,7 @@ export async function handlePlatformAdminRoute({
     } catch (err) {
       sendJson(res, err?.statusCode || 400, {
         error: err instanceof Error ? err.message : 'Orchestration failed.',
+        code: err?.code,
       });
     }
     return true;

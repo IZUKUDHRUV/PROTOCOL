@@ -7,6 +7,7 @@ import {
   ForensicsReport,
   GmailSettingsState,
   ImageProcessingAnalysis,
+  ImageRights,
   MarketplaceGuidelineResult,
   Order,
   OrderStatus,
@@ -16,6 +17,7 @@ import {
   ProductTranslation,
   PublicImageDisclosure,
   ReviewSentimentSummary,
+  RightsConfirmation,
   SellerDeclarationOption,
   StudioApprovalStatus,
   StudioConfig,
@@ -346,11 +348,19 @@ export const api = {
 
   async uploadStudioReferences(
     sessionId: string,
-    files: Array<{ dataUrl: string; mimeType: string; fileName: string; isPrimary?: boolean }>
+    files: Array<{
+      dataUrl: string;
+      mimeType: string;
+      fileName: string;
+      isPrimary?: boolean;
+      /** A saved product photo whose rights are already recorded. */
+      fromProduct?: { productId: string; imageId: string };
+    }>,
+    rights: RightsConfirmation | null
   ): Promise<{ added: StudioReferenceImage[]; references: StudioReferenceImage[] }> {
     return request(`/api/studio/sessions/${encodeURIComponent(sessionId)}/references`, {
       method: 'POST',
-      body: JSON.stringify({ files }),
+      body: JSON.stringify({ files, rights }),
     });
   },
 
@@ -473,6 +483,9 @@ export const api = {
     mimeType?: string;
     fileName?: string;
     modificationOperation?: string;
+    /** Needed with a new photo, unless it was edited from a saved one with recorded rights. */
+    rights?: RightsConfirmation | null;
+    derivedFrom?: { productId: string; imageId: string } | null;
     newImage?: {
       name: string;
       url: string;
@@ -671,6 +684,7 @@ export const api = {
     failedCount: number;
     products: ProductListing[];
     failedRows: Array<{ index: number; name: string; error: string }>;
+    photosLeftOut: Array<{ name: string; reason: string }>;
   }> {
     return request('/api/admin/batch-listings', {
       method: 'POST',
@@ -751,7 +765,9 @@ export const api = {
       askingPrice: string;
       description: string;
       imageUrls: string[];
+      images: Array<{ url: string; sourceUrl: string; rights: ImageRights }>;
     };
+    photosLeftOut: Array<{ imageUrl: string; reason: string }>;
   }> {
     return request('/api/admin/import-url', {
       method: 'POST',
@@ -854,6 +870,7 @@ export const api = {
         error?: string;
         seoTitle?: string;
         tags?: string[];
+        photoNote?: string;
       }>;
     }>;
     remainingCredits: number;
@@ -871,6 +888,8 @@ export const api = {
       price?: string;
       sku?: string;
       imageUrl?: string;
+      sourceUrl?: string;
+      rightsConfirmation?: RightsConfirmation;
     }>;
   }): Promise<{
     job: {
@@ -889,6 +908,7 @@ export const api = {
         error?: string;
         seoTitle?: string;
         tags?: string[];
+        photoNote?: string;
       }>;
     };
     remainingCredits: number;
@@ -1060,6 +1080,8 @@ export const api = {
       price?: string;
       sku?: string;
       imageUrl?: string;
+      sourceUrl?: string;
+      rightsConfirmation?: RightsConfirmation;
     }>;
   }): Promise<{
     instruction: string;
@@ -1081,6 +1103,7 @@ export const api = {
         error?: string;
         seoTitle?: string;
         tags?: string[];
+        photoNote?: string;
       }>;
     };
     remainingCredits?: number;

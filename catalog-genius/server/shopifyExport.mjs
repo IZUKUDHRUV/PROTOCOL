@@ -1,4 +1,5 @@
 import { resolvePriceCents } from '../shared/price.mjs';
+import { productCredits, publishingBlock } from './services/imageRights.mjs';
 
 function normalizeStoreDomain(rawDomain) {
   let domain = String(rawDomain || '')
@@ -25,6 +26,11 @@ function descriptionToHtml(text) {
     .split(/\n{2,}/)
     .map((p) => `<p>${p.replace(/\n/g, '<br/>')}</p>`)
     .join('');
+}
+
+function bodyHtml(description, product) {
+  const credits = productCredits(product);
+  return descriptionToHtml(description) + (credits.length ? descriptionToHtml(`Image credits:\n${credits.join('\n')}`) : '');
 }
 
 function csvEscape(value) {
@@ -69,7 +75,7 @@ export function buildShopifyCsv(products = []) {
   for (const product of Array.isArray(products) ? products : []) {
     const title = String(product?.generatedTitle || product?.productNameInput || 'Untitled Product').trim();
     const handle = toHandle(title || product?.id);
-    const bodyHtml = descriptionToHtml(product?.generatedDescription || product?.sellerNotes || '');
+    const body = bodyHtml(product?.generatedDescription || product?.sellerNotes || '', product);
     const vendor = String(product?.vendor || 'Catalog Genius').trim();
     const category = String(product?.generatedCategory || '').trim();
     const tags = Array.isArray(product?.generatedTags) ? product.generatedTags.join(', ') : '';
@@ -86,7 +92,7 @@ export function buildShopifyCsv(products = []) {
       [
         handle,
         title,
-        bodyHtml,
+        body,
         vendor,
         category,
         category,
@@ -171,6 +177,8 @@ export async function exportProductsToShopify({
       if (resolvePriceCents(product) <= 0) {
         throw new Error('Set a price above ₹0 before exporting this product.');
       }
+      const rightsProblem = publishingBlock(product);
+      if (rightsProblem) throw new Error(rightsProblem);
       const brandAttr = (product.attributes || []).find((a) =>
         /brand|vendor|maker/i.test(a.key)
       )?.value;
@@ -200,7 +208,7 @@ export async function exportProductsToShopify({
       const payload = {
         product: {
           title: product.generatedTitle || product.productNameInput,
-          body_html: descriptionToHtml(product.generatedDescription),
+          body_html: bodyHtml(product.generatedDescription, product),
           vendor: brandAttr || 'Catalog Genius',
           product_type:
             String(product.generatedCategory || '').split('>').pop()?.trim() || 'General',

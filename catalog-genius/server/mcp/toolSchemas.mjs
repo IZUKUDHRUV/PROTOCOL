@@ -86,6 +86,21 @@ export const assessment = z.object({
   assessedAt: z.string(),
 });
 
+const rightsFields = {
+  basis: z.enum(['OWN_PHOTO', 'BRAND_PERMISSION', 'LICENSED', 'WEB_LICENCE', 'UNCONFIRMED']).nullable(),
+  confirmedBy: z.union([z.string(), z.number()]).nullable(),
+  confirmedByName: nullableText,
+  confirmedAt: nullableText,
+  sourceUrl: nullableText,
+  licenceName: nullableText,
+  licenceUrl: nullableText,
+  creditLine: nullableText,
+  note: nullableText,
+  checkNote: nullableText.optional(),
+  madeWithoutPhotos: z.boolean().optional(),
+};
+const rights = z.object({ ...rightsFields, sources: z.array(z.object(rightsFields)).optional() });
+
 export const copyrightReport = z.object({
   references: z.array(assessment),
   images: z.array(
@@ -95,9 +110,11 @@ export const copyrightReport = z.object({
       uploadedReferenceIds: z.array(z.string()),
       status: z.enum(LICENCE_STATUSES).nullable(),
       creditLines: z.array(z.string()),
+      rights,
       explanation: z.string(),
     })
   ),
+  uploads: z.array(z.object({ id: z.string(), name: z.string(), rights })),
   notice: z.string(),
   createdAt: z.string(),
 });

@@ -25,6 +25,8 @@ function toDataUrl(buf, mimeType) {
   return `data:${mimeType};base64,${buf.toString('base64')}`;
 }
 
+const OWN_PHOTO = { basis: 'OWN_PHOTO', confirmed: true };
+
 describe('AI Product Studio End-to-End Backend Workflows', () => {
   let server;
   let unconfiguredServer;
@@ -237,6 +239,7 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
     const spoofed = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
       method: 'POST',
       body: JSON.stringify({
+        rights: OWN_PHOTO,
         fileName: 'evil.png',
         mimeType: 'image/png',
         dataUrl: toDataUrl(Buffer.from('not really a png file bytes'), 'image/png'),
@@ -248,6 +251,7 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
     const badMime = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
       method: 'POST',
       body: JSON.stringify({
+        rights: OWN_PHOTO,
         fileName: 'anim.gif',
         mimeType: 'image/gif',
         dataUrl: toDataUrl(Buffer.from('GIF89a0000000000'), 'image/gif'),
@@ -260,6 +264,7 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
     const tooBig = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
       method: 'POST',
       body: JSON.stringify({
+        rights: OWN_PHOTO,
         fileName: 'huge.png',
         mimeType: 'image/png',
         dataUrl: toDataUrl(bigBuf, 'image/png'),
@@ -318,6 +323,7 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
     const uploadRes = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
       method: 'POST',
       body: JSON.stringify({
+        rights: OWN_PHOTO,
         files: [
           {
             fileName: 'wallet-front.png',
@@ -801,6 +807,7 @@ describe('AI Product Studio End-to-End Backend Workflows', () => {
     const refRes = await reqJson(baseUrl, `/api/studio/sessions/${sid}/references`, adminToken, {
       method: 'POST',
       body: JSON.stringify({
+        rights: OWN_PHOTO,
         fileName: 'front.png',
         mimeType: 'image/png',
         dataUrl: toDataUrl(VALID_PNG_BYTES, 'image/png'),
