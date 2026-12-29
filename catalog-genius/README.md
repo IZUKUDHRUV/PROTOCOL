@@ -12,12 +12,15 @@ AI-powered e-commerce catalog creation, image authenticity analysis, storefront 
 6. **Shopify Export & WooCommerce** — Validated 32-column official Shopify Product CSV (with public HTTPS `Image Src` URLs, variants, SEO fields), direct Shopify Admin API push, WooCommerce CSV export, and complete ZIP bundle.
 7. **Integrations & Settings** — HMAC-verified Shopify Order Webhooks (`/api/webhooks/shopify/orders`), Google Gmail OAuth 2.0 / SMTP seller email alerts with event deduplication & retries, Light / Dark / System theme mode, and workspace RBAC.
 
+The AI Studio workflow, its two agents and their MCP tools are described in [docs/ai-studio-agents.md](docs/ai-studio-agents.md).
+
 ## Environment Variables (`server/.env` or Vercel Env Vars)
 
 Configure strictly server-side (never prefix secrets with `VITE_`; see `.env.example`):
 
 - `GEMINI_API_KEY` — Google AI Studio / Gemini API key used directly by `@google/genai` on the backend.
 - `GEMINI_TEXT_MODEL`, `GEMINI_IMAGE_MODEL`, `GEMINI_REVIEW_MODEL` — Configurable Gemini model IDs.
+- `BRAVE_SEARCH_API_KEY`, `BRAVE_SEARCH_COUNTRY` *(optional)* — Reference photo search in AI Studio. Without a key the step is skipped.
 - `DASHSCOPE_API_KEY`, `QWEN_IMAGE_MODEL` *(optional)* — Alibaba Cloud Model Studio (`qwen-image-3.0`) image provider.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_REDIRECT_URI` *(optional)* — Enables live Gmail OAuth 2.0 seller order notifications.
 - `GMAIL_USER`, `GMAIL_APP_PASSWORD` *(optional)* — SMTP fallback for Gmail alerts.

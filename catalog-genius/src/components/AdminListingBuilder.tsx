@@ -786,7 +786,7 @@ export const AdminListingBuilder: React.FC<AdminListingBuilderProps> = ({
             <p className="text-xs leading-relaxed text-muted">{listing.authenticity.summary}</p>
 
             <ul className="space-y-2">
-              {listing.authenticity.signals.map((sig) => (
+              {(listing.authenticity.signals || []).map((sig) => (
                 <li
                   key={sig.id}
                   className="rounded-lg border border-line bg-canvas p-3 text-xs space-y-1"

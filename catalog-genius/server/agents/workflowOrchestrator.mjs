@@ -332,9 +332,9 @@ function createSteps({ run, studio, copyright, save, emit }) {
         r.selected = selected.has(r.id);
       });
       const restricted = workflow.references.filter((r) => r.assessment?.status === 'RESTRICTED').length;
-      if (restricted) run.warn(`${count(restricted, 'photo')} may not be reused and ${restricted === 1 ? 'was' : 'were'} left out.`);
+      if (restricted) run.warn(`${count(restricted, 'reference photo')} may not be reused and ${restricted === 1 ? 'was' : 'were'} left out.`);
       if (undecided.length) {
-        run.warn(`${count(undecided.length, 'photo')} had an unclear licence and ${undecided.length === 1 ? 'was' : 'were'} left out.`);
+        run.warn(`${count(undecided.length, 'reference photo')} had an unclear licence and ${undecided.length === 1 ? 'was' : 'were'} left out.`);
       }
       await save();
       return { detail: `Using ${selected.size} of ${count(workflow.references.length, 'photo')}.` };
@@ -438,7 +438,7 @@ function createSteps({ run, studio, copyright, save, emit }) {
       const ids = new Set(current().map((o) => o.imageId));
       const credits = new Set(images.filter((i) => ids.has(i.imageId)).flatMap((i) => i.creditLines));
       credits.forEach((line) => run.warn(`Show this credit wherever you publish the image: ${line}`));
-      return { detail: 'Ready for you to review.' };
+      return { detail: 'Sources, credits and warnings are listed with the images.' };
     },
   };
 }

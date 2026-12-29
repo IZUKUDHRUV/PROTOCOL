@@ -683,7 +683,11 @@ export function App() {
             onDeleteUser={handleDeleteUser}
             onCreateProductWithImage={handleCreateProductWithImage}
             onProductUpdated={(updated) =>
-              setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+              setProducts((prev) =>
+                prev.some((p) => p.id === updated.id)
+                  ? prev.map((p) => (p.id === updated.id ? updated : p))
+                  : [updated, ...prev]
+              )
             }
             onRefreshDisclosures={() => loadWorkspaceData(user.role)}
             onOrderPlaced={(newOrder) => {

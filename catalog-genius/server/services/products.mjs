@@ -52,7 +52,15 @@ export function buildProductRecord(input = {}) {
     generatedTags: Array.isArray(p.generatedTags) ? p.generatedTags : [],
     attributes: Array.isArray(p.attributes) ? p.attributes : [],
     suggestedPriceRange: String(p.suggestedPriceRange || '₹3,800 – ₹7,999'),
-    authenticity: p.authenticity || {},
+    // The admin screens read every one of these fields.
+    authenticity: {
+      status: 'Needs review',
+      summary: 'The photos have not been checked yet.',
+      confidenceNote: 'No check has been run.',
+      signals: [],
+      checkedAt: '',
+      ...p.authenticity,
+    },
     draftStatus: String(p.draftStatus || 'draft'),
     isPublished: Boolean(p.isPublished),
     isEdited: Boolean(p.isEdited),

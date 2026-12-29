@@ -271,8 +271,10 @@ export interface StudioProductInfo {
   name: string;
   category: string;
   brand: string;
+  model?: string;
   description: string;
   colour: string;
+  variant?: string;
   material: string;
   dimensions: string;
   specifications: string;

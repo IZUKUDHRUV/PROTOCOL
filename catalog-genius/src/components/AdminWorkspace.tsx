@@ -1,5 +1,5 @@
 import { resolvePriceCents } from '../../shared/price.mjs';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownUp,
@@ -48,6 +48,7 @@ import { AdminUnifiedStudio, UnifiedStudioStep } from './AdminUnifiedStudio';
 import { ShopifyExportModal } from './ShopifyExportModal';
 import { ShopifyExportModule } from './ShopifyExportModule';
 import { StorefrontBuilder } from './builder/StorefrontBuilder';
+import { StudioWorkflowView } from './studio/StudioWorkflowView';
 
 export type AdminTab =
   | 'overview'
@@ -150,6 +151,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     activeTab === 'image-processing';
   const studioInitialStep: UnifiedStudioStep =
     activeTab === 'product-studio' || activeTab === 'image-processing' ? 2 : 1;
+
+  const [studioMode, setStudioMode] = useState<'automatic' | 'manual'>('automatic');
+  useEffect(() => {
+    // Links to one manual tool open the manual view.
+    if (['builder', 'product-studio', 'image-processing'].includes(activeTab)) setStudioMode('manual');
+    if (activeTab === 'studio-hub') setStudioMode('automatic');
+  }, [activeTab]);
 
   const activeListing = products.find((p) => p.id === activeProductId) || products[0];
 
@@ -832,27 +840,55 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
       {/* AI STUDIO — UNIFIED PRODUCT CREATION */}
       {isStudioHubOpen && (
-        <AdminUnifiedStudio
-          products={products}
-          activeListing={activeListing}
-          activeProductId={activeProductId}
-          initialSubStep={studioInitialStep}
-          isGenerating={isGenerating}
-          isSaving={isSaving}
-          onSelectProduct={onSelectProduct}
-          onCreateProduct={onCreateProduct}
-          onChangeField={onChangeField}
-          onAddImages={onAddImages}
-          onRemoveImage={onRemoveImage}
-          onSetPrimaryImage={onSetPrimaryImage}
-          onRegenerate={onRegenerate}
-          onSaveBuilder={onSaveBuilder}
-          onProductUpdated={onProductUpdated}
-          onCreateProductWithImage={onCreateProductWithImage}
-          onOpenStorefrontPreview={() => onChangeTab('storefront')}
-          onOpenShopifyExport={() => onChangeTab('shopify-export')}
-          onToast={onToast}
-        />
+        <div className="space-y-4">
+          <div role="group" aria-label="AI Studio view" className="flex flex-wrap gap-2">
+            {(
+              [
+                ['automatic', 'Automatic'],
+                ['manual', 'Manual tools'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={studioMode === mode}
+                onClick={() => setStudioMode(mode)}
+                className={`rounded-full border px-4 py-1.5 text-xs font-medium ${
+                  studioMode === mode
+                    ? 'border-line-strong bg-sandstone text-espresso'
+                    : 'border-line text-muted hover:text-espresso'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {studioMode === 'automatic' ? (
+            <StudioWorkflowView products={products} onProductUpdated={onProductUpdated} onToast={onToast} />
+          ) : (
+            <AdminUnifiedStudio
+              products={products}
+              activeListing={activeListing}
+              activeProductId={activeProductId}
+              initialSubStep={studioInitialStep}
+              isGenerating={isGenerating}
+              isSaving={isSaving}
+              onSelectProduct={onSelectProduct}
+              onCreateProduct={onCreateProduct}
+              onChangeField={onChangeField}
+              onAddImages={onAddImages}
+              onRemoveImage={onRemoveImage}
+              onSetPrimaryImage={onSetPrimaryImage}
+              onRegenerate={onRegenerate}
+              onSaveBuilder={onSaveBuilder}
+              onProductUpdated={onProductUpdated}
+              onCreateProductWithImage={onCreateProductWithImage}
+              onOpenStorefrontPreview={() => onChangeTab('storefront')}
+              onOpenShopifyExport={() => onChangeTab('shopify-export')}
+              onToast={onToast}
+            />
+          )}
+        </div>
       )}
 
       {/* AUTHENTICITY & TRUST (Forensics Lab + Disclosures + Customer Review AI) */}

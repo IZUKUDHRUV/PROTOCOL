@@ -1,0 +1,88 @@
+# AI Studio: two agents, one workflow
+
+## Architecture
+
+Before: five manual steps in the browser, each calling its own route, with Gemini (or Qwen) image generation, a fidelity review and a separate image-origin check.
+
+Now:
+
+```
+AI Studio screen -> /api/studio/workflows -> orchestrator -> AI Studio agent ----MCP---> shared services
+                                                         \-> Copyright agent --MCP--/
+```
+
+| Part | File |
+| --- | --- |
+| Routes, input checks, streaming, ownership | `server/studioWorkflowRoutes.mjs` |
+| Order of stages, saving, retries, time limits, cancellation, licence policy | `server/agents/workflowOrchestrator.mjs` |
+| The agents | `server/agents/studioAgent.mjs`, `server/agents/copyrightAgent.mjs` |
+| MCP servers and which agent may use which tool | `server/mcp/agentServer.mjs` |
+| MCP tools and result schemas | `server/mcp/studioTools.mjs`, `copyrightTools.mjs`, `toolSchemas.mjs` |
+| Brave search, ranking, licences, pixel work, generation, storage | `server/services/` |
+| Screen | `src/components/studio/`, `src/api/studioWorkflows.ts` |
+
+The five manual steps are unchanged under **Manual tools**, and both views use the same generation and saving code.
+
+The agents are task-specific code with tools, not free-running chat models. The order is fixed; Gemini is used inside tools (reading references, making images, reviewing them, writing the listing). Licence statuses come from fixed rules, never from a model.
+
+## How the agents communicate
+
+Each agent has its own MCP server, built with the official TypeScript SDK (v2). Messages go through the SDK's HTTP handler inside the server process, so no port is opened. Tools exchange IDs and typed results, not image data. An agent cannot see or call a tool that is not on its list. `/api/mcp`, the public MCP endpoint, is separate and unchanged.
+
+| Agent | Tools |
+| --- | --- |
+| AI Studio | `analyze_product_context`, `search_product_references`, `rank_reference_images`, `analyze_reference_image`, `construct_generation_prompt`, `generate_product_images`, `enhance_product_images`, `validate_generated_images`, `generate_listing_copy`, `get_generation_status`, `update_product_record`, `get_copyright_report` |
+| Copyright | `inspect_source_licence`, `evaluate_commercial_use`, `check_attribution_requirements`, `assess_image_licensing`, `get_copyright_report` |
+| Both | `get_product_context`, `get_reference_metadata`, `get_workflow_status` |
+
+Every tool takes `workflowId`. Some also take `referenceId`, `imageId` or `planIndex`. Failures return `isError` with a code in `_meta["catalog-genius/code"]`. The copyright agent uses `inspect_source_licence` and `assess_image_licensing` in the normal run; the second includes the commercial-use and attribution checks, which are also available as separate tools.
+
+## Reference photos and licences
+
+`BRAVE_SEARCH_API_KEY` turns on `GET https://api.search.brave.com/res/v1/images/search`. A run makes two or three searches. Results are deduplicated by address and by look, ranked, and cut to six. Only thumbnails are downloaded before the licence check.
+
+| Status | Meaning | Used? |
+| --- | --- | --- |
+| `PERMITTED` | The licence found covers commercial, modified use | Yes |
+| `ATTRIBUTION_REQUIRED` | Allowed with credit | Yes, and the credit line is shown |
+| `REVIEW_REQUIRED` | Evidence is mixed, or it is a brand or retailer site without stated permission | Only if the user approves it and confirms their rights |
+| `UNKNOWN` | No licence found | Same as above |
+| `RESTRICTED` | Terms forbid this use, or paid stock | Never |
+
+This is an assessment of evidence, not legal advice. "Official brand" is inferred from the domain name only.
+
+Brave's terms do not allow results to be stored beyond short-term use. Results are cached in memory for 10 minutes. A saved run drops them when its images are approved or it is cancelled, and otherwise after one hour without changes. The source link and licence assessment of photos that were used are kept.
+
+## Runs
+
+- Progress is a server-sent event stream of real stage states. Work continues if the page is closed.
+- A run saves after each image. Near Vercel's 300-second limit it saves, stops as `interrupted`, and the page starts the next request. Finished stages and images are not repeated.
+- If the page is closed at that moment, the run waits under **Recent** until someone presses **Continue**.
+- Each admin sees only their own workflows, uploads and unsaved images. Up to three run at once per admin.
+- Enhancement in the run changes only light, contrast, size and padding. The **Enhance** button asks the image model for an edit and makes a new version. Originals are kept.
+- Nothing is published. Approving saves to a draft, or adds images to a product the user picks.
+
+## API
+
+All routes need an admin login. Errors are `{ "error", "code" }`.
+
+| Request | Purpose |
+| --- | --- |
+| `POST /api/studio/workflows` | Create: `productInfo`, `instructions`, `settings`, `productId` |
+| `GET /api/studio/workflows`, `GET .../:id` | List own runs, read one |
+| `POST .../:id/run` | Start, retry or continue; streams `workflow` and `end` events |
+| `POST .../:id/cancel` | Cancel |
+| `POST .../:id/references/review` | `approvedIds`, `confirmRights` |
+| `POST .../:id/regenerate` | New version: optional `prompt`, `views` |
+| `POST .../:id/images/:imageId/enhance` | New version of one image: `instruction` |
+| `POST .../:id/approve` | `imageIds`, `productId`, `applyListing` |
+
+Reference uploads use the existing `POST /api/studio/sessions/:sessionId/references`.
+
+## Data
+
+SQLite gets one new table, `studio_workflows`, created at start-up. On Vercel the same records are in `studioWorkflows` in the state document, limited to the newest 40. No existing table or record is changed.
+
+## Tests
+
+`npm test` runs everything. `server/studio-workflow.test.mjs` runs the same scenarios on both backends. Brave, Gemini and source websites are simulated there by `server/testing/outsideWorld.mjs`; no test calls a live service.

@@ -172,6 +172,8 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.equal(first.data.created, true);
       assert.equal(first.data.product.isPublished, false);
       assert.equal(first.data.product.stockQty, 0);
+      assert.deepEqual(first.data.product.authenticity.signals, [], 'the admin screens need a complete record');
+      assert.equal(first.data.product.authenticity.status, 'Needs review');
       assert.equal(first.data.product.images[0].provenance.sources.length, 2);
       const again = await owner.post(id, 'approve', { imageIds: [image.imageId], applyListing: true });
       assert.equal(again.data.created, false);
