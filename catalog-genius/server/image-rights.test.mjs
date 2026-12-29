@@ -11,6 +11,7 @@ import { clearSearchCacheForTest } from './services/serpApiImages.mjs';
 import { buildShopifyCsv } from './shopifyExport.mjs';
 import { BACKENDS } from './testing/backends.mjs';
 import { createFakeShopify } from './testing/fakeStores.mjs';
+import { readAnswer } from './testing/readAnswer.mjs';
 import { installWorld, picture } from './testing/outsideWorld.mjs';
 
 const ENV = { GEMINI_API_KEY: 'test-gemini-key', SERPAPI_API_KEY: 'test-serpapi-key', ADMIN_USERNAME: 'owner_admin', ADMIN_PASSWORD: 'password123' };
@@ -63,11 +64,11 @@ for (const [label, start] of Object.entries(BACKENDS)) {
     const client = (token) => async (p, body, method = body ? 'POST' : 'GET') => {
       const res = await fetch(`http://127.0.0.1:${backend.server.address().port}${backend.toUrl(p)}`, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+        headers: { 'Content-Type': 'application/json', ...(p === '/api/mcp' && { Accept: 'application/json, text/event-stream' }), ...(token && { Authorization: `Bearer ${token}` }) },
         body: body ? JSON.stringify(body) : undefined,
       });
       const text = await res.text();
-      return { status: res.status, text, data: res.headers.get('content-type')?.includes('json') ? JSON.parse(text) : null };
+      return { status: res.status, text, data: p === '/api/mcp' || res.headers.get('content-type')?.includes('json') ? readAnswer(text) : null };
     };
     const make = (images, fields = {}) =>
       admin('/api/products', { id: `rights-${(count += 1)}`, productNameInput: 'Aero', generatedTitle: 'Aero X1', askingPrice: '₹999', images, ...fields });
@@ -277,9 +278,12 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.equal(imported.product.images[0].rights.basis, 'UNCONFIRMED');
       assert.equal(imported.product.images[0].rights.sourceUrl, page.url);
       assert.match(imported.photosLeftOut[0].reason, /paid stock library/);
-      const mcp = await admin('/api/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'import_product_from_url', arguments: page } });
-      assert.deepEqual(mcp.data.result.structuredContent.product.images, imported.product.images);
-      assert.equal(mcp.data.result.structuredContent.photosLeftOut.length, 1);
+      const mcp = await admin('/api/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'import_product_from_url', arguments: { ...page, saveDraft: true } } });
+      const found = mcp.data.result.structuredContent;
+      assert.deepEqual(found.found.imageUrls, imported.product.images.map((img) => img.url));
+      assert.deepEqual(found.photosLeftOut, imported.photosLeftOut);
+      assert.equal(found.product.images[0].rights, 'UNCONFIRMED');
+      assert.match(found.product.publishingProblem, /cannot be published yet/);
     });
 
     it('keeps a CC BY credit through enhancement and correction, to the shop and Shopify', async () => {

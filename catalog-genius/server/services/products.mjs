@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { formatPaise, parsePrice, resolvePriceCents } from '../../shared/price.mjs';
 import { normalizeVariants, readCount, totalStock, variantProblems } from '../../shared/productModel.mjs';
 import { HttpError } from '../httpError.mjs';
@@ -76,10 +77,11 @@ export function buildProductRecord(input = {}) {
     stockQty: readCount(p.stockQty), // Null when nobody gave a count, which is not the same as 0.
     marketplace: String(p.marketplace || 'shopify'),
     tone: String(p.tone || 'balanced'),
-    images: Array.isArray(p.images) ? p.images : [],
+    // Every photo needs an ID: disclosures and credits are stored under it.
+    images: Array.isArray(p.images) ? p.images.map((img) => (img?.id ? img : { ...img, id: `img-${crypto.randomUUID()}` })) : [],
     generatedTitle: String(p.generatedTitle || 'New Product Listing'),
     generatedDescription: String(p.generatedDescription || ''),
-    generatedCategory: String(p.generatedCategory || 'Featured Catalog'),
+    generatedCategory: String(p.generatedCategory || ''),
     generatedTags: Array.isArray(p.generatedTags) ? p.generatedTags : [],
     attributes: Array.isArray(p.attributes) ? p.attributes : [],
     suggestedPriceRange: String(p.suggestedPriceRange || '₹3,800 – ₹7,999'),

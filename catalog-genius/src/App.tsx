@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, LogOut, Package, RefreshCw, ShieldCheck } fr
 import { api, setStoredToken } from './api/client';
 import { AdminTab, AdminWorkspace } from './components/AdminWorkspace';
 import { AuthScreen } from './components/AuthScreen';
+import { DevelopersPage } from './components/developers/DevelopersPage';
 import { ThemeToggle, useThemeMode } from './components/ThemeToggle';
 import { UserStorefrontView } from './components/UserStorefrontView';
 import { isStorefrontPreview, useStorefrontDesignSource } from './components/storefront/useStorefrontPreview';
@@ -149,6 +150,8 @@ export function App() {
       </MotionConfig>
     );
   }
+
+  if (window.location.pathname.replace(/\/$/, '') === '/developers') return <DevelopersPage user={user} />;
 
   if (!user) {
     const initialPortal =
