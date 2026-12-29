@@ -8,7 +8,7 @@ import { fieldClass } from './DraftField';
 export const MAX_PROMPT = 1500;
 
 const names = (fields: DraftField[]) => {
-  const labels = fields.map((f) => FIELD_LABELS[f].toLowerCase());
+  const labels = fields.map((f) => FIELD_LABELS[f].toLowerCase().replace('sku', 'SKU'));
   return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}` : labels[0];
 };
 
