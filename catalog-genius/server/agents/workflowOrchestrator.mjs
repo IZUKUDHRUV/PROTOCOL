@@ -31,7 +31,7 @@ const LEASE_MARGIN_MS = 15_000;
 
 /** [longest a call may take, least time that must be left to start it] */
 const TOOL_TIME = {
-  search_product_references: [45_000, 10_000],
+  search_product_references: [90_000, 20_000],
   rank_reference_images: [30_000, 10_000],
   inspect_source_licence: [15_000, 5_000],
   analyze_reference_image: [60_000, 20_000],
@@ -296,8 +296,8 @@ function createSteps({ run, studio, copyright, save, emit }) {
     async discover_references() {
       if (!workflow.settings.findReferences) return { status: 'skipped', detail: 'You turned off the search for reference photos.' };
       if (!run.services.imageSearch.isConfigured()) {
-        run.warn('Brave Search is not set up, so no reference photos were searched for.');
-        return { status: 'skipped', detail: 'Brave Search is not set up on the server.' };
+        run.warn('Photo search is not set up, so no reference photos were searched for.');
+        return { status: 'skipped', detail: 'Photo search (SerpApi) is not set up on the server.' };
       }
       try {
         const { found, kept } = await studio.discoverReferences();

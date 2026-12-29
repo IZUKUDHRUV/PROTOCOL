@@ -225,7 +225,7 @@ export const WorkflowForm: React.FC<{
             <span>
               Search the web for reference photos
               {searchConfigured === false && (
-                <span className="block text-muted">Brave Search is not set up yet, so this step will be skipped.</span>
+                <span className="block text-muted">Photo search is not set up yet, so this step will be skipped.</span>
               )}
             </span>
           </label>

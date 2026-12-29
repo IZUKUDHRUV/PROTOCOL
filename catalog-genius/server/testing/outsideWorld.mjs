@@ -4,7 +4,7 @@ import { mock } from 'node:test';
 import sharp from 'sharp';
 
 /**
- * Test double for the outside world: Brave Search, Gemini, source websites and DNS.
+ * Test double for the outside world: SerpApi, Gemini, source websites and DNS.
  * Both backends run their real code on top of it. Nothing here is used by the app.
  */
 const json = (data, status = 200, headers = {}) =>
@@ -39,19 +39,19 @@ export function installWorld() {
   const realFetch = globalThis.fetch;
   const world = {
     results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
-    brave: 'ok',
+    search: 'ok',
     images: 'ok',
     listing: 'ok',
     enhance: 'ok',
     failViews: 0,
     imageSize: { width: 1024, height: 1024 },
     imageDelayMs: 0,
-    calls: { brave: [], image: [], fetched: [] },
+    calls: { search: [], image: [], fetched: [] },
     reset() {
       Object.assign(world, {
         results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
-        brave: 'ok', images: 'ok', listing: 'ok', enhance: 'ok', failViews: 0, imageDelayMs: 0,
-        imageSize: { width: 1024, height: 1024 }, calls: { brave: [], image: [], fetched: [] },
+        search: 'ok', images: 'ok', listing: 'ok', enhance: 'ok', failViews: 0, imageDelayMs: 0,
+        imageSize: { width: 1024, height: 1024 }, calls: { search: [], image: [], fetched: [] },
       });
     },
     restore() {
@@ -111,21 +111,24 @@ export function installWorld() {
     const request = input instanceof Request ? input : null;
     const url = new URL(request ? request.url : String(input));
     if (url.hostname === '127.0.0.1') return realFetch(input, init);
-    if (url.hostname === 'api.search.brave.com') {
-      world.calls.brave.push({ url, headers: init.headers });
-      if (world.brave === 'quota') return json({ error: { code: 'QUOTA_LIMITED' } }, 429);
-      const results = world.brave === 'empty' ? [] : world.results.map((name) => {
+    if (url.hostname === 'serpapi.com') {
+      world.calls.search.push({ url });
+      if (world.search === 'quota') return json({ error: 'Your account has run out of searches.' }, 429);
+      if (world.search === 'empty') {
+        return json({ search_metadata: { status: 'Success' }, error: "Bing hasn't returned any results for this query." });
+      }
+      const results = world.results.map((name) => {
         const s = SOURCES[name];
         return {
-          title: s.title, url: s.page, source: new URL(s.page).hostname, confidence: 'high',
-          thumbnail: { src: `https://imgs.search.brave.com/${name}` }, properties: { url: s.image, width: 1024, height: 1024 },
+          title: s.title, link: 'https://www.bing.com/images/search', source: s.page, domain: new URL(s.page).hostname,
+          thumbnail: `https://tse1.mm.bing.net/${name}`, original: s.image, size: '1024×1024',
         };
       });
-      return json({ type: 'images', results });
+      return json({ search_metadata: { status: 'Success' }, images_results: results });
     }
     if (url.hostname === 'generativelanguage.googleapis.com') return gemini(init);
     world.calls.fetched.push(url.href);
-    if (url.hostname === 'imgs.search.brave.com') {
+    if (url.hostname === 'tse1.mm.bing.net') {
       return new Response(await picture(SOURCES[url.pathname.slice(1)].seed, { width: 200, height: 200 }), { headers: { 'Content-Type': 'image/jpeg' } });
     }
     for (const s of Object.values(SOURCES)) {

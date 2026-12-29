@@ -8,12 +8,12 @@ import vercelHandler from '../api/index.mjs';
 import { createRequestHandler } from './app.mjs';
 import { createDatabase, hashPassword } from './db.mjs';
 import { resetStudioRateLimitsForTest } from './studioSecurity.mjs';
-import { clearBraveCacheForTest } from './services/braveImages.mjs';
+import { clearSearchCacheForTest } from './services/serpApiImages.mjs';
 import { installWorld, picture } from './testing/outsideWorld.mjs';
 
 const ENV = {
   GEMINI_API_KEY: 'test-gemini-key',
-  BRAVE_SEARCH_API_KEY: 'test-brave-key',
+  SERPAPI_API_KEY: 'test-serpapi-key',
   ADMIN_USERNAME: 'owner_admin',
   ADMIN_PASSWORD: 'password123',
 };
@@ -120,7 +120,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
     beforeEach(() => {
       world.reset();
       resetStudioRateLimitsForTest();
-      clearBraveCacheForTest();
+      clearSearchCacheForTest();
     });
 
     const stage = (workflow, id) => workflow.stages.find((s) => s.id === id);
@@ -133,7 +133,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.deepEqual(workflow.stages.map((s) => s.status), Array(9).fill('done'));
       assert.ok(updates.some((u) => stage(u, 'generate_images').status === 'running'), 'progress is streamed as it happens');
 
-      assert.equal(world.calls.brave[0].headers['X-Subscription-Token'], 'test-brave-key');
+      assert.equal(world.calls.search[0].url.searchParams.get('api_key'), 'test-serpapi-key');
       const byDomain = Object.fromEntries(workflow.references.map((r) => [r.sourceDomain, r]));
       assert.equal(byDomain['blog.example.org'], undefined, 'the copy of the official photo is removed');
       assert.equal(byDomain['acme.com'].sourceType, 'official_brand');
@@ -156,7 +156,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.ok(workflow.warnings.some((w) => w.includes('Asha Rao')), 'the credit line is shown');
       assert.ok(workflow.copyrightReport.images.every((i) => i.status === 'ATTRIBUTION_REQUIRED'));
       assert.equal((await owner.call(enhanced[0].url)).status, 200);
-      assert.equal(JSON.stringify(updates).includes('test-brave-key'), false);
+      assert.equal(JSON.stringify(updates).includes('test-serpapi-key'), false);
 
       const second = await owner.run(id);
       assert.equal(second.status, 409, 'a finished workflow does not run again');
@@ -182,7 +182,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       const after = await owner.get(id);
       assert.deepEqual(after.references, []);
       assert.equal(after.usedSources.length, 2);
-      assert.equal(JSON.stringify(after.usedSources).includes('imgs.search.brave.com'), false);
+      assert.equal(JSON.stringify(after.usedSources).includes('tse1.mm.bing.net'), false);
     });
 
     it('waits for a decision when asked to, and never lets a restricted photo through', async () => {
@@ -205,27 +205,27 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.equal(done.copyrightReport.images[0].status, 'UNKNOWN', 'approval does not change the finding');
     });
 
-    it('continues without references when Brave has no results, no quota or no key', async () => {
+    it('continues without references when the search has no results, no quota or no key', async () => {
       const settings = { views: ['front'] };
-      world.brave = 'empty';
+      world.search = 'empty';
       let result = await owner.run((await owner.create({ settings })).id);
       assert.equal(result.workflow.status, 'completed');
       assert.equal(stage(result.workflow, 'check_licensing').status, 'skipped');
 
-      world.brave = 'quota';
-      world.calls.brave = [];
-      clearBraveCacheForTest();
+      world.search = 'quota';
+      world.calls.search = [];
+      clearSearchCacheForTest();
       result = await owner.run((await owner.create({ settings })).id);
       assert.equal(result.workflow.status, 'completed');
       assert.equal(stage(result.workflow, 'discover_references').status, 'failed');
-      assert.equal(world.calls.brave.length, 1, 'a used-up quota is not retried');
+      assert.equal(world.calls.search.length, 1, 'a used-up quota is not retried');
       assert.equal(result.workflow.outputs.at(-1).validation.status, 'needs_review');
 
-      delete process.env.BRAVE_SEARCH_API_KEY;
+      delete process.env.SERPAPI_API_KEY;
       try {
         result = await owner.run((await owner.create({ settings })).id);
       } finally {
-        process.env.BRAVE_SEARCH_API_KEY = ENV.BRAVE_SEARCH_API_KEY;
+        process.env.SERPAPI_API_KEY = ENV.SERPAPI_API_KEY;
       }
       assert.equal(stage(result.workflow, 'discover_references').status, 'skipped');
       assert.match(stage(result.workflow, 'discover_references').detail, /not set up/);
@@ -238,11 +238,11 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.equal(failed.status, 'failed');
       assert.equal(stage(failed, 'generate_images').status, 'failed');
       assert.equal(failed.outputs.length, 0);
-      const searches = world.calls.brave.length;
+      const searches = world.calls.search.length;
       world.images = 'ok';
       const retried = (await owner.run(id)).workflow;
       assert.equal(retried.status, 'completed');
-      assert.equal(world.calls.brave.length, searches);
+      assert.equal(world.calls.search.length, searches);
 
       world.failViews = 1;
       const partial = (await owner.run((await owner.create()).id)).workflow;
@@ -303,7 +303,7 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.equal(workflow.status, 'completed');
       assert.equal(workflow.outputs[0].uploadedReferenceIds.length, 1);
       assert.deepEqual(workflow.outputs[0].externalReferenceIds, []);
-      assert.equal(world.calls.brave.length, 0);
+      assert.equal(world.calls.search.length, 0);
     });
 
     it('hides a workflow, its images and its uploads from everyone else', async () => {

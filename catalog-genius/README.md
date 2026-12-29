@@ -20,7 +20,7 @@ Configure strictly server-side (never prefix secrets with `VITE_`; see `.env.exa
 
 - `GEMINI_API_KEY` — Google AI Studio / Gemini API key used directly by `@google/genai` on the backend.
 - `GEMINI_TEXT_MODEL`, `GEMINI_IMAGE_MODEL`, `GEMINI_REVIEW_MODEL` — Configurable Gemini model IDs.
-- `BRAVE_SEARCH_API_KEY`, `BRAVE_SEARCH_COUNTRY` *(optional)* — Reference photo search in AI Studio. Without a key the step is skipped.
+- `SERPAPI_API_KEY`, `SERPAPI_COUNTRY` *(optional)* — Reference photo search in AI Studio. Without a key the step is skipped.
 - `DASHSCOPE_API_KEY`, `QWEN_IMAGE_MODEL` *(optional)* — Alibaba Cloud Model Studio (`qwen-image-3.0`) image provider.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_REDIRECT_URI` *(optional)* — Enables live Gmail OAuth 2.0 seller order notifications.
 - `GMAIL_USER`, `GMAIL_APP_PASSWORD` *(optional)* — SMTP fallback for Gmail alerts.

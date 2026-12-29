@@ -68,10 +68,10 @@ export function buildReferenceQueries(info = {}) {
   const specific = join(brand, name, model, colour, variant);
   const queries = [
     { purpose: 'specific', query: join(specific, 'product photo') },
-    { purpose: 'open_licence', query: join(brand, name, model, 'wikimedia commons') },
+    { purpose: 'open_licence', query: join(brand, name, model) },
     { purpose: 'broad', query: join(brand, name, category) },
   ];
-  return queries.filter((q, i) => queries.findIndex((other) => other.query === q.query) === i);
+  return queries.filter((q, i) => queries.findIndex((other) => other.query === q.query && other.purpose === q.purpose) === i);
 }
 
 function canonicalImageUrl(value) {
@@ -83,7 +83,7 @@ export function toReference(result, info) {
   const { domain, type } = classifySource(result.sourceUrl, info.brand);
   return {
     id: `ref_${crypto.createHash('sha256').update(result.imageUrl).digest('hex').slice(0, 12)}`,
-    provider: 'brave',
+    provider: 'serpapi_bing',
     ...result,
     sourceDomain: domain,
     sourceType: type,

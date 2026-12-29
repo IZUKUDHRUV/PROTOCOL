@@ -11,7 +11,7 @@ import {
 import { HttpError } from './httpError.mjs';
 import { analyzeImageForProcessing } from './imageProcessor.mjs';
 import { generateGroundedProductListing } from './listingGenerator.mjs';
-import { createBraveImageSearch } from './services/braveImages.mjs';
+import { createSerpApiImageSearch } from './services/serpApiImages.mjs';
 import { DEFAULT_INTENDED_USE } from './services/licensing.mjs';
 import { getGeminiImageModel, getImageModelCapabilities, VIEW_TYPE_LABELS } from './studioGemini.mjs';
 import { checkStudioRateLimit, MAX_OUTPUTS_PER_REQUEST, sanitizeUntrustedText } from './studioSecurity.mjs';
@@ -22,11 +22,11 @@ const HEARTBEAT_MS = 15_000;
 const MAX_INSTRUCTIONS = 1200;
 
 // One client per server process, so its short-lived result cache is shared between requests.
-const braveImageSearch = createBraveImageSearch();
+const referenceImageSearch = createSerpApiImageSearch();
 
 export function createWorkflowServices(services) {
   return {
-    imageSearch: braveImageSearch,
+    imageSearch: referenceImageSearch,
     analyzeImage: analyzeImageForProcessing,
     generateListing: generateGroundedProductListing,
     network: {},

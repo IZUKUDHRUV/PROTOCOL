@@ -18,7 +18,7 @@ AI Studio screen -> /api/studio/workflows -> orchestrator -> AI Studio agent ---
 | The agents | `server/agents/studioAgent.mjs`, `server/agents/copyrightAgent.mjs` |
 | MCP servers and which agent may use which tool | `server/mcp/agentServer.mjs` |
 | MCP tools and result schemas | `server/mcp/studioTools.mjs`, `copyrightTools.mjs`, `toolSchemas.mjs` |
-| Brave search, ranking, licences, pixel work, generation, storage | `server/services/` |
+| Photo search, ranking, licences, pixel work, generation, storage | `server/services/` |
 | Screen | `src/components/studio/`, `src/api/studioWorkflows.ts` |
 
 The five manual steps are unchanged under **Manual tools**, and both views use the same generation and saving code.
@@ -39,7 +39,7 @@ Every tool takes `workflowId`. Some also take `referenceId`, `imageId` or `planI
 
 ## Reference photos and licences
 
-`BRAVE_SEARCH_API_KEY` turns on `GET https://api.search.brave.com/res/v1/images/search`. A run makes two or three searches. Results are deduplicated by address and by look, ranked, and cut to six. Only thumbnails are downloaded before the licence check.
+`SERPAPI_API_KEY` turns on SerpApi's Bing Images search (`GET https://serpapi.com/search.json?engine=bing_images`). Google Images is not used. A run makes two or three searches, one of them limited to photos Bing lists as free to modify and use commercially. That filter is only a hint; every source is still checked. SerpApi takes the key in the address, so request addresses are never logged. Results are deduplicated by address and by look, ranked, and cut to six. Only thumbnails are downloaded before the licence check.
 
 | Status | Meaning | Used? |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ Every tool takes `workflowId`. Some also take `referenceId`, `imageId` or `planI
 
 This is an assessment of evidence, not legal advice. "Official brand" is inferred from the domain name only.
 
-Brave's terms do not allow results to be stored beyond short-term use. Results are cached in memory for 10 minutes. A saved run drops them when its images are approved or it is cancelled, and otherwise after one hour without changes. The source link and licence assessment of photos that were used are kept.
+Search results are not kept longer than needed. They are cached in memory for 10 minutes. A saved run drops them when its images are approved or it is cancelled, and otherwise after one hour without changes. The source link and licence assessment of photos that were used are kept.
 
 ## Runs
 
@@ -87,4 +87,4 @@ When images are stored in Redis, generated PNGs are saved at full size as high-q
 
 ## Tests
 
-`npm test` runs everything. `server/studio-workflow.test.mjs` runs the same scenarios on both backends. Brave, Gemini and source websites are simulated there by `server/testing/outsideWorld.mjs`; no test calls a live service.
+`npm test` runs everything. `server/studio-workflow.test.mjs` runs the same scenarios on both backends. SerpApi, Gemini and source websites are simulated there by `server/testing/outsideWorld.mjs`; no test calls a live service.

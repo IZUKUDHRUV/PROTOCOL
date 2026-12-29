@@ -23,7 +23,7 @@ export function listUsedSources(record) {
 }
 
 /**
- * Brave's terms allow search results to be held only while they are needed. This keeps
+ * Search results are held only while they are needed. This keeps
  * the source link and our own licence assessment for photos that were used, and drops the rest.
  */
 export function purgeSearchResults(record) {

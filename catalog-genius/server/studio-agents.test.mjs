@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { createWorkflowRecord, runWorkflow } from './agents/workflowOrchestrator.mjs';
 import { createDatabase, hashPassword } from './db.mjs';
 import { AGENT_TOOLS, connectAgent } from './mcp/agentServer.mjs';
-import { createBraveImageSearch, parseBraveImages } from './services/braveImages.mjs';
+import { createSerpApiImageSearch, parseSerpApiImages } from './services/serpApiImages.mjs';
 import { compactImage, differenceHash, enhanceImage, hashDistance, inspectImage } from './services/imageProcessing.mjs';
 import { assessReference, isReferenceEligible, parseCreativeCommons, readPageLicence } from './services/licensing.mjs';
 import { buildReferenceQueries, classifySource } from './services/references.mjs';
@@ -67,37 +67,50 @@ function setup({ geminiService = {}, imageSearch, settings = {}, services = {} }
 
 const openRun = (t) => ({ workflow: t.workflow, services: t.services, user: t.user, cache: { uploaded: null, external: new Map(), outputs: new Map() }, warn() {} });
 
-describe('Brave image search', () => {
-  const page = { results: [{ title: 'A', url: 'https://a.example/p', thumbnail: { src: 'https://t.example/a' }, properties: { url: 'https://a.example/a.jpg', width: 900, height: 700 } }, { title: 'No image' }] };
+describe('SerpApi image search', () => {
+  const page = { search_metadata: { status: 'Success' }, images_results: [{ title: 'A', source: 'https://a.example/p', thumbnail: 'https://t.example/a', original: 'https://a.example/a.jpg', size: '900×700' }, { title: 'No image' }] };
 
-  it('sends the key in the header, reads results and reuses them for a short time', async () => {
+  it('asks for Bing Images, reads results and reuses them for a short time', async () => {
     const calls = [];
     let time = 0;
-    const search = createBraveImageSearch({ cache: new Map(), getApiKey: () => 'k', now: () => time, fetchImpl: async (url, init) => (calls.push({ url, init }), json(page)) });
+    const search = createSerpApiImageSearch({ cache: new Map(), getApiKey: () => 'k', now: () => time, fetchImpl: async (url, init) => (calls.push({ url, init }), json(page)) });
     const first = await search.search({ query: ' Aero  X1 ' });
     assert.equal(first.results.length, 1);
-    assert.equal(calls[0].init.headers['X-Subscription-Token'], 'k');
-    assert.ok(!calls[0].url.includes('=k&'));
+    assert.deepEqual([first.results[0].width, first.results[0].height, first.results[0].sourceUrl], [900, 700, 'https://a.example/p']);
+    const asked = new URL(calls[0].url).searchParams;
+    assert.deepEqual([asked.get('engine'), asked.get('api_key'), asked.get('license')], ['bing_images', 'k', null]);
     assert.equal((await search.search({ query: 'aero x1' })).cached, true);
     time = 11 * 60_000;
     assert.equal((await search.search({ query: 'aero x1' })).cached, false);
     assert.equal(calls.length, 2);
-    assert.deepEqual(parseBraveImages({}), []);
+    await search.search({ query: 'aero x1', freeToUse: true });
+    assert.equal(new URL(calls[2].url).searchParams.get('license'), 'L2_L3', 'a filtered search is not answered from the unfiltered one');
+    assert.deepEqual(parseSerpApiImages({}), []);
   });
 
-  it('retries a rate limit but not a used-up quota, and reports a timeout', async () => {
-    const run = (fetchImpl, extra) => createBraveImageSearch({ cache: new Map(), getApiKey: () => 'k', retryBaseMs: 1, fetchImpl, ...extra });
+  it('retries an outage but not a limit, and never shows the key', async () => {
+    const run = (fetchImpl, extra) => createSerpApiImageSearch({ cache: new Map(), getApiKey: () => 'secret-key', retryBaseMs: 1, fetchImpl, ...extra });
     let n = 0;
-    await run(async () => (++n < 3 ? json({ error: { code: 'RATE_LIMITED' } }, 429) : json(page))).search({ query: 'a' });
-    assert.equal(n, 3);
-    n = 0;
-    await assert.rejects(run(async () => (n++, json({ error: { code: 'QUOTA_LIMITED' } }, 429))).search({ query: 'a' }), { code: 'BRAVE_QUOTA_EXHAUSTED' });
-    assert.equal(n, 1);
+    await run(async () => (++n < 2 ? json({ error: 'Server error' }, 503) : json(page))).search({ query: 'a' });
+    assert.equal(n, 2);
+    for (const [error, status, code] of [
+      ['Your account has run out of searches.', 429, 'SERPAPI_QUOTA_EXHAUSTED'],
+      ['You are exceeding your hourly throughput limit.', 429, 'SERPAPI_RATE_LIMITED'],
+      ['Invalid API key.', 401, 'SERPAPI_AUTH_ERROR'],
+    ]) {
+      n = 0;
+      await assert.rejects(run(async () => (n++, json({ error }, status))).search({ query: 'a' }), { code });
+      assert.equal(n, 1);
+    }
+    const none = json({ search_metadata: { status: 'Success' }, error: "Bing hasn't returned any results for this query." });
+    assert.deepEqual((await run(async () => none).search({ query: 'a' })).results, []);
+    const broken = async (url) => { throw new Error(`failed ${url}`); };
+    await assert.rejects(run(broken).search({ query: 'a' }), (err) => err.code === 'SERPAPI_NETWORK_ERROR' && !err.message.includes('secret-key'));
     const hang = (_url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
     const keepAlive = setTimeout(() => {}, 5000); // Timeout signals do not keep Node running by themselves.
-    await assert.rejects(run(hang, { timeoutMs: 5 }).search({ query: 'a' }), { code: 'BRAVE_TIMEOUT' });
+    await assert.rejects(run(hang, { timeoutMs: 5 }).search({ query: 'a' }), { code: 'SERPAPI_TIMEOUT' });
     clearTimeout(keepAlive);
-    await assert.rejects(createBraveImageSearch({ getApiKey: () => '' }).search({ query: 'a' }), { code: 'BRAVE_NOT_CONFIGURED' });
+    await assert.rejects(createSerpApiImageSearch({ getApiKey: () => '' }).search({ query: 'a' }), { code: 'SERPAPI_NOT_CONFIGURED' });
   });
 });
 
