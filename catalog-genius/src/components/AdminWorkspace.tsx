@@ -14,7 +14,6 @@ import {
   Menu,
   MessageSquareText,
   Package,
-  Palette,
   Plug,
   Plus,
   Search,
@@ -39,7 +38,7 @@ import {
   SellerDeclarationOption,
 } from '../types/catalog';
 import { AdminAnalyticsGraphs } from './AdminAnalyticsGraphs';
-import { AdminBrandAssetsPanel } from './AdminBrandAssetsPanel';
+import { ActivityHistoryCard } from './ActivityHistoryCard';
 import { AdminBulkCreateStudio } from './AdminBulkCreateStudio';
 import { AdminIntegrationsPanel, AdminSettingsPanel } from './AdminIntegrationsAndSettings';
 import { AdminPricingCreditsPanel } from './AdminPricingCreditsPanel';
@@ -54,7 +53,6 @@ export type AdminTab =
   | 'overview'
   | 'studio-hub'
   | 'bulk-create'
-  | 'brand-assets'
   | 'builder'
   | 'product-studio'
   | 'image-processing'
@@ -232,7 +230,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     { id: 'overview', label: 'Dashboard', Icon: LayoutGrid },
     { id: 'studio-hub', label: 'AI Image Studio', Icon: Sparkles },
     { id: 'bulk-create', label: 'Bulk AI Studio', Icon: Layers },
-    { id: 'brand-assets', label: 'Brand Assets', Icon: Palette },
     { id: 'catalog', label: 'Product Catalog', Icon: Package },
     { id: 'transparency', label: 'Authenticity Lab', Icon: ShieldCheck },
     { id: 'storefront', label: 'Storefront Preview', Icon: Store },
@@ -924,13 +921,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         <AdminBulkCreateStudio products={products} onToast={onToast} />
       )}
 
-      {activeTab === 'brand-assets' && (
-        <AdminBrandAssetsPanel
-          activeListing={products.find((p) => p.id === activeProductId)}
-          onToast={onToast}
-        />
-      )}
-
       {activeTab === 'pricing' && (
         <AdminPricingCreditsPanel onToast={onToast} />
       )}
@@ -949,19 +939,22 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
       {/* SETTINGS (Light/Dark/System Theme, Environment Readiness & User Roles) */}
       {activeTab === 'settings' && (
-        <AdminSettingsPanel
-          currentUser={currentUser}
-          users={users}
-          onUpdateUserRole={onUpdateUserRole}
-          onDeleteUser={onDeleteUser}
-          onRequestDeleteUserConfirm={(u) =>
-            setConfirmAction({
-              title: `Remove user @${u.username}?`,
-              message: 'This permanently deletes the account.',
-              onConfirm: () => onDeleteUser(u.id),
-            })
-          }
-        />
+        <div className="space-y-5">
+          <AdminSettingsPanel
+            currentUser={currentUser}
+            users={users}
+            onUpdateUserRole={onUpdateUserRole}
+            onDeleteUser={onDeleteUser}
+            onRequestDeleteUserConfirm={(u) =>
+              setConfirmAction({
+                title: `Remove user @${u.username}?`,
+                message: 'This permanently deletes the account.',
+                onConfirm: () => onDeleteUser(u.id),
+              })
+            }
+          />
+          <ActivityHistoryCard onToast={onToast} />
+        </div>
       )}
 
       {/* STOREFRONT PREVIEW TAB */}

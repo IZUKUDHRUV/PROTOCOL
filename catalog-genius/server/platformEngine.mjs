@@ -47,7 +47,7 @@ export const DEFAULT_PLANS = [
       '1,000 AI credits / month',
       'Advanced AI image generation',
       'Bulk Create Studio',
-      'MCP integrations & Brand Asset Library',
+      'MCP integrations',
       'Priority processing',
     ],
     bulkCreateEnabled: true,
@@ -124,6 +124,12 @@ export function ensurePlatformState(state) {
   }
   if (!Array.isArray(state.platform.plans) || state.platform.plans.length === 0) {
     state.platform.plans = structuredClone(DEFAULT_PLANS);
+  }
+  // Plans saved before the Brand Assets page was removed still advertise it.
+  for (const plan of state.platform.plans) {
+    if (Array.isArray(plan.features)) {
+      plan.features = plan.features.map((f) => (f === 'MCP integrations & Brand Asset Library' ? 'MCP integrations' : f));
+    }
   }
   if (!state.platform.billing || typeof state.platform.billing !== 'object') {
     state.platform.billing = {

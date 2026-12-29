@@ -837,55 +837,6 @@ export const api = {
     });
   },
 
-  async getBrandAssets(): Promise<{
-    assets: Array<{
-      id: string;
-      type: string;
-      name: string;
-      value: string;
-      notes: string;
-      createdAt: string;
-    }>;
-  }> {
-    return request('/api/admin/brand-assets');
-  },
-
-  async addBrandAsset(payload: {
-    type: string;
-    name: string;
-    value: string;
-    notes?: string;
-  }): Promise<{
-    assets: Array<{
-      id: string;
-      type: string;
-      name: string;
-      value: string;
-      notes: string;
-      createdAt: string;
-    }>;
-  }> {
-    return request('/api/admin/brand-assets', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-
-  async deleteBrandAsset(id: string): Promise<{
-    assets: Array<{
-      id: string;
-      type: string;
-      name: string;
-      value: string;
-      notes: string;
-      createdAt: string;
-    }>;
-  }> {
-    return request(`/api/admin/brand-assets/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-  },
-
   async getBulkJobs(): Promise<{
     jobs: Array<{
       id: string;
