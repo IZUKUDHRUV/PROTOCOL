@@ -12,6 +12,7 @@ import {
   saveImageToProduct,
   storeStudioImage,
 } from '../services/studioGeneration.mjs';
+import { buildCorrectionPrompt, judgeImage } from '../services/fidelityCheck.mjs';
 import * as shapes from './toolSchemas.mjs';
 
 const { workflowInput } = shapes;
@@ -252,16 +253,28 @@ export const STUDIO_TOOLS = [
   },
   {
     name: 'generate_product_images',
-    description: 'Generates one planned view with the configured image model and stores it, waiting for approval.',
-    input: { ...workflowInput, planIndex: z.number().int().min(0).max(11).describe('Position of the view in the workflow plan.') },
+    description:
+      'Generates one planned view with the configured image model and stores it, waiting for approval. With `correction`, makes it again with the faults that validation found put right.',
+    input: {
+      ...workflowInput,
+      planIndex: z.number().int().min(0).max(11).describe('Position of the view in the workflow plan.'),
+      correction: shapes.correctionRequest.optional().describe('Faults from validate_generated_images to put right.'),
+    },
     output: z.object({ imageIds: z.array(z.string()), model: z.string() }),
     annotations: creates,
-    async handler({ planIndex }, run, signal) {
+    async handler({ planIndex, correction }, run, signal) {
       const { workflow, services } = run;
       const item = workflow.plan[planIndex];
       if (!item) throw new HttpError(400, 'That view is not in the workflow plan.', { code: 'INVALID_PLAN_INDEX' });
       const references = await getReferenceImages(run, signal);
-      const parent = item.parentImageId ? await readOutput(run, findOutput(run, item.parentImageId).imageId) : null;
+      const faulty = correction ? findOutput(run, correction.imageId) : null;
+      if (faulty && (faulty.version !== workflow.version || faulty.planIndex !== planIndex)) {
+        throw new HttpError(400, 'That image was not made for this view.', { code: 'IMAGE_NOT_FOUND' });
+      }
+      // Edit the faulty image, or start again from the plan when it shows the wrong thing.
+      const parentImageId = (faulty && !correction.startFresh ? faulty.imageId : item.parentImageId) || null;
+      const parent = parentImageId ? await readOutput(run, findOutput(run, parentImageId).imageId) : null;
+      const prompt = item.instruction || workflow.prompt.text;
       const requestId = `${workflow.id}:${workflow.version}:${planIndex}`;
       const result = await withProviderCancel(run, requestId, signal, () =>
         generateStudioView({
@@ -270,13 +283,13 @@ export const STUDIO_TOOLS = [
           geminiService: services.geminiService,
           session: { id: workflow.sessionId, productId: workflow.productId },
           productInfo: workflow.productInfo,
-          prompt: item.instruction || workflow.prompt.text,
+          prompt: faulty ? buildCorrectionPrompt({ prompt, ...correction }) : prompt,
           viewType: item.viewType,
           aspectRatio: workflow.settings.aspectRatio,
           referenceBuffers: references,
           referencePaths: references.map((r) => r.storagePath),
           previousGenerated: parent,
-          parentImageId: item.parentImageId || null,
+          parentImageId,
           outputIndex: planIndex,
           totalOutputs: workflow.plan.length,
           requestId,
@@ -285,7 +298,7 @@ export const STUDIO_TOOLS = [
       );
       const ids = new Set(references.map((r) => r.id));
       const externalReferenceIds = workflow.references.filter((r) => ids.has(r.id)).map((r) => r.id);
-      const parentSources = item.parentImageId ? findOutput(run, item.parentImageId) : null;
+      const parentSources = parentImageId ? findOutput(run, parentImageId) : null;
       workflow.references.forEach((ref) => {
         if (ids.has(ref.id)) ref.usedInGeneration = true;
       });
@@ -293,6 +306,10 @@ export const STUDIO_TOOLS = [
         addOutput(run, image, {
           kind: item.parentImageId ? 'edited' : 'generated',
           planIndex,
+          ...(faulty && {
+            correctionOf: faulty.correctionOf || faulty.imageId,
+            corrections: correction.corrections,
+          }),
           // An edit inherits the sources of the image it started from.
           externalReferenceIds: [...new Set([...externalReferenceIds, ...(parentSources?.externalReferenceIds || [])])],
           uploadedReferenceIds: [
@@ -361,7 +378,7 @@ export const STUDIO_TOOLS = [
   },
   {
     name: 'validate_generated_images',
-    description: 'Checks size, format, blank output and, when reference photos exist, how closely the product matches them.',
+    description: 'Checks product identity, attributes, visual defects, reference photos and image quality, and returns corrections for generate_product_images.',
     input: imageInput,
     output: z.object({ imageId: z.string(), validation: shapes.validation }),
     annotations: { ...readOnly, openWorldHint: true },
@@ -370,47 +387,35 @@ export const STUDIO_TOOLS = [
       const output = findOutput(run, imageId);
       const image = await readOutput(run, imageId);
       const { width, height, format, blank } = await inspectImage(image.buffer);
-      const issues = evaluateImageQuality({ dataUrl: `data:image/${format};base64,`, width, height }).issues;
+      const fileIssues = evaluateImageQuality({ dataUrl: `data:image/${format};base64,`, width, height }).issues;
       const [w, h] = workflow.settings.aspectRatio.split(':').map(Number);
       if (Math.abs(width / height / (w / h) - 1) > 0.05 && !output.changes.includes('Padded to a square on white')) {
-        issues.push(`The image is ${width}x${height}, not the requested ${workflow.settings.aspectRatio} shape.`);
+        fileIssues.push(`The image is ${width}x${height}, not the requested ${workflow.settings.aspectRatio} shape.`);
       }
-      if (blank) issues.push('The image looks blank.');
 
       const references = blank ? [] : await getReferenceImages(run, signal);
-      const review = references.length
-        ? await services.geminiService.reviewProductFidelity({
+      const review = blank
+        ? null
+        : await services.geminiService.reviewProductFidelity({
             referenceBuffers: references,
             generatedBuffer: image.buffer,
             generatedMimeType: image.mimeType,
             productInfo: workflow.productInfo,
             viewType: output.viewType,
-          })
-        : null;
+            // A change the seller asked for is not a mismatch.
+            requestedLook:
+              workflow.plan[output.planIndex]?.instruction ||
+              (workflow.prompt?.editedByUser ? workflow.prompt.text : workflow.instructions),
+            allowWithoutReferences: true,
+          });
       signal?.throwIfAborted();
-      const reviewFailed = review?.detectedDifferences.some((d) => d.startsWith('Automated fidelity comparison failed'));
-      if (review) issues.push(...review.detectedDifferences);
-      const checked = Boolean(review) && !reviewFailed;
-      const needsReview = issues.length > 0 || !checked || review.requiresManualReview;
+      const noReference = 'There was no reference photo to compare with. Check the shape, colour and logo yourself.';
       output.validation = {
-        status: blank ? 'failed' : needsReview ? 'needs_review' : 'passed',
+        ...judgeImage({ fileIssues, blank, review, hasReferences: references.length > 0 }),
         width,
         height,
         format,
-        issues,
-        consistencyChecked: checked,
-        scores: checked
-          ? {
-              shape: review.shapeConsistency,
-              colour: review.colorConsistency,
-              branding: review.brandingConsistency,
-              text: review.textConsistency,
-              material: review.materialConsistency,
-            }
-          : null,
-        explanation: review
-          ? review.explanation
-          : 'There was no reference photo to compare with. Check the shape, colour and logo yourself.',
+        explanation: [review?.explanation, !references.length && !blank && noReference].filter(Boolean).join(' ') || 'The image is blank.',
         checkedAt: new Date().toISOString(),
       };
       return { imageId, validation: output.validation };

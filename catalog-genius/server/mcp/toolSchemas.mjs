@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CORRECTION_ATTRIBUTES } from '../services/fidelityCheck.mjs';
 import { LICENCE_STATUSES } from '../services/licensing.mjs';
 
 /** Shared shapes for tool results. Results carry stable IDs, never image bytes. */
@@ -101,12 +102,36 @@ export const copyrightReport = z.object({
   createdAt: z.string(),
 });
 
+const correction = z.object({
+  attribute: z.enum(CORRECTION_ATTRIBUTES),
+  problem: z.string().max(300),
+  instruction: z.string().max(300),
+  severity: z.enum(['minor', 'major']),
+});
+
+/** Step 5 sends this back to step 4. */
+export const correctionRequest = z.strictObject({
+  imageId: z.string().min(1).max(120),
+  startFresh: z.boolean(),
+  corrections: z.array(correction).min(1).max(6),
+});
+
 export const validation = z.object({
   status: z.enum(['passed', 'needs_review', 'failed']),
   width: z.number(),
   height: z.number(),
   format: z.string(),
   issues: z.array(z.string()),
+  checks: z.array(
+    z.object({
+      id: z.enum(['identity', 'attributes', 'defects', 'references', 'quality']),
+      status: z.enum(['passed', 'attention', 'not_checked']),
+      detail: z.string(),
+    })
+  ),
+  corrections: z.array(correction),
+  needsCorrection: z.boolean(),
+  startFresh: z.boolean(),
   consistencyChecked: z.boolean(),
   scores: z
     .object({

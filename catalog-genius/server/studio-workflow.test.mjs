@@ -251,6 +251,73 @@ for (const [label, start] of Object.entries(BACKENDS)) {
       assert.ok(partial.warnings.some((w) => w.includes('1 image could not be made')));
     });
 
+    it('reports whether both keys are set, without showing them', async () => {
+      const { data } = await client().api('/api/health');
+      assert.equal(data.geminiConfigured, true);
+      assert.equal(data.photoSearchConfigured, true);
+      assert.ok(!JSON.stringify(data).includes('test-gemini-key'));
+    });
+
+    it('sends a mismatch back to generation and enhancement, then checks again', async () => {
+      const fix = { attribute: 'colour', problem: 'The shoe is red.', instruction: 'Make the shoe blue.', severity: 'major' };
+      world.reviews = [{ colorConsistency: 40, detectedDifferences: ['The shoe is red, not blue.'], corrections: [fix] }];
+      const { workflow, updates } = await owner.run((await owner.create({ settings: { views: ['front'] } })).id);
+      assert.equal(workflow.status, 'completed');
+      assert.equal(world.calls.image.length, 2);
+      assert.equal(world.calls.review.length, 2);
+      assert.ok(JSON.stringify(world.calls.image[1]).includes('Make the shoe blue.'), 'the correction reaches the image model');
+      const [first, firstEnhanced, second, secondEnhanced] = workflow.outputs;
+      assert.equal(second.correctionOf, first.imageId);
+      assert.equal(second.parentImageId, first.imageId, 'the un-enhanced image is the one corrected');
+      assert.deepEqual(second.corrections, [fix]);
+      assert.deepEqual(second.externalReferenceIds, first.externalReferenceIds, 'sources are kept');
+      assert.equal(secondEnhanced.kind, 'enhanced');
+      assert.equal(secondEnhanced.validation.status, 'passed');
+      assert.equal(firstEnhanced.supersededBy, secondEnhanced.imageId);
+      assert.ok(!secondEnhanced.supersededBy);
+      assert.ok(updates.some((w) => /attempt 1 of 2/.test(stage(w, 'validate_images').detail || '')));
+    });
+
+    it('starts again for a wrong product, stops at the limit and says so', async () => {
+      const wrong = { sameProduct: false, detectedDifferences: ['This is a boot.'] };
+      world.reviews = [wrong, wrong, wrong, wrong];
+      const { workflow } = await owner.run((await owner.create({ settings: { views: ['front'], enhance: false } })).id);
+      assert.equal(workflow.status, 'completed');
+      assert.equal(workflow.outputs.length, 3, 'the first image and two corrections');
+      assert.ok(workflow.outputs.every((o) => o.parentImageId === null));
+      const shown = workflow.outputs.filter((o) => !o.supersededBy);
+      assert.equal(shown.length, 1);
+      assert.equal(shown[0].validation.status, 'failed');
+      assert.ok(workflow.warnings.some((w) => w.includes('still has a clear mismatch')));
+
+      process.env.STUDIO_MAX_CORRECTIONS = '0';
+      try {
+        world.reviews = [wrong];
+        const off = (await owner.run((await owner.create({ settings: { views: ['front'], enhance: false } })).id)).workflow;
+        assert.equal(off.outputs.length, 1);
+      } finally {
+        delete process.env.STUDIO_MAX_CORRECTIONS;
+      }
+    });
+
+    it('keeps the first image when the correction cannot be made', async () => {
+      // The image model stops working just as the first check finds the mismatch.
+      world.reviews = [{ get colorConsistency() { world.images = 'fail'; return 40; } }];
+      const { workflow } = await owner.run((await owner.create({ settings: { views: ['front'], enhance: false } })).id);
+      assert.equal(workflow.status, 'completed');
+      assert.equal(workflow.outputs.length, 1);
+      assert.ok(workflow.warnings.some((w) => w.includes('could not be corrected automatically')));
+    });
+
+    it('checks defects without a reference photo, and does not claim a comparison', async () => {
+      const { workflow } = await owner.run((await owner.create({ settings: { views: ['front'], findReferences: false } })).id);
+      const { validation } = workflow.outputs.at(-1);
+      assert.equal(world.calls.review.length, 1);
+      assert.equal(validation.consistencyChecked, false);
+      assert.equal(validation.status, 'needs_review');
+      assert.equal(validation.checks.find((c) => c.id === 'references').status, 'not_checked');
+    });
+
     it('keeps the originals when enhancement fails', async () => {
       world.enhance = 'fail';
       const { workflow } = await owner.run((await owner.create({ settings: { views: ['front'] } })).id);

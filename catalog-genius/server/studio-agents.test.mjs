@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { createWorkflowRecord, runWorkflow } from './agents/workflowOrchestrator.mjs';
 import { createDatabase, hashPassword } from './db.mjs';
 import { AGENT_TOOLS, connectAgent } from './mcp/agentServer.mjs';
+import { buildCorrectionPrompt, getMaxCorrections, judgeImage, pickBestAttempt } from './services/fidelityCheck.mjs';
 import { createSerpApiImageSearch, parseSerpApiImages } from './services/serpApiImages.mjs';
 import { compactImage, differenceHash, enhanceImage, hashDistance, inspectImage } from './services/imageProcessing.mjs';
 import { assessReference, isReferenceEligible, parseCreativeCommons, readPageLicence } from './services/licensing.mjs';
@@ -263,6 +264,65 @@ describe('MCP agent servers', () => {
   });
 });
 
+const REVIEW = {
+  shapeConsistency: 95, colorConsistency: 95, brandingConsistency: 95, textConsistency: 95, materialConsistency: 95,
+  detectedDifferences: [], requiresManualReview: false, sameProduct: true, anomalies: [], visualQuality: 90, corrections: [], explanation: 'ok',
+};
+const FIX = { attribute: 'colour', problem: 'The shoe is red.', instruction: 'Make the shoe blue.', severity: 'major' };
+
+describe('Image check rules', () => {
+  const judge = (review, extra = {}) => judgeImage({ review: review && { ...REVIEW, ...review }, hasReferences: true, ...extra });
+  const statuses = (v) => Object.fromEntries(v.checks.map((c) => [c.id, c.status]));
+
+  it('reports the five checks and decides what goes back', () => {
+    const good = judge({});
+    assert.equal(good.status, 'passed');
+    assert.ok(good.checks.every((c) => c.status === 'passed'));
+    assert.equal(good.needsCorrection, false);
+
+    const wrong = judge({ sameProduct: false });
+    assert.equal(wrong.status, 'failed');
+    assert.equal(wrong.startFresh, true);
+    assert.equal(wrong.corrections[0].attribute, 'identity');
+
+    const low = judge({ shapeConsistency: 60, brandingConsistency: 75 });
+    assert.deepEqual(low.corrections.map((c) => c.attribute), ['shape'], 'only a very low score is sent back');
+    assert.equal(statuses(low).attributes, 'attention');
+    assert.equal(low.needsCorrection, true);
+
+    const minor = judge({ anomalies: ['A lace is bent.'], corrections: [{ ...FIX, attribute: 'defect', severity: 'minor' }] });
+    assert.equal(minor.status, 'needs_review');
+    assert.equal(minor.needsCorrection, false);
+    assert.equal(statuses(minor).defects, 'attention');
+  });
+
+  it('never claims a check that did not happen', () => {
+    const noReference = judge({}, { hasReferences: false });
+    assert.equal(noReference.status, 'needs_review');
+    assert.equal(noReference.scores, null);
+    assert.equal(statuses(noReference).identity, 'not_checked');
+    assert.equal(statuses(noReference).references, 'not_checked');
+    assert.equal(statuses(noReference).defects, 'passed');
+    const broken = judge({ failed: true, shapeConsistency: 0, detectedDifferences: ['Automated fidelity comparison failed: down'] });
+    assert.equal(broken.needsCorrection, false, 'an outage is not a mismatch');
+    assert.equal(broken.status, 'needs_review');
+    assert.ok(broken.checks.filter((c) => c.id !== 'quality').every((c) => c.status === 'not_checked'));
+    assert.equal(judge(null, { blank: true }).status, 'failed');
+  });
+
+  it('keeps the best attempt and reads the limit safely', () => {
+    const mismatch = { imageId: 'a', validation: judge({ corrections: [{ ...FIX }] }) };
+    const unchecked = { imageId: 'b', validation: judge({ failed: true }) };
+    const good = { imageId: 'c', validation: judge({}) };
+    assert.equal(pickBestAttempt([mismatch, unchecked]).imageId, 'a');
+    assert.equal(pickBestAttempt([mismatch, good, { ...good, imageId: 'd' }]).imageId, 'c');
+    assert.equal(pickBestAttempt([{ imageId: 'x', validation: null }]), null);
+    assert.deepEqual(['', '0', '9', '-1', 'x', '3'].map((v) => getMaxCorrections(v)), [2, 0, 5, 0, 2, 3]);
+    const prompt = buildCorrectionPrompt({ prompt: 'p'.repeat(5000), corrections: [FIX], startFresh: false });
+    assert.ok(prompt.includes('Make the shoe blue.') && prompt.length <= 2400);
+  });
+});
+
 describe('Workflow orchestrator', () => {
   const start = async (t, options = {}) => {
     await t.workflowStore.create(t.workflow);
@@ -312,6 +372,30 @@ describe('Workflow orchestrator', () => {
     const second = await runWorkflow({ workflowId: 'wf_1', services: t.services, user: t.user });
     assert.equal(second.status, 'completed');
     assert.equal(calls, 2, 'the first image is not made again');
+  });
+
+  it('resumes a correction without repeating images or passing the limit', async () => {
+    let images = 0;
+    let reviews = 0;
+    const t = setup({ services: { maxCorrections: 2 }, geminiService: {
+      generateStudioImage: async () => {
+        images += 1;
+        await new Promise((r) => setTimeout(r, 400));
+        return goodImage();
+      },
+      reviewProductFidelity: async () => {
+        reviews += 1;
+        return { ...REVIEW, corrections: [{ ...FIX }] };
+      },
+    } });
+    const first = await start(t, { budgetMs: 6500, toolTime: { generate_product_images: [6500, 6200] } });
+    assert.equal(first.status, 'interrupted');
+    assert.equal(images, 1);
+    const second = await runWorkflow({ workflowId: 'wf_1', services: t.services, user: t.user });
+    assert.equal(second.status, 'completed');
+    assert.equal(images, 3);
+    assert.equal(reviews, 3);
+    assert.equal(second.outputs.filter((o) => !o.supersededBy).length, 1);
   });
 
   it('honours a cancel request saved by another server', async () => {

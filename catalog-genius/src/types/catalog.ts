@@ -301,6 +301,7 @@ export interface StudioFidelityReview {
   materialConsistency: number;
   detectedDifferences: string[];
   requiresManualReview: boolean;
+  anomalies?: string[];
   explanation: string;
   reviewModel?: string;
   reviewedAt?: string;

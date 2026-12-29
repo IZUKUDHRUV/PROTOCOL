@@ -265,7 +265,12 @@ export function createRequestHandler(db, options = {}) {
 
     try {
       if (method === 'GET' && path === '/api/health') {
-        return sendJson(res, 200, { ok: true, database: 'sqlite', photoSearchConfigured: Boolean(getSerpApiKey()) });
+        return sendJson(res, 200, {
+          ok: true,
+          database: 'sqlite',
+          photoSearchConfigured: Boolean(getSerpApiKey()),
+          geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
+        });
       }
 
       // ---- AUTHENTICATION ----

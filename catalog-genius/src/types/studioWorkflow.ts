@@ -65,7 +65,15 @@ export interface WorkflowOutput {
   changes: string[];
   externalReferenceIds: string[];
   uploadedReferenceIds: string[];
+  supersededBy?: string | null;
+  correctionOf?: string;
+  corrections?: Array<{ attribute: string; problem: string; instruction: string; severity: 'minor' | 'major' }>;
   validation: {
+    checks?: Array<{
+      id: 'identity' | 'attributes' | 'defects' | 'references' | 'quality';
+      status: 'passed' | 'attention' | 'not_checked';
+      detail: string;
+    }>;
     status: 'passed' | 'needs_review' | 'failed';
     width: number;
     height: number;

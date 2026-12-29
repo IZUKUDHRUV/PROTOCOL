@@ -230,6 +230,7 @@ export default async function handler(req, res) {
       stateLock: storage.lock,
       authSecretConfigured: hasAuthSecret(),
       photoSearchConfigured: Boolean(getSerpApiKey()),
+      geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
     });
   }
 

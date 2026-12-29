@@ -44,14 +44,15 @@ export function installWorld() {
     listing: 'ok',
     enhance: 'ok',
     failViews: 0,
+    reviews: [], // Answers for the next image checks, merged over a perfect one.
     imageSize: { width: 1024, height: 1024 },
     imageDelayMs: 0,
-    calls: { search: [], image: [], fetched: [] },
+    calls: { search: [], image: [], review: [], fetched: [] },
     reset() {
       Object.assign(world, {
         results: ['official', 'duplicate', 'attribution', 'permitted', 'restricted', 'unknown'],
-        search: 'ok', images: 'ok', listing: 'ok', enhance: 'ok', failViews: 0, imageDelayMs: 0,
-        imageSize: { width: 1024, height: 1024 }, calls: { search: [], image: [], fetched: [] },
+        search: 'ok', images: 'ok', listing: 'ok', enhance: 'ok', failViews: 0, reviews: [], imageDelayMs: 0,
+        imageSize: { width: 1024, height: 1024 }, calls: { search: [], image: [], review: [], fetched: [] },
       });
     },
     restore() {
@@ -73,9 +74,12 @@ export function installWorld() {
       });
     }
     if (schema.shapeConsistency) {
+      world.calls.review.push(body);
       return answer({
         shapeConsistency: 96, colorConsistency: 95, brandingConsistency: 94, textConsistency: 93, materialConsistency: 95,
         detectedDifferences: [], requiresManualReview: false, explanation: 'The product matches the reference photos.',
+        sameProduct: true, anomalies: [], visualQuality: 92, corrections: [],
+        ...world.reviews.shift(),
       });
     }
     if (schema.qualityScore) {

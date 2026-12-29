@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { HttpError } from '../httpError.mjs';
 import { AgentToolError, connectAgent } from '../mcp/agentServer.mjs';
+import { getMaxCorrections, pickBestAttempt } from '../services/fidelityCheck.mjs';
 import { isReferenceEligible } from '../services/licensing.mjs';
 import { listUsedSources, purgeSearchResults, restartFrom } from '../services/workflowStore.mjs';
 import { getImageModelCapabilities } from '../studioGemini.mjs';
@@ -284,8 +285,72 @@ function createSteps({ run, studio, copyright, save, emit }) {
   const current = () => workflow.outputs.filter((o) => o.version === workflow.version);
   const finalOutputs = () => {
     const outputs = current();
-    return outputs.filter((o) => !outputs.some((child) => child.kind === 'enhanced' && child.parentImageId === o.imageId));
+    return outputs.filter(
+      (o) => !o.supersededBy && !outputs.some((child) => child.kind === 'enhanced' && child.parentImageId === o.imageId)
+    );
   };
+
+  async function enhance(output) {
+    try {
+      const { imageId } = await studio.enhanceImage(output.imageId);
+      output.enhancement = imageId ? 'improved' : 'not_needed';
+    } catch (err) {
+      if (stops(err)) throw err;
+      output.enhancement = 'failed';
+      run.warn(`An image could not be enhanced, so the original is shown: ${err.message}`);
+    }
+  }
+
+  /**
+   * Checks one image. On a significant mismatch the corrections go back to generation and
+   * enhancement, and the new attempt is checked too. Attempts are read from the saved
+   * outputs, so a resumed run carries on where it stopped and never exceeds the limit.
+   * Returns 1 when a corrected attempt is the one shown.
+   */
+  async function checkAndCorrect(first, limit, report) {
+    const attempts = () => current().filter((o) => o.kind !== 'enhanced' && (o === first || o.correctionOf === first.imageId));
+    const shown = (attempt) => current().find((o) => o.kind === 'enhanced' && o.parentImageId === attempt.imageId) || attempt;
+    let best = null;
+    for (;;) {
+      for (const attempt of attempts()) {
+        if (workflow.settings.enhance && !attempt.enhancement) await enhance(attempt);
+        const output = shown(attempt);
+        if (output.validation) continue;
+        try {
+          await studio.validateImage(output.imageId);
+        } catch (err) {
+          if (stops(err)) throw err;
+          run.warn(`An image could not be checked automatically: ${err.message}`);
+        }
+        emit();
+      }
+      const made = attempts();
+      best = pickBestAttempt(made.map(shown));
+      if (!best) break;
+      for (const attempt of made) {
+        const lost = shown(attempt) !== best;
+        for (const output of new Set([attempt, shown(attempt)])) output.supersededBy = lost ? best.imageId : null;
+      }
+      if (made.length > 1) await save();
+      if (!best.validation.needsCorrection || made.length > limit) break;
+
+      report(`Found a mismatch. Making a corrected image (attempt ${made.length} of ${limit}).`);
+      const source = made.find((attempt) => shown(attempt) === best);
+      try {
+        await studio.correctImage({ imageId: source.imageId, planIndex: first.planIndex, validation: best.validation });
+      } catch (err) {
+        if (stops(err)) throw err;
+        run.warn(`A mismatch could not be corrected automatically: ${err.message}`);
+        break;
+      }
+      await save();
+      report('Checking the corrected image.');
+    }
+    if (best?.validation.needsCorrection) {
+      run.warn('An image still has a clear mismatch. Check it closely before you use it.');
+    }
+    return best && attempts().some((a) => a.correctionOf && shown(a) === best) ? 1 : 0;
+  }
 
   return {
     async analyse_product() {
@@ -387,39 +452,33 @@ function createSteps({ run, studio, copyright, save, emit }) {
     async enhance_images() {
       if (!workflow.settings.enhance) return { status: 'skipped', detail: 'You turned off enhancement.' };
       const sources = current().filter((o) => o.kind !== 'enhanced');
-      let failed = 0;
-      for (const output of sources.filter((o) => !o.enhancement)) {
-        try {
-          const { imageId } = await studio.enhanceImage(output.imageId);
-          output.enhancement = imageId ? 'improved' : 'not_needed';
-        } catch (err) {
-          if (stops(err)) throw err;
-          output.enhancement = 'failed';
-          failed += 1;
-          run.warn(`An image could not be enhanced, so the original is shown: ${err.message}`);
-        }
+      const pending = sources.filter((o) => !o.enhancement);
+      for (const output of pending) {
+        await enhance(output);
         emit();
       }
+      const failed = pending.filter((o) => o.enhancement === 'failed').length;
       const improved = sources.filter((o) => o.enhancement === 'improved').length;
       if (failed && failed === sources.length) return { status: 'failed', optional: true, detail: 'No image could be enhanced. The originals are kept.' };
       return { detail: improved ? `Improved ${count(improved, 'image')}. The originals are kept.` : 'No changes were needed.' };
     },
 
     async validate_images() {
-      const outputs = finalOutputs();
-      for (const output of outputs.filter((o) => !o.validation)) {
-        try {
-          await studio.validateImage(output.imageId);
-        } catch (err) {
-          if (stops(err)) throw err;
-          run.warn(`An image could not be checked automatically: ${err.message}`);
-        }
-        emit();
+      const stage = workflow.stages.find((item) => item.id === 'validate_images');
+      const limit = run.services.maxCorrections ?? getMaxCorrections();
+      let corrected = 0;
+      for (const first of current().filter((o) => o.kind !== 'enhanced' && !o.correctionOf)) {
+        corrected += await checkAndCorrect(first, limit, (detail) => {
+          stage.detail = detail;
+          emit();
+        });
       }
+      const outputs = finalOutputs();
       const passed = outputs.filter((o) => o.validation?.status === 'passed').length;
+      const note = corrected ? ` Corrected ${count(corrected, 'image')} along the way.` : '';
       return passed === outputs.length
-        ? { detail: `All ${count(passed, 'image')} passed.` }
-        : { detail: `${passed} of ${outputs.length} passed. Look at the others before you approve them.` };
+        ? { detail: `All ${count(passed, 'image')} passed.${note}` }
+        : { detail: `${passed} of ${outputs.length} passed. Look at the others before you approve them.${note}` };
     },
 
     async write_listing() {

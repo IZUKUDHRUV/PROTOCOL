@@ -11,23 +11,37 @@ const VALIDATION = {
   needs_review: { label: 'Look closely', className: 'text-warning' },
   failed: { label: 'Failed checks', className: 'text-danger' },
 };
+const CHECK_LABELS = {
+  identity: 'Same product',
+  attributes: 'Product details',
+  defects: 'Visible defects',
+  references: 'Reference photos',
+  quality: 'Picture quality',
+};
+const CHECK_STATUS = {
+  passed: { label: 'OK', className: 'text-success' },
+  attention: { label: 'Look closely', className: 'text-warning' },
+  not_checked: { label: 'Not checked', className: 'text-muted' },
+};
 const KIND = { generated: 'AI-generated', enhanced: 'AI-generated, enhanced', edited: 'AI-generated, edited' };
 
 const OutputCard: React.FC<{
   workflow: StudioWorkflow;
   output: WorkflowOutput;
   original?: WorkflowOutput;
+  attempts: WorkflowOutput[];
   selected: boolean;
   disabled: boolean;
   onToggle: () => void;
   onEnhance: (instruction: string) => void;
-}> = ({ workflow, output, original, selected, disabled, onToggle, onEnhance }) => {
+}> = ({ workflow, output, original, attempts, selected, disabled, onToggle, onEnhance }) => {
   const [instruction, setInstruction] = useState('');
   const [editing, setEditing] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const shown = showOriginal && original ? original : output;
   const report = workflow.copyrightReport?.images.find((i) => i.imageId === output.imageId);
   const check = output.validation;
+  const corrections = output.corrections || original?.corrections || [];
   return (
     <li className={`flex flex-col overflow-hidden rounded-xl border bg-surface ${selected ? 'border-terracotta' : 'border-line'}`}>
       <img src={shown.url} alt={shown.altText} className="aspect-square w-full bg-paper object-contain" />
@@ -45,7 +59,19 @@ const OutputCard: React.FC<{
           <div>
             <p className={`font-medium ${VALIDATION[check.status].className}`}>{VALIDATION[check.status].label}</p>
             <p className="text-muted">{check.explanation}</p>
-            {check.issues.length > 0 && (
+            {check.checks ? (
+              <dl className="mt-2 space-y-1.5">
+                {check.checks.map((c) => (
+                  <div key={c.id}>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-espresso">{CHECK_LABELS[c.id]}</dt>
+                      <dd className={`shrink-0 font-medium ${CHECK_STATUS[c.status].className}`}>{CHECK_STATUS[c.status].label}</dd>
+                    </div>
+                    {c.status === 'attention' && <dd className="text-muted [overflow-wrap:anywhere]">{c.detail}</dd>}
+                  </div>
+                ))}
+              </dl>
+            ) : check.issues.length > 0 && (
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-espresso">
                 {check.issues.map((issue) => (
                   <li key={issue}>{issue}</li>
@@ -61,6 +87,30 @@ const OutputCard: React.FC<{
             {report.status && <LicenceBadge status={report.status} />}
             <p className="text-muted">{report.explanation}</p>
           </div>
+        )}
+        {corrections.length > 0 && (
+          <div>
+            <p className="font-medium text-espresso">Corrected automatically</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted">
+              {corrections.map((c) => (
+                <li key={`${c.attribute}-${c.problem}`}>{c.problem}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {attempts.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-muted">Attempts not used ({attempts.length})</summary>
+            <ul className="mt-2 grid grid-cols-3 gap-2">
+              {attempts.map((a) => (
+                <li key={a.imageId}>
+                  <a href={a.url} target="_blank" rel="noreferrer">
+                    <img src={a.url} alt={`Unused attempt: ${a.altText}`} loading="lazy" className="aspect-square w-full rounded-lg border border-line bg-paper object-contain" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {output.changes.length > 0 && <p className="text-muted">Changes: {output.changes.join(', ')}.</p>}
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
@@ -125,9 +175,10 @@ export const WorkflowResults: React.FC<{
   const [applyListing, setApplyListing] = useState(!workflow.productId);
 
   // An enhanced copy stands for its original, which stays one click away.
-  const outputs = workflow.outputs
-    .filter((o) => !workflow.outputs.some((child) => child.kind === 'enhanced' && child.parentImageId === o.imageId))
-    .reverse();
+  const finished = workflow.outputs.filter(
+    (o) => !workflow.outputs.some((child) => child.kind === 'enhanced' && child.parentImageId === o.imageId)
+  );
+  const outputs = finished.filter((o) => !o.supersededBy).reverse();
   const usedIds = new Set(workflow.usedSources.map((s) => s.id));
   const sources = [...workflow.usedSources.filter((s) => !workflow.references.some((r) => r.id === s.id)), ...workflow.references];
   const target = products.find((p) => p.id === productId);
@@ -154,6 +205,7 @@ export const WorkflowResults: React.FC<{
             workflow={workflow}
             output={output}
             original={workflow.outputs.find((o) => output.kind === 'enhanced' && o.imageId === output.parentImageId)}
+            attempts={finished.filter((o) => o.supersededBy === output.imageId)}
             selected={selected.includes(output.imageId)}
             disabled={busy}
             onToggle={() =>

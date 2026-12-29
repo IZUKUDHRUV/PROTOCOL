@@ -53,6 +53,26 @@ This is an assessment of evidence, not legal advice. "Official brand" is inferre
 
 Search results are not kept longer than needed. They are cached in memory for 10 minutes. A saved run drops them when its images are approved or it is cancelled, and otherwise after one hour without changes. The source link and licence assessment of photos that were used are kept.
 
+## Step 5: checks and corrections
+
+Step 5 is part of the AI Studio agent, not an agent or service of its own. `validate_generated_images` makes one Gemini review call per finished image (the same review as the manual studio) plus file checks. `server/services/fidelityCheck.mjs` holds the rules that turn the answers into a result:
+
+| Check | Looks at |
+| --- | --- |
+| Same product | Product, brand and model |
+| Product details | Shape, colour, material, logo and text, against the references and the seller's details |
+| Visible defects | Warped or duplicated parts, garbled text, stray objects |
+| Reference photos | Differences from the photos used |
+| Picture quality | Sharpness, light, composition, size, shape and blank output |
+
+A wrong product, a score below 70, a fault marked major or a blank image counts as a significant mismatch. The orchestrator then passes typed corrections (`attribute`, `problem`, `instruction`, `severity`) to step 4 as the `correction` input of `generate_product_images`. The faulty image is edited, or made again from the plan if it shows the wrong product. It is then enhanced and checked again.
+
+`STUDIO_MAX_CORRECTIONS` sets how often one image may go back (default 2, 0 to 5, 0 turns it off). Each attempt is one more paid image generation and one more review. The best attempt is shown; the others are kept under **Attempts not used**. If a mismatch remains, the image is shown with a warning. An outage of the review is never treated as a mismatch.
+
+Without a reference photo, the review still looks for defects and contradictions with the seller's details, but "Same product" and "Reference photos" say "Not checked" and the image never gets "Checks passed".
+
+These are a model's judgements, not measurements. A person still approves every image.
+
 ## Runs
 
 - Progress is a server-sent event stream of real stage states. Work continues if the page is closed.

@@ -1420,6 +1420,7 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                           d.startsWith('Automated fidelity comparison failed:')
                         ) &&
                         (selectedImage.fidelityReview.detectedDifferences.length > 0 ||
+                          Boolean(selectedImage.fidelityReview.anomalies?.length) ||
                           Math.min(
                             selectedImage.fidelityReview.shapeConsistency,
                             selectedImage.fidelityReview.colorConsistency,
@@ -1431,7 +1432,10 @@ export const AdminProductStudio: React.FC<AdminProductStudioProps> = ({
                             type="button"
                             disabled={isGenerating}
                             onClick={() => {
-                              const diffs = selectedImage.fidelityReview?.detectedDifferences || [];
+                              const diffs = [
+                                ...(selectedImage.fidelityReview?.detectedDifferences || []),
+                                ...(selectedImage.fidelityReview?.anomalies || []),
+                              ];
                               const fixPrompt =
                                 diffs.length > 0
                                   ? `Correct only these visual differences against the original reference photos while keeping everything else unchanged: ${diffs.join('; ')}`

@@ -14,6 +14,12 @@ export function createStudioAgent(tools) {
     preparePrompt: () => tools.call('construct_generation_prompt'),
     getProgress: () => tools.call('get_generation_status'),
     generateView: (planIndex) => tools.call('generate_product_images', { planIndex }),
+    /** Step 5 back to step 4: makes the view again with the faults that validation found. */
+    correctImage: ({ imageId, planIndex, validation }) =>
+      tools.call('generate_product_images', {
+        planIndex,
+        correction: { imageId, startFresh: validation.startFresh, corrections: validation.corrections },
+      }),
     enhanceImage: (imageId) => tools.call('enhance_product_images', { imageId }),
     validateImage: (imageId) => tools.call('validate_generated_images', { imageId }),
     writeListing: () => tools.call('generate_listing_copy'),
