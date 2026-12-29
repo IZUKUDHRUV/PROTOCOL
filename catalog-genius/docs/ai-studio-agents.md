@@ -92,12 +92,12 @@ All routes need an admin login. Errors are `{ "error", "code" }`.
 | `GET /api/studio/workflows`, `GET .../:id` | List own runs, read one |
 | `POST .../:id/run` | Start, retry or continue; streams `workflow` and `end` events |
 | `POST .../:id/cancel` | Cancel |
-| `POST .../:id/references/review` | `approvedIds`, `confirmRights` |
+| `POST .../:id/references/review` | `approvedIds`, `confirmRights`, optional `rights` (see Image rights) |
 | `POST .../:id/regenerate` | New version: optional `prompt`, `views` |
 | `POST .../:id/images/:imageId/enhance` | New version of one image: `instruction` |
 | `POST .../:id/approve` | `imageIds`, `productId`, `applyListing` |
 
-Reference uploads use the existing `POST /api/studio/sessions/:sessionId/references`.
+Reference uploads use the existing `POST /api/studio/sessions/:sessionId/references`, which needs `rights` (see Image rights).
 
 ## Data
 
@@ -108,3 +108,15 @@ When images are stored in Redis, generated PNGs are saved at full size as high-q
 ## Tests
 
 `npm test` runs everything. `server/studio-workflow.test.mjs` runs the same scenarios on both backends. SerpApi, Gemini and source websites are simulated there by `server/testing/outsideWorld.mjs`; no test calls a live service.
+
+## Image rights
+
+The rules are in `server/services/imageRights.mjs` and both backends use them. Each product photo has a `rights` record: `basis` (`OWN_PHOTO`, `BRAND_PERMISSION`, `LICENSED`, `WEB_LICENCE` or `UNCONFIRMED`), who confirmed it and when (set by the server), the source, licence, credit line and note.
+
+- **Uploads** need `rights: { basis, confirmed: true, licenceName, licenceUrl, creditLine, note }`. Without it the answer is 400 `RIGHTS_NOT_CONFIRMED` and nothing is saved. `LICENSED` needs a licence name or link, and `BRAND_PERMISSION` needs a note.
+- **Photos from links** go through the licence check. A found licence is recorded as `WEB_LICENCE`, a restricted photo is left out, and anything else starts as `UNCONFIRMED`.
+- **Confirming a saved photo:** send `rightsConfirmation` on that image in a product create or update. A `rights` record sent by the browser is ignored.
+- **Publishing** a product with an `UNCONFIRMED` photo is refused with `RIGHTS_UNCONFIRMED`, and so are Shopify pushes. Drafts can be saved.
+- **Photos without a record** were there before this feature. They show as "Rights not recorded" and are never blocked or confirmed automatically.
+- **AI images** take the rights of the photos they were made from: every credit is kept and the strictest basis applies. An image made without photos has `basis: null`.
+- **Shoppers** only receive `credit`. Exports put credits at the end of the description.

@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import type { ProductImage, RightsConfirmation, SellerRightsBasis } from '../types/catalog';
+import type { ImageRights, ProductImage, RightsConfirmation, SellerRightsBasis } from '../types/catalog';
 import { EMPTY_RIGHTS, imageCredits, isUnconfirmed, RightsDraft, rightsLabel, toConfirmation } from '../utils/imageRights';
 import { PillButton } from './ui/editorial';
 
@@ -20,7 +20,7 @@ export const ImageRightsForm: React.FC<{
   const set = (patch: Partial<RightsDraft>) => onChange({ ...value, ...patch });
   const input = (key: 'licenceName' | 'licenceUrl' | 'creditLine' | 'note', label: string, placeholder = '') => (
     <label className="block space-y-1 text-xs font-medium text-espresso">
-      {label}
+      <span>{label}</span>
       <input
         value={value[key]}
         type={key === 'licenceUrl' ? 'url' : 'text'}
@@ -28,7 +28,7 @@ export const ImageRightsForm: React.FC<{
         placeholder={placeholder}
         disabled={disabled}
         onChange={(e) => set({ [key]: e.target.value })}
-        className={`${inputClass} font-normal`}
+        className={`${inputClass} block font-normal`}
       />
     </label>
   );
@@ -77,6 +77,30 @@ export const ImageRightsForm: React.FC<{
 const badgeClass = (img: ProductImage) =>
   isUnconfirmed(img) ? 'border-gold bg-gold-tint text-gold-ink' : 'border-line-strong bg-sandstone text-espresso';
 
+/** One recorded source. An AI image made from several photos lists each of them. */
+const RightsDetails: React.FC<{ rights: ImageRights; showBasis: boolean }> = ({ rights, showBasis }) => (
+  <div className={showBasis ? 'border-l border-line-strong pl-2 text-muted' : 'text-muted'}>
+    {showBasis && <p className="text-espresso">Made from: {rightsLabel(rights)}</p>}
+    {rights.confirmedAt && (
+      <p>
+        Rights confirmed by the seller
+        {rights.confirmedByName ? ` (${rights.confirmedByName})` : ''}, {new Date(rights.confirmedAt).toLocaleDateString()}
+      </p>
+    )}
+    {rights.basis === 'UNCONFIRMED' && rights.checkNote && <p>{rights.checkNote}</p>}
+    {rights.sourceUrl && (
+      <p>
+        Source:{' '}
+        <a href={rights.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">
+          {rights.sourceUrl}
+        </a>
+      </p>
+    )}
+    {(rights.licenceName || rights.licenceUrl) && <p>Licence: {[rights.licenceName, rights.licenceUrl].filter(Boolean).join(', ')}</p>}
+    {rights.note && <p>Note: {rights.note}</p>}
+  </div>
+);
+
 /** Rights of each photo in the product editor. Only sellers see this. */
 export const ImageRightsSection: React.FC<{
   images: ProductImage[];
@@ -104,25 +128,9 @@ export const ImageRightsSection: React.FC<{
                   <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${badgeClass(img)}`}>
                     {img.rightsConfirmation ? 'Recorded when you save' : rightsLabel(rights)}
                   </span>
-                  {rights?.confirmedAt && (
-                    <p className="text-muted">
-                      Rights confirmed by the seller
-                      {rights.confirmedByName ? ` (${rights.confirmedByName})` : ''}, {new Date(rights.confirmedAt).toLocaleDateString()}
-                    </p>
-                  )}
-                  {rights?.checkNote && isUnconfirmed(img) && <p className="text-muted">{rights.checkNote}</p>}
-                  {rights?.sourceUrl && (
-                    <p className="text-muted">
-                      Source:{' '}
-                      <a href={rights.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">
-                        {rights.sourceUrl}
-                      </a>
-                    </p>
-                  )}
-                  {(rights?.licenceName || rights?.licenceUrl) && (
-                    <p className="text-muted">Licence: {[rights.licenceName, rights.licenceUrl].filter(Boolean).join(', ')}</p>
-                  )}
-                  {rights?.note && <p className="text-muted">Note: {rights.note}</p>}
+                  {(rights?.sources || (rights ? [rights] : [])).map((source, i, all) => (
+                    <RightsDetails key={i} rights={source} showBasis={all.length > 1} />
+                  ))}
                   {credits.map((credit) => (
                     <p key={credit} className="text-espresso">
                       Credit: {credit}
